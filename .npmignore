@@ -1,0 +1,9 @@
+.vscode
+/tsconfig.json
+/.eslintrc.js
+/.editorconfig
+/.prettierignore
+/.prettierrc.json
+/src
+/package-lock.json
+/test
