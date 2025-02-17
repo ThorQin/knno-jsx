@@ -31,15 +31,20 @@
     "build:esm": "tsc -P tsconfig.json --module esnext --moduleResolution bundler --outDir dist/esm",
     "build:cjs": "tsc -P tsconfig.json --module nodenext --outDir dist/cjs",
     "prebuild": "npm run clean",
-    "build": "run-p build:*",
-    "prewatch": "npm run clean",
-    "watch:esm": "tsc -P tsconfig.json --module esnext --moduleResolution bundler --outDir dist/esm --watch --sourceMap",
-    "watch.cjs": "tsc -P tsconfig.json --module nodenext --outDir dist/cjs --watch --sourceMap",
+		"build": "run-p build:esm build:cjs",
+
+		"build:h5-demo": "cd demo/h5 && npm run build",
+		"build:ssr-demo": "cd demo/ssr && npm run build",
+		"prebuild:demo": "npm run build",
+		"build:demo": "run-p build:h5-demo build:ssr-demo",
+
+		"prewatch": "npm run build",
+		"watch:h5-demo": "cd demo/h5 && npm run watch",
+		"watch:ssr-deme": "cd demo/ssr && npm run watch",
     "watch": "run-p watch:*",
-		"watch:demo": "cd demo && npm run watch",
 		"predebug": "npm run build",
-		"start": "serve -s demo/dist -l 8080",
-		"debug": "run-p watch:demo start",
+		"start": "serve -s demo/h5/dist -l 8080",
+		"debug": "run-p watch start",
     "prepublishOnly": "npm run build"
   },
   "devDependencies": {

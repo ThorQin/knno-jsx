@@ -1,10 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Properties as CSSProperties } from 'csstype';
 export type CSSStyle = CSSProperties | CSSStyleDeclaration;
-export type CSSKey = keyof CSSProperties;
-export type EventMap = ElementEventMap & GlobalEventHandlersEventMap;
-export type EventKey = keyof EventMap;
-export type EventHandler<T extends EventKey, O extends Element> = (this: O, event: EventMap[T]) => void;
+type EventMap = ElementEventMap & GlobalEventHandlersEventMap;
+type EventKey = keyof EventMap;
+type EventHandler<T extends EventKey, O extends Element> = (this: O, event: EventMap[T]) => void;
 
 export const MATH_NS = 'http://www.w3.org/1998/Math/MathML';
 export const HTML_NS = 'http://www.w3.org/1999/xhtml';
@@ -15,7 +14,7 @@ export type Props<T> = Record<string, any> & {
 	ref?: (elem: T) => void;
 };
 
-export type JSXProps<T> = Props<T> & {
+export type ElementProps<T> = Props<T> & {
 	[key in keyof EventMap as `on${key}`]?: ((this: T, event: EventMap[key]) => void) | string | null;
 } & {
 	style?: string | CSSStyle;
@@ -24,7 +23,7 @@ export type JSXProps<T> = Props<T> & {
 };
 
 type ChildType = string | number | boolean | Date | Node;
-export type JSXChild = ChildType | Iterable<ChildType>;
+export type Child = ChildType | Iterable<ChildType>;
 
 type WindowContext = {
 	document: Document;
@@ -50,8 +49,8 @@ export function useContext<R>(ctx: WindowContext, proc: () => R) {
 	}
 }
 
-function useNS(namespace: string) {
-	return function (proc: () => BaseElement | DocumentFragment) {
+function useNamespace<R>(namespace: string) {
+	return function (proc: () => R) {
 		const previousNs = ns;
 		ns = namespace;
 		try {
@@ -62,9 +61,11 @@ function useNS(namespace: string) {
 	};
 }
 
-export const html = useNS(HTML_NS);
-export const svg = useNS(SVG_NS);
-export const math = useNS(MATH_NS);
+export const NS = {
+	html: useNamespace(HTML_NS),
+	svg: useNamespace(SVG_NS),
+	math: useNamespace(MATH_NS),
+};
 
 let objProps: WeakMap<object, Map<string, boolean>> | undefined;
 
@@ -93,7 +94,7 @@ function camelToKebabCase(str: string): string {
 	return str.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 }
 
-export function setCSS(element: BaseElement, object: CSSStyle) {
+function setCSS(element: BaseElement, object: CSSStyle) {
 	const style = element.style;
 	Object.entries(object).forEach(([key, value]) => {
 		const k = key.startsWith('--') ? key : camelToKebabCase(key);
@@ -110,7 +111,7 @@ export function setCSS(element: BaseElement, object: CSSStyle) {
 	});
 }
 
-export function parseCss(str: string): CSSStyle {
+function parseCss(str: string): CSSStyle {
 	const properties: Record<string, string> = {};
 	const regex =
 		/((?<=(?:^|;)\s*)(?:--[^:]+|[a-z]+(?:-[a-z]+)*)(?=\s*:))|(\s*:\s*)|(\s*;\s*)|((?<=:\s*)(?:'[^']*(?<!')'|"[^"]*(?<!")"|[^;:'"]+)+)|([^:]+)/g;
@@ -156,7 +157,7 @@ export function parseCss(str: string): CSSStyle {
 	return properties;
 }
 
-function appendAll(parent: ParentNode, children: JSXChild[]) {
+function appendAll(parent: ParentNode, children: Child[]) {
 	for (let i = 0; i < children.length; i++) {
 		const child = children[i];
 		if (typeof child === 'string') {
@@ -235,7 +236,7 @@ function setAttr(element: BaseElement, key: string, value: unknown) {
 	}
 }
 
-export function jsxGen<T extends BaseElement>(elem: T, props: JSXProps<T>, children: JSXChild[]) {
+function jsxGen<T extends BaseElement>(elem: T, props: ElementProps<T>, children: Child[]) {
 	Object.keys(props).forEach((k) => {
 		const v = props[k];
 		if (k.startsWith('on')) {
@@ -277,15 +278,15 @@ export function jsxGen<T extends BaseElement>(elem: T, props: JSXProps<T>, child
 	}
 }
 
-export type JSXFunction<T extends BaseElement> = (attrs: Record<string, any>, children: JSXChild[]) => T;
+type JSXFunction<T extends BaseElement> = (props: Record<string, any>, children: Child[]) => T;
 
-export interface JSXClass<T> {
-	new (attrs: Props<T>, children: JSXChild[]): this;
+interface JSXClass<T> {
+	new (props: Props<T>, children: Child[]): this;
 	get el(): BaseElement;
 }
 
-function isComponentClass<T>(func: object): func is new (attrs: Props<T>, children: JSXChild[]) => JSXClass<T> {
-	return Object.prototype.isPrototypeOf.call(JSXComponent, func);
+function isComponentClass<T>(func: object): func is new (props: Props<T>, children: Child[]) => JSXClass<T> {
+	return Object.prototype.isPrototypeOf.call(Component, func);
 }
 
 function isHTMLElementClass<T extends HTMLElement>(func: object): func is new () => T {
@@ -294,22 +295,22 @@ function isHTMLElementClass<T extends HTMLElement>(func: object): func is new ()
 
 export function h<T extends HTMLElement>(
 	tag: JSXFunction<BaseElement> | JSXClass<any> | (new () => T) | string,
-	attrs: Props<any> | null,
-	...children: JSXChild[]
+	props: Props<any> | null,
+	...children: Child[]
 ): BaseElement {
-	attrs = attrs || {};
+	props = props || {};
 	let elm: BaseElement;
 	if (typeof tag === 'function') {
 		if (isComponentClass(tag)) {
-			const obj = new tag(attrs as Props<any>, children.flat(1));
+			const obj = new tag(props, children.flat(1));
 			elm = obj.el;
-			(attrs as Props<typeof obj>).ref?.(obj);
+			props.ref?.(obj);
 		} else if (isHTMLElementClass<T>(tag)) {
 			elm = new tag();
-			jsxGen(elm, attrs, children.flat(1));
-			attrs.ref?.(elm);
+			jsxGen(elm, props, children.flat(1));
+			props.ref?.(elm);
 		} else {
-			elm = tag(attrs, children.flat(1));
+			elm = tag(props, children.flat(1));
 		}
 	} else {
 		if (!context) {
@@ -327,13 +328,13 @@ export function h<T extends HTMLElement>(
 		} else {
 			elm = doc.createElementNS(ns, tag) as BaseElement;
 		}
-		jsxGen(elm, attrs, children.flat(1));
-		attrs.ref?.(elm);
+		jsxGen(elm, props, children.flat(1));
+		props.ref?.(elm);
 	}
 	return elm;
 }
 
-export function fragment(_: JSXProps<never>, children: JSXChild[]): DocumentFragment {
+export function fragment(_: ElementProps<never>, children: Child[]): DocumentFragment {
 	if (!context) {
 		noWindowFound();
 	}
@@ -342,15 +343,27 @@ export function fragment(_: JSXProps<never>, children: JSXChild[]): DocumentFrag
 	return fragment;
 }
 
+export function unsafe(html: string): DocumentFragment {
+	if (!context) {
+		noWindowFound();
+	}
+	const template = context.document.createElement('template');
+	template.innerHTML = html;
+	return template.content;
+}
+
 /**
  * Base class of custom component
  */
-export abstract class JSXComponent<T extends Props<JSXComponent<T>>> {
+export abstract class Component<T extends Props<Component<T>>> {
 	el: BaseElement;
-	constructor(attrs?: T, children?: JSXChild[]) {
-		this.el = this.render(attrs, children);
+	constructor(
+		protected readonly props: T,
+		protected readonly children: Child[]
+	) {
+		this.el = this.render();
 	}
-	abstract render(attrs?: T, children?: JSXChild[]): BaseElement;
+	abstract render(): BaseElement;
 }
 
 type ElementConstructor<T extends HTMLElement> = new () => T;
@@ -360,8 +373,8 @@ export const WebComponents = {
 		const n = name ?? camelToKebabCase(constructor.name);
 		const tag = n.startsWith('-') ? n.slice(1) : n;
 		context?.customElements.define(tag, constructor);
-		return function (attrs: JSXProps<T>, children: JSXChild[]) {
-			return h(tag, attrs, ...children);
+		return function (props: ElementProps<T>, children: Child[]) {
+			return h(tag, props, ...children);
 		};
 	},
 };
@@ -370,7 +383,7 @@ type ExcludeMethods<T> = {
 	// eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
 	[K in keyof T as T[K] extends Function ? never : K]: T[K] | string;
 };
-export type JSXElement<T extends BaseElement> = JSXProps<T> &
+type JSXElement<T extends BaseElement> = ElementProps<T> &
 	Omit<
 		{
 			[K in keyof ExcludeMethods<T>]?: T[K] | string;
@@ -608,6 +621,6 @@ declare global {
 			[K in string as IsKnownTag<K> extends false ? K : never]: JSXElement<HTMLElement>;
 		};
 
-		type ElementClass = JSXFunction<BaseElement> | JSXComponent<any>;
+		type ElementClass = JSXFunction<BaseElement> | Component<any>;
 	}
 }

@@ -1,14 +1,14 @@
-import { h, fragment, render, JSXChild, JSXComponent, Props, CSSStyle, WebComponents } from '../..';
+import { h, fragment, render, Child, Component, Props, CSSStyle, WebComponents, NS, unsafe } from '../../..';
 
 // 自定义组件
 type MyProps = Props<MyComponent> & {
 	style?: CSSStyle;
 };
 
-class MyComponent extends JSXComponent<MyProps> {
-	render(attrs?: MyProps | undefined) {
+class MyComponent extends Component<MyProps> {
+	render() {
 		return (
-			<div style={attrs?.style}>
+			<div style={this.props.style}>
 				<h2>MyComponent</h2>
 				Text ...
 			</div>
@@ -66,7 +66,7 @@ type Prop = {
 	test?: string;
 	style?: string | CSSStyle;
 };
-function FurtherFunction(props: Prop, children: JSXChild[]) {
+function FurtherFunction(props: Prop, children: Child[]) {
 	return (
 		<div name={props.test} style={props.style}>
 			<h2>FurtherFunction</h2>
@@ -81,6 +81,10 @@ render(() => {
 		<div style={{ fontSize: '16pt' }} ref={(d) => console.log(d.innerHTML)}>
 			普通文字
 			<br />
+			不安全的内容：
+			<div innerHTML="<span id='unsafe' style='color: red'>unsafe text</span>">
+				{unsafe('<style>#unsafe { font-size: 30pt; }</style>')}
+			</div>
 			{'特殊符号的文字： > - < - &'}
 			<ComponentWrapper
 				style={{ fontSize: '20pt', color: 'green' }}
@@ -102,6 +106,18 @@ render(() => {
 				))}
 			</FurtherFunction>
 			<MyComponent style={{ fontSize: '20pt', color: 'red' }} ref={(m) => console.log('jsx component:', m)} />
+			<svg width="100" height="100">
+				<circle cx="50" cy="50" r="40" stroke="black" stroke-width="3" fill="red" />
+			</svg>
+			{/** 如果 SVG 中存在和 HTML 中冲突的标签可以用 Namespace 区分 */}
+			{NS.svg(() => {
+				return (
+					<svg width="100" height="100">
+						<title>哈哈</title>
+						<circle cx="50" cy="50" r="40" stroke="black" stroke-width="3" fill="red" />
+					</svg>
+				);
+			})}
 		</div>
 	);
 }, '#root');

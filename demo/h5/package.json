@@ -6,7 +6,6 @@
   "engines": {
     "node": ">=20.9.0"
   },
-  "typings": "./dist/index.d.ts",
   "repository": {
     "type": "git",
     "url": "https://gitee.com/thor.qin/knno-jsx.git"
