@@ -369,9 +369,8 @@ export abstract class Component<T extends Props<Component<T>>> {
 type ElementConstructor<T extends HTMLElement> = new () => T;
 
 export const WebComponents = {
-	register<T extends HTMLElement>(constructor: ElementConstructor<T>, name?: `${string}-${string}`) {
-		const n = name ?? camelToKebabCase(constructor.name);
-		const tag = n.startsWith('-') ? n.slice(1) : n;
+	register<T extends HTMLElement>(constructor: ElementConstructor<T>, name: `${string}-${string}`) {
+		const tag = name.startsWith('-') ? name.slice(1) : name;
 		context?.customElements.define(tag, constructor);
 		return function (props: ElementProps<T>, children: Child[]) {
 			return h(tag, props, ...children);

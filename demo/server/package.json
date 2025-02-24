@@ -1,0 +1,21 @@
+{
+  "name": "@knno/jsx-ssr-demo",
+  "version": "1.0.0",
+  "description": "demo for jsx",
+  "main": "./dist/index.js",
+  "engines": {
+    "node": ">=20.9.0"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://gitee.com/thor.qin/knno-jsx.git"
+  },
+  "author": "Thor Qin",
+  "scripts": {
+		"clean": "shx rm -rf ./dist",
+		"prebuild": "npm run clean",
+    "build": "esbuild src/index.js --platform=node --external:jsdom --bundle --format=cjs --minify --outfile=dist/index.js",
+    "prewatch": "npm run clean",
+		"watch": "esbuild src/index.js --platform=node --external:jsdom --bundle --format=cjs --sourcemap --outfile=dist/index.js --watch"
+  }
+}

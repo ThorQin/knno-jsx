@@ -1,4 +1,4 @@
-import { h, fragment, render, Child, Component, Props, CSSStyle, WebComponents, NS, unsafe } from '../../..';
+import { h, fragment, render, Child, Component, Props, CSSStyle, WebComponents, NS, unsafe } from '../../../dist/esm';
 
 // 自定义组件
 type MyProps = Props<MyComponent> & {
@@ -28,9 +28,8 @@ class MyWebComponent extends HTMLElement {
 	}
 }
 // 注册并获得 WebComponent 组件的包装器类型，
-// register 方法会根据类名自动生成组件的标签名（my-web-component）
 // 既可以使用标签名，也可以使用包装器类型来使用组件
-const ComponentWrapper = WebComponents.register(MyWebComponent);
+const ComponentWrapper = WebComponents.register(MyWebComponent, 'my-web-component');
 
 // 如果 WebComponent 组件的类名不符合命名规则，需要传递给 register 方法自定义的标签名
 class 中文的组件 extends HTMLElement {

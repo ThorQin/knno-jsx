@@ -85,7 +85,7 @@ class MyWebComponent extends HTMLElement {
 }
 
 // 注册并获得 WebComponent 组件的包装器类型
-const MyComponentWrapper = WebComponents.register(MyWebComponent);
+const MyComponentWrapper = WebComponents.register(MyWebComponent, 'my-component');
 ```
 
 ### 使用
@@ -100,6 +100,12 @@ const MyComponentWrapper = WebComponents.register(MyWebComponent);
 >
   {[1, 2, 3, 4].map((i) => `text${i}`).join(',')}
 </MyComponentWrapper>
+```
+或使用 webcomponent 标签：
+```typescript
+<webcomponent style={{ fontSize: '20pt', color: 'green' }}>
+  {[1, 2, 3, 4].map((i) => `text${i}`).join(',')}
+</webcomponent>
 ```
 
 ## SSR 支持(用 jsdom 举例)
