@@ -352,17 +352,35 @@ export function unsafe(html: string): DocumentFragment {
 	return template.content;
 }
 
+const EL = Symbol();
 /**
  * Base class of custom component
  */
 export abstract class Component<T extends Props<Component<T>>> {
-	el: BaseElement;
+	private [EL]?: BaseElement;
+	get el(): BaseElement {
+		if (!this[EL]) {
+			this[EL] = this.render();
+		}
+		return this[EL];
+	}
+	/**
+	 * Update element, rerender and replace element.
+	 */
+	protected update() {
+		const el = this.render();
+		if (this[EL] && this[EL].parentElement) {
+			this[EL].parentElement.replaceChild(el, this[EL]);
+		}
+		this[EL] = el;
+	}
 	constructor(
 		protected readonly props: T,
 		protected readonly children: Child[]
-	) {
-		this.el = this.render();
-	}
+	) {}
+	/**
+	 * Render and return root element of the component.
+	 */
 	abstract render(): BaseElement;
 }
 
