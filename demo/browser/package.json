@@ -12,7 +12,7 @@
 		"copy-public": "shx mkdir dist && shx cp -r ./public/* ./dist/",
 		"prebuild": "npm run clean",
     "build": "npm run copy-public && esbuild src/index.js --bundle --format=esm --minify --outfile=dist/index.mjs",
-    "prewatch": "npm run clean && npm run copy-public",
+    "prewatch": "npm run clean",
 		"watch": "npm run copy-public && esbuild src/index.js --bundle --format=esm --sourcemap --outfile=dist/index.mjs --watch",
 		"start": "serve dist -l 3000"
   }

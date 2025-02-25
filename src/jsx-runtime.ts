@@ -1,0 +1,70 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
+import { context, noWindowFound } from './context';
+import { NS, ns } from './namespace';
+import { BaseElement, ChildType, ElementFunc, FragmentFunc, JSXClass, JSXFunction, Props } from './types';
+import { appendAll, isComponentClass, isHTMLElementClass, jsxGen } from './utils';
+
+function jx<T extends HTMLElement>(
+	tag: ElementFunc | JSXClass<any> | (new () => T) | string,
+	props: Props<any> | null
+): BaseElement;
+function jx(tag: FragmentFunc, props: Props<any> | null): DocumentFragment;
+function jx<T extends HTMLElement>(
+	tag: JSXFunction | JSXClass<any> | (new () => T) | string,
+	props: Props<any> | null
+): BaseElement | DocumentFragment;
+function jx<T extends HTMLElement>(
+	tag: JSXFunction | JSXClass<any> | (new () => T) | string,
+	props: Props<any> | null
+): BaseElement | DocumentFragment {
+	props = props || { children: [] };
+	let { children = [] } = props;
+	if (!Array.isArray(children)) {
+		children = [children];
+	}
+	let elm: BaseElement | DocumentFragment;
+	if (typeof tag === 'function') {
+		if (isComponentClass(tag)) {
+			const obj = new tag(props);
+			elm = obj.el;
+			props.ref?.(obj);
+		} else if (isHTMLElementClass<T>(tag)) {
+			elm = new tag();
+			jsxGen(elm, props, children);
+			props.ref?.(elm);
+		} else {
+			elm = tag(props);
+		}
+	} else {
+		if (!context) {
+			noWindowFound();
+		}
+		const doc = context.document;
+		if (tag.startsWith('math:')) {
+			elm = doc.createElementNS(NS.MATH, tag.substring(5));
+		} else if (tag.startsWith('svg:')) {
+			elm = doc.createElementNS(NS.SVG, tag.substring(4));
+		} else if (tag.startsWith('html:')) {
+			elm = doc.createElementNS(NS.HTML, tag.substring(5));
+		} else if (ns === NS.HTML) {
+			elm = doc.createElement(tag) as BaseElement;
+		} else {
+			elm = doc.createElementNS(ns, tag) as BaseElement;
+		}
+		jsxGen(elm, props, children);
+		props.ref?.(elm);
+	}
+	return elm;
+}
+
+export { jx as jsxs, jx as jsx };
+
+export function Fragment(props: { children?: ChildType[] }) {
+	if (!context) {
+		noWindowFound();
+	}
+	const { children = [] } = props;
+	const fragment = context.document.createDocumentFragment();
+	appendAll(fragment, children);
+	return fragment;
+}

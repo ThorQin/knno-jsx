@@ -1,4 +1,4 @@
-import { h, fragment, render, Child, Component, Props, CSSStyle, WebComponents, NS, unsafe } from '../../../dist/esm';
+import { render, Component, Props, CSSStyle, WebComponents, NS, unsafe, ChildType, BaseProps } from '../../../dist/esm';
 
 // 自定义组件
 type MyProps = Props<MyComponent> & {
@@ -11,6 +11,8 @@ class MyComponent extends Component<MyProps> {
 			<div style={this.props.style}>
 				<h2>MyComponent</h2>
 				Text ...
+				<br />
+				children: {this.props.children}
 			</div>
 		);
 	}
@@ -24,7 +26,7 @@ class MyWebComponent extends HTMLElement {
 		this.shadowRoot?.append(<h2>MyWebComponent</h2>);
 	}
 	connectedCallback() {
-		this.shadowRoot?.append(<div>connectedCallback: {this.childNodes}</div>);
+		this.shadowRoot?.append(<div>connectedCallback: {Array.from(this.childNodes)}</div>);
 	}
 }
 // 注册并获得 WebComponent 组件的包装器类型，
@@ -44,7 +46,7 @@ class 中文的组件 extends HTMLElement {
 		);
 	}
 	connectedCallback() {
-		this.shadowRoot?.append(<div>connectedCallback: {this.childNodes}</div>);
+		this.shadowRoot?.append(<div>connectedCallback: {[...this.childNodes]}</div>);
 	}
 }
 WebComponents.register(中文的组件, 'chinese-component');
@@ -52,24 +54,24 @@ WebComponents.register(中文的组件, 'chinese-component');
 // 自定义函数组件，可以没有参数
 function SimpleFunction() {
 	return (
-		<div>
+		<>
 			<h2>SimpleFunction</h2>
 			<p>p1</p>
 			<p>p2</p>
-		</div>
+		</>
 	);
 }
 
 // 自定义函数组件
-type Prop = {
+type Prop = BaseProps & {
 	test?: string;
 	style?: string | CSSStyle;
 };
-function FurtherFunction(props: Prop, children: Child[]) {
+function FurtherFunction(props: Prop) {
 	return (
 		<div name={props.test} style={props.style}>
 			<h2>FurtherFunction</h2>
-			Children: {children}
+			Children: {props.children}
 			<hr />
 		</div>
 	);
@@ -104,7 +106,9 @@ render(() => {
 					<button>button{i}</button>
 				))}
 			</FurtherFunction>
-			<MyComponent style={{ fontSize: '20pt', color: 'red' }} ref={(m) => console.log('jsx component:', m)} />
+			<MyComponent style={{ fontSize: '20pt', color: 'red' }} ref={(m) => console.log('jsx component:', m)}>
+				child text
+			</MyComponent>
 			<svg width="100" height="100">
 				<circle cx="50" cy="50" r="40" stroke="black" stroke-width="3" fill="red" />
 			</svg>
