@@ -62,6 +62,9 @@ function useNamespace<R>(namespace: string) {
 }
 
 export const NS = {
+	HTML: HTML_NS,
+	SVG: SVG_NS,
+	MATH: MATH_NS,
 	html: useNamespace(HTML_NS),
 	svg: useNamespace(SVG_NS),
 	math: useNamespace(MATH_NS),
