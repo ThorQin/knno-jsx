@@ -1,4 +1,4 @@
-import { render, Component, Props, CSSStyle, WebComponents, NS, unsafe, ChildType, BaseProps } from '../../../dist/esm';
+import { render, Component, Props, CSSStyle, WebComponents, NS, unsafe, BaseProps } from '../../../dist/esm';
 
 // 自定义组件
 type MyProps = Props<MyComponent> & {
@@ -9,10 +9,8 @@ class MyComponent extends Component<MyProps> {
 	render() {
 		return (
 			<div style={this.props.style}>
-				<h2>MyComponent</h2>
-				Text ...
-				<br />
-				children: {this.props.children}
+				<h2>MyComponent {new Date()}</h2>
+				<button onclick={() => this.update()}>Update Completely</button>
 			</div>
 		);
 	}
@@ -79,7 +77,7 @@ function FurtherFunction(props: Prop) {
 
 render(() => {
 	return (
-		<div style={{ fontSize: '16pt' }} ref={(d) => console.log(d.innerHTML)}>
+		<div style={{ fontSize: '16pt' }} ref={(d) => console.log('root element created:', d.nodeName)}>
 			普通文字
 			<br />
 			不安全的内容：
@@ -90,7 +88,7 @@ render(() => {
 			<ComponentWrapper
 				style={{ fontSize: '20pt', color: 'green' }}
 				ref={(el) => {
-					console.log(el);
+					console.log('ComponentWrapper created:', el.nodeName);
 				}}
 			>
 				{[1, 2, 3, 4].map((i) => `text${i}`).join(',')}
@@ -106,7 +104,7 @@ render(() => {
 					<button>button{i}</button>
 				))}
 			</FurtherFunction>
-			<MyComponent style={{ fontSize: '20pt', color: 'red' }} ref={(m) => console.log('jsx component:', m)}>
+			<MyComponent style={{ fontSize: '20pt', color: 'red' }} ref={(m) => console.log('JSX component created:', m)}>
 				child text
 			</MyComponent>
 			<svg width="100" height="100">

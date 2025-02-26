@@ -75,5 +75,7 @@
 		"jsx": "react",
     "jsxFactory": "h",
 		"jsxFragmentFactory": "fragment"
+		// "jsx": "react-jsx",
+		// "jsxImportSource": "../../../dist/esm"
 	}
 }

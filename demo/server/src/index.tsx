@@ -1,4 +1,5 @@
-import { h, fragment, render, Component, Props, CSSStyle, WebComponents, useContext } from '../../../dist/esm';
+import { h, fragment } from '../../../dist/esm';
+import { render, Component, Props, CSSStyle, WebComponents, useContext } from '../../../dist/esm';
 import jsdom from 'jsdom';
 
 const dom = new jsdom.JSDOM();
@@ -11,13 +12,10 @@ class MyWebComponent extends dom.window.HTMLElement {
 		this.shadowRoot?.append(<h2>MyWebComponent</h2>);
 	}
 	connectedCallback() {
+		console.log('MyWebComponent connectedCallback');
 		this.shadowRoot?.append(<div>connectedCallback: {this.childNodes}</div>);
 	}
 }
-// 注册并获得 WebComponent 组件的包装器类型，
-// register 方法会根据类名自动生成组件的标签名（my-web-component）
-// 既可以使用标签名，也可以使用包装器类型来使用组件
-const ComponentWrapper = WebComponents.register(MyWebComponent, 'my-web-component');
 
 type MyProps = Props<MyComponent> & {
 	style?: CSSStyle;
@@ -26,16 +24,18 @@ type MyProps = Props<MyComponent> & {
 class MyComponent extends Component<MyProps> {
 	render() {
 		return (
-			<div style={this.props?.style}>
+			<div style={this.props.style}>
 				<h2>MyComponent</h2>
 				Text ...
-				{this.children}
+				{this.props.children}
 			</div>
 		);
 	}
 }
 
 useContext(dom.window, () => {
+	const ComponentWrapper = WebComponents.register(MyWebComponent, 'my-web-component');
+
 	render(() => {
 		return (
 			<>
@@ -46,7 +46,7 @@ useContext(dom.window, () => {
 				<ComponentWrapper style={{ fontSize: '20pt', color: 'green' }}>
 					{[1, 2, 3, 4].map((i) => `text${i}`).join(',')}
 				</ComponentWrapper>
-				<my-web-component>{[1, 2, 3, 4].map((i) => `text${i}`).join(',')}</my-web-component>
+				<my-web-component style="font-size: 40pt">{[1, 2, 3, 4].map((i) => `text${i}`).join(',')}</my-web-component>
 			</>
 		);
 	});
