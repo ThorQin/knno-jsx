@@ -1,6 +1,6 @@
 {
   "name": "@knno/jsx",
-  "version": "1.0.1",
+  "version": "1.0.2",
   "description": "A small toolkit for simplifying DOM operations",
   "main": "./dist/cjs/index.js",
   "module": "./dist/esm/index.js",
@@ -9,11 +9,22 @@
   },
   "typings": "./dist/esm/index.d.ts",
   "exports": {
-    ".": {
-      "types": "./dist/esm/index.d.ts",
-      "import": "./dist/esm/index.js",
-      "require": "./dist/cjs/index.js"
-    }
+    ".": [
+			{
+				"types": "./dist/esm/index.d.ts",
+				"import": "./dist/esm/index.js",
+				"require": "./dist/cjs/index.js"
+			},
+			"./dist/cjs/index.js"
+		],
+		"./jsx-runtime": [
+			{
+				"types": "./dist/esm/jsx-runtime.d.ts",
+				"import": "./dist/esm/jsx-runtime.js",
+				"require": "./dist/cjs/jsx-runtime.js"
+			},
+			"./dist/cjs/jsx-runtime.js"
+		]
   },
   "repository": {
     "type": "git",
