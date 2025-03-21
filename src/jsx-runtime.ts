@@ -59,7 +59,7 @@ function jx<T extends HTMLElement>(
 
 export { jx as jsxs, jx as jsx };
 
-export function Fragment(props: { children?: ChildType[] }) {
+export function Fragment(props: { children?: ChildType }) {
 	if (!context) {
 		noWindowFound();
 	}

@@ -73,7 +73,10 @@ export function parseCss(str: string): CSSStyle {
 	return properties;
 }
 
-export function appendAll(parent: ParentNode, children: ChildType[]) {
+export function appendAll(parent: ParentNode, children: ChildType) {
+	if (!Array.isArray(children)) {
+		children = [children];
+	}
 	for (let i = 0; i < children.length; i++) {
 		const child = children[i];
 		if (typeof child === 'string') {
@@ -133,7 +136,10 @@ export function setAttr(element: BaseElement, key: string, value: unknown) {
 	}
 }
 
-export function jsxGen<T extends BaseElement>(elem: T, props: ElementProps<T>, children: ChildType[]) {
+export function jsxGen<T extends BaseElement>(elem: T, props: ElementProps<T>, children: ChildType) {
+	if (!Array.isArray(children)) {
+		children = [children];
+	}
 	Object.keys(props).forEach((k) => {
 		const v = props[k];
 		if (k.startsWith('on')) {
@@ -196,7 +202,7 @@ function isPropertyReadOnly(obj: object, prop: string): boolean {
 	}
 }
 
-export function isComponentClass<T>(func: object): func is new (props: Props<T>, children: ChildType[]) => JSXClass<T> {
+export function isComponentClass<T>(func: object): func is new (props: Props<T>, children: ChildType) => JSXClass<T> {
 	return Object.prototype.isPrototypeOf.call(Component, func);
 }
 

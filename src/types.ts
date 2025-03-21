@@ -8,8 +8,10 @@ export type EventHandler<T extends EventKey, O extends Element> = (this: O, even
 
 export type BaseElement = Element & ElementCSSInlineStyle;
 
+export type ChildType = string | number | boolean | Date | Node | DocumentFragment | ChildType[];
+
 export type BaseProps = Record<string, any> & {
-	children?: ChildType[];
+	children?: ChildType;
 };
 
 export type Props<T> = BaseProps & {
@@ -24,11 +26,8 @@ export type ElementProps<T> = Props<T> & {
 	name?: string;
 };
 
-export type ChildType = string | number | boolean | Date | Node | DocumentFragment;
-// export type Child = ChildType | Iterable<ChildType>;
-
-export type FragmentFunc = (props: Record<string, any> & { children?: ChildType[] }) => DocumentFragment;
-export type ElementFunc = (props: Record<string, any> & { children?: ChildType[] }) => BaseElement;
+export type FragmentFunc = (props: Record<string, any> & { children?: ChildType }) => DocumentFragment;
+export type ElementFunc = (props: Record<string, any> & { children?: ChildType }) => BaseElement;
 export type JSXFunction = ElementFunc | FragmentFunc;
 
 export interface JSXClass<T> {

@@ -10,6 +10,6 @@ export function h<T extends HTMLElement>(
 	return jsxs(tag, { ...props, children });
 }
 
-export function fragment(props: Props<any> | null, children: ChildType[]): DocumentFragment {
+export function fragment(props: Props<any> | null, children: ChildType[] | ChildType): DocumentFragment {
 	return jsxs(Fragment, props ? props : { children });
 }
