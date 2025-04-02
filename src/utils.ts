@@ -235,3 +235,13 @@ export function unsafe(html: string): DocumentFragment {
 	template.innerHTML = html;
 	return template.content;
 }
+
+export function classes(cls?: string[] | string, ...extra: string[]): string[] {
+	if (cls === undefined) {
+		return extra;
+	} else if (typeof cls === 'string') {
+		return extra.concat(cls);
+	} else {
+		return extra.concat(cls);
+	}
+}

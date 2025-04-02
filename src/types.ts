@@ -18,11 +18,14 @@ export type Props<T> = BaseProps & {
 	ref?: (elem: T) => void;
 };
 
-export type ElementProps<T> = Props<T> & {
-	[key in keyof EventMap as `on${key}`]?: ((this: T, event: EventMap[key]) => void) | string | null;
-} & {
+export type StyledProps<T> = Props<T> & {
 	style?: string | CSSStyle;
 	class?: string | string[];
+};
+
+export type ElementProps<T> = StyledProps<T> & {
+	[key in keyof EventMap as `on${key}`]?: ((this: T, event: EventMap[key]) => void) | string | null;
+} & {
 	name?: string;
 };
 
