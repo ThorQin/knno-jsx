@@ -1,11 +1,12 @@
-import { render, Component, Props, CSSStyle, WebComponents, NS, unsafe, BaseProps } from '../../../dist/esm';
+import { render, Component, ObjectProps, CSSStyle, WebComponents, NS, unsafe, BaseProps } from '../../../dist/esm';
 
 // 自定义组件
-type MyProps = Props<MyComponent> & {
+type MyProps = ObjectProps<MyComponent> & {
 	style?: CSSStyle;
 };
 
 class MyComponent extends Component<MyProps> {
+	disabled = false;
 	render() {
 		return (
 			<div style={this.props.style}>
@@ -104,13 +105,20 @@ render(() => {
 					<button>button{i}</button>
 				))}
 			</FurtherFunction>
-			<MyComponent style={{ fontSize: '20pt', color: 'red' }} ref={(m) => console.log('JSX component created:', m)}>
+			<MyComponent
+				style={{ fontSize: '20pt', color: 'red' }}
+				ref={(m) => {
+					console.log('JSX component created:', m);
+					m.disabled = true;
+				}}
+			>
 				child text
 			</MyComponent>
 			<svg width="100" height="100">
 				<circle cx="50" cy="50" r="40" stroke="black" stroke-width="3" fill="red" />
 			</svg>
 			{/** 如果 SVG 中存在和 HTML 中冲突的标签可以用 Namespace 区分 */}
+			<div />
 			{NS.svg(() => {
 				return (
 					<svg width="100" height="100">

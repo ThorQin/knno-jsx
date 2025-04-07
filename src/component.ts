@@ -1,14 +1,19 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { context } from './context';
 import { jsxs } from './jsx-runtime';
-import { Props, BaseElement, ElementProps } from './types';
+import { ObjectProps, BaseElement, ElementProps } from './types';
 
 const EL = Symbol();
 /**
  * Base class of custom component
  */
-export abstract class Component<T extends Props<Component<T>>> {
-	private [EL]?: BaseElement;
-	get el(): BaseElement {
+export abstract class Component<
+	T extends ObjectProps<C>,
+	C extends Component<T> = any,
+	Elem extends BaseElement = BaseElement,
+> {
+	private [EL]?: Elem;
+	get el(): Elem {
 		if (!this[EL]) {
 			this[EL] = this.render();
 		}
@@ -28,7 +33,7 @@ export abstract class Component<T extends Props<Component<T>>> {
 	/**
 	 * Render and return root element of the component.
 	 */
-	abstract render(): BaseElement;
+	protected abstract render(): Elem;
 }
 
 type ElementConstructor<T extends HTMLElement> = new () => T;

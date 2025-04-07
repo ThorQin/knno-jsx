@@ -6,19 +6,19 @@ export type EventMap = ElementEventMap & GlobalEventHandlersEventMap;
 export type EventKey = keyof EventMap;
 export type EventHandler<T extends EventKey, O extends Element> = (this: O, event: EventMap[T]) => void;
 
-export type BaseElement = Element & ElementCSSInlineStyle;
+export interface BaseElement extends Element, ElementCSSInlineStyle {}
 
-export type ChildType = string | number | boolean | Date | Node | DocumentFragment | ChildType[];
+export type ChildType = string | number | boolean | Date | Node | DocumentFragment | ChildType[] | Component<any>;
 
 export type BaseProps = Record<string, any> & {
 	children?: ChildType;
 };
 
-export type Props<T> = BaseProps & {
+export type ObjectProps<T> = BaseProps & {
 	ref?: (elem: T) => void;
 };
 
-export type StyledProps<T> = Props<T> & {
+export type StyledProps<T> = ObjectProps<T> & {
 	style?: string | CSSStyle;
 	class?: string | string[];
 };
@@ -34,7 +34,7 @@ export type ElementFunc = (props: Record<string, any> & { children?: ChildType }
 export type JSXFunction = ElementFunc | FragmentFunc;
 
 export interface JSXClass<T> {
-	new (props: Props<T>): this;
+	new (props: ObjectProps<T>): this;
 	get el(): BaseElement;
 }
 
@@ -42,6 +42,7 @@ type ExcludeMethods<T> = {
 	// eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
 	[K in keyof T as T[K] extends Function ? never : K]: T[K] | string;
 };
+
 type JSXElement<T extends BaseElement> = ElementProps<T> &
 	Omit<
 		{
@@ -49,6 +50,8 @@ type JSXElement<T extends BaseElement> = ElementProps<T> &
 		},
 		'children' | 'style'
 	>;
+
+// type JSXElement<T extends BaseElement, P = JSXElementBase<T>> = P;
 
 declare global {
 	// eslint-disable-next-line @typescript-eslint/no-namespace
@@ -281,5 +284,6 @@ declare global {
 		};
 
 		type ElementClass = JSXFunction | Component<any>;
+		type Element = any;
 	}
 }

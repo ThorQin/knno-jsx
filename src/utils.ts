@@ -1,6 +1,6 @@
 import { Component } from './component';
 import { context, noWindowFound } from './context';
-import { BaseElement, CSSStyle, ChildType, ElementProps, EventHandler, EventMap, JSXClass, Props } from './types';
+import { BaseElement, CSSStyle, ChildType, ElementProps, EventHandler, EventMap, JSXClass, ObjectProps } from './types';
 
 function expect(what: string, found: string): never {
 	throw new Error(`invalid css token: expect ${what}, but found: ${found}'`);
@@ -202,7 +202,7 @@ function isPropertyReadOnly(obj: object, prop: string): boolean {
 	}
 }
 
-export function isComponentClass<T>(func: object): func is new (props: Props<T>, children: ChildType) => JSXClass<T> {
+export function isComponentClass<T>(func: object): func is new (props: ObjectProps<T>, children: ChildType) => JSXClass<T> {
 	return Object.prototype.isPrototypeOf.call(Component, func);
 }
 
@@ -236,12 +236,12 @@ export function unsafe(html: string): DocumentFragment {
 	return template.content;
 }
 
-export function classes(cls?: string[] | string, ...extra: string[]): string[] {
+export function cls(cls?: string[] | string, ...extra: (string | undefined)[]): string[] {
 	if (cls === undefined) {
-		return extra;
+		return extra.filter((v): v is string => !!v);
 	} else if (typeof cls === 'string') {
-		return extra.concat(cls);
+		return extra.concat(cls).filter((v): v is string => !!v);
 	} else {
-		return extra.concat(cls);
+		return extra.concat(cls).filter((v): v is string => !!v);
 	}
 }

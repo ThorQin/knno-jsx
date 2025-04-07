@@ -1,21 +1,21 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { context, noWindowFound } from './context';
 import { NS, ns } from './namespace';
-import { BaseElement, ChildType, ElementFunc, FragmentFunc, JSXClass, JSXFunction, Props } from './types';
+import { BaseElement, ChildType, ElementFunc, FragmentFunc, JSXClass, JSXFunction, ObjectProps } from './types';
 import { appendAll, isComponentClass, isHTMLElementClass, jsxGen } from './utils';
 
 function jx<T extends HTMLElement>(
 	tag: ElementFunc | JSXClass<any> | (new () => T) | string,
-	props: Props<any> | null
+	props: ObjectProps<any> | null
 ): BaseElement;
-function jx(tag: FragmentFunc, props: Props<any> | null): DocumentFragment;
+function jx(tag: FragmentFunc, props: ObjectProps<any> | null): DocumentFragment;
 function jx<T extends HTMLElement>(
 	tag: JSXFunction | JSXClass<any> | (new () => T) | string,
-	props: Props<any> | null
+	props: ObjectProps<any> | null
 ): BaseElement | DocumentFragment;
 function jx<T extends HTMLElement>(
 	tag: JSXFunction | JSXClass<any> | (new () => T) | string,
-	props: Props<any> | null
+	props: ObjectProps<any> | null
 ): BaseElement | DocumentFragment {
 	props = props || { children: [] };
 	let { children = [] } = props;
