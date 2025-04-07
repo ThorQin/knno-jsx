@@ -51,7 +51,7 @@ type JSXElement<T extends BaseElement> = ElementProps<T> &
 		'children' | 'style'
 	>;
 
-// type JSXElement<T extends BaseElement, P = JSXElementBase<T>> = P;
+type CommonProperties<T, U> = Pick<T & U, keyof T & keyof U>;
 
 declare global {
 	// eslint-disable-next-line @typescript-eslint/no-namespace
