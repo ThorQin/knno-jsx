@@ -8,12 +8,12 @@ const EL = Symbol();
  * Base class of custom component
  */
 export abstract class Component<
-	T extends ObjectProps<C>,
-	C extends Component<T> = any,
-	Elem extends BaseElement = BaseElement,
+	P extends ObjectProps<C>,
+	C extends Component<P> = any,
+	E extends BaseElement = BaseElement,
 > {
-	private [EL]?: Elem;
-	get el(): Elem {
+	private [EL]?: E;
+	get el(): E {
 		if (!this[EL]) {
 			this[EL] = this.render();
 		}
@@ -29,11 +29,11 @@ export abstract class Component<
 		}
 		this[EL] = el;
 	}
-	constructor(protected readonly props: T) {}
+	constructor(protected readonly props: P) {}
 	/**
 	 * Render and return root element of the component.
 	 */
-	protected abstract render(): Elem;
+	protected abstract render(): E;
 }
 
 type ElementConstructor<T extends HTMLElement> = new () => T;
