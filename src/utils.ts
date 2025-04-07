@@ -107,21 +107,6 @@ function getPropertyDescriptor(obj: object, prop: string) {
 	return undefined;
 }
 
-// function isIterable(obj: unknown): obj is Iterable<unknown> {
-// 	if (obj === null || obj === undefined) {
-// 		return false;
-// 	}
-// 	let currentObj = obj;
-// 	while (currentObj) {
-// 		const symbols = Object.getOwnPropertySymbols(currentObj);
-// 		if (symbols.length > 0) {
-// 			return symbols.some((symbol) => symbol === Symbol.iterator);
-// 		}
-// 		currentObj = Object.getPrototypeOf(currentObj);
-// 	}
-// 	return false;
-// }
-
 export function setAttr(element: BaseElement, key: string, value: unknown) {
 	if (value === null || value === undefined) {
 		element.removeAttribute(key);
@@ -134,6 +119,12 @@ export function setAttr(element: BaseElement, key: string, value: unknown) {
 	} else {
 		element.setAttribute(key, value + '');
 	}
+}
+
+export function setAttrs(element: BaseElement, attrs: Record<string, unknown>) {
+	Object.entries(attrs).forEach(([k, v]) => {
+		setAttr(element, k, v);
+	});
 }
 
 export function jsxGen<T extends BaseElement>(elem: T, props: ElementProps<T>, children: ChildType) {
@@ -202,7 +193,9 @@ function isPropertyReadOnly(obj: object, prop: string): boolean {
 	}
 }
 
-export function isComponentClass<T>(func: object): func is new (props: ObjectProps<T>, children: ChildType) => JSXClass<T> {
+export function isComponentClass<T>(
+	func: object
+): func is new (props: ObjectProps<T>, children: ChildType) => JSXClass<T> {
 	return Object.prototype.isPrototypeOf.call(Component, func);
 }
 
