@@ -8,7 +8,16 @@ export type EventHandler<T extends EventKey, O extends Element> = (this: O, even
 
 export interface BaseElement extends Element, ElementCSSInlineStyle {}
 
-export type ChildType = string | number | boolean | Date | Node | DocumentFragment | ChildType[] | Component<any>;
+export type ChildType =
+	| string
+	| number
+	| boolean
+	| Date
+	| Node
+	| DocumentFragment
+	| ChildType[]
+	| Component<any>
+	| undefined;
 
 export type BaseProps = Record<string, any> & {
 	children?: ChildType;
@@ -51,7 +60,7 @@ type JSXElement<T extends BaseElement> = ElementProps<T> &
 		'children' | 'style'
 	>;
 
-type CommonProperties<T, U> = Pick<T & U, keyof T & keyof U>;
+// type CommonProperties<T, U> = Pick<T & U, keyof T & keyof U>;
 
 declare global {
 	// eslint-disable-next-line @typescript-eslint/no-namespace
@@ -284,6 +293,6 @@ declare global {
 		};
 
 		type ElementClass = JSXFunction | Component<any>;
-		type Element = any;
+		type Element = Node;
 	}
 }

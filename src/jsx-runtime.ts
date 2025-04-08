@@ -8,11 +8,9 @@ function jx<T extends HTMLElement>(
 	tag: ElementFunc | JSXClass<any> | (new () => T) | string,
 	props: ObjectProps<any> | null
 ): BaseElement;
+function jx(tag: typeof Fragment, props: ObjectProps<any> | null): DocumentFragment;
 function jx(tag: FragmentFunc, props: ObjectProps<any> | null): DocumentFragment;
-function jx<T extends HTMLElement>(
-	tag: JSXFunction | JSXClass<any> | (new () => T) | string,
-	props: ObjectProps<any> | null
-): BaseElement | DocumentFragment;
+function jx(tag: JSXFunction, props: ObjectProps<any> | null): BaseElement | DocumentFragment;
 function jx<T extends HTMLElement>(
 	tag: JSXFunction | JSXClass<any> | (new () => T) | string,
 	props: ObjectProps<any> | null

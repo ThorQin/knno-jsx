@@ -10,8 +10,12 @@ function camelToKebabCase(str: string): string {
 	return str.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 }
 
-export function setCSS(element: BaseElement, object: CSSStyle) {
+export function setCSS(element: BaseElement, object: CSSStyle | string) {
 	const style = element.style;
+	if (typeof object === 'string') {
+		object = parseCss(object);
+		return;
+	}
 	Object.entries(object).forEach(([key, value]) => {
 		const k = key.startsWith('--') ? key : camelToKebabCase(key);
 		if (value !== null || value !== undefined) {
@@ -203,7 +207,7 @@ export function isHTMLElementClass<T extends HTMLElement>(func: object): func is
 	return Object.prototype.isPrototypeOf.call(context?.HTMLElement, func);
 }
 
-export function render(renderFunc: () => BaseElement | DocumentFragment, selector?: string) {
+export function render(renderFunc: () => Node, selector?: string) {
 	if (!context) {
 		throw new Error('no window found');
 	}

@@ -15,7 +15,7 @@ export abstract class Component<
 	private [EL]?: E;
 	get el(): E {
 		if (!this[EL]) {
-			this[EL] = this.render();
+			this[EL] = this.render() as E;
 		}
 		return this[EL];
 	}
@@ -23,7 +23,7 @@ export abstract class Component<
 	 * Update element, rerender and replace element.
 	 */
 	protected update() {
-		const el = this.render();
+		const el = this.render() as E;
 		if (this[EL] && this[EL].parentElement) {
 			this[EL].parentElement.replaceChild(el, this[EL]);
 		}
@@ -33,7 +33,7 @@ export abstract class Component<
 	/**
 	 * Render and return root element of the component.
 	 */
-	protected abstract render(): E;
+	protected abstract render(): Node;
 }
 
 type ElementConstructor<T extends HTMLElement> = new () => T;
