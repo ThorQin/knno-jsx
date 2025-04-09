@@ -39,10 +39,13 @@ export abstract class Component<
 type ElementConstructor<T extends HTMLElement> = new () => T;
 
 export const WebComponents = {
-	register<T extends HTMLElement>(constructor: ElementConstructor<T>, name: `${string}-${string}`) {
+	register<P = Record<string, any>, T extends HTMLElement = HTMLElement>(
+		constructor: ElementConstructor<T>,
+		name: `${string}-${string}`
+	) {
 		const tag = name.startsWith('-') ? name.slice(1) : name;
 		context?.customElements.define(tag, constructor);
-		return function (props: ElementProps<T>) {
+		return function (props: ElementProps<T> & P) {
 			return jsxs(tag, props);
 		};
 	},
