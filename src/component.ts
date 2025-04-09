@@ -39,7 +39,7 @@ export abstract class Component<
 type ElementConstructor<T extends HTMLElement> = new () => T;
 
 export const WebComponents = {
-	register<P = Record<string, any>, T extends HTMLElement = HTMLElement>(
+	register<P = unknown, T extends HTMLElement = HTMLElement>(
 		constructor: ElementConstructor<T>,
 		name: `${string}-${string}`
 	) {
