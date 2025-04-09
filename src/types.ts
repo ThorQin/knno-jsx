@@ -52,12 +52,16 @@ type ExcludeMethods<T> = {
 	[K in keyof T as T[K] extends Function ? never : K]: T[K] | string;
 };
 
+type EventKeys = {
+	[key in keyof EventMap as `on${key}`]: unknown;
+};
+
 type JSXElement<T extends BaseElement> = ElementProps<T> &
 	Omit<
 		{
 			[K in keyof ExcludeMethods<T>]?: T[K] | string;
 		},
-		'children' | 'style'
+		'children' | 'style' | keyof EventKeys
 	>;
 
 // type CommonProperties<T, U> = Pick<T & U, keyof T & keyof U>;
