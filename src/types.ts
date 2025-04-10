@@ -56,7 +56,7 @@ type EventKeys = {
 	[key in keyof EventMap as `on${key}`]: unknown;
 };
 
-type JSXElement<T extends BaseElement> = ElementProps<T> &
+export type JSXElement<T extends BaseElement> = ElementProps<T> &
 	Omit<
 		{
 			[K in keyof ExcludeMethods<T>]?: T[K] | string;
