@@ -85,7 +85,7 @@ export function appendAll(parent: ParentNode, children: ChildType) {
 		const child = children[i];
 		if (typeof child === 'string') {
 			parent.append(child);
-		} else if (child instanceof Array) {
+		} else if (Array.isArray(child)) {
 			for (const obj of child as ChildType[]) {
 				parent.append(obj as Node | string);
 			}
@@ -156,7 +156,7 @@ export function jsxGen<T extends BaseElement>(elem: T, props: ElementProps<T>, c
 		} else if (k === 'class') {
 			if (typeof v === 'string') {
 				elem.classList.add(...v.split(' '));
-			} else if (v instanceof Array) {
+			} else if (Array.isArray(v)) {
 				elem.classList.add(...v);
 			}
 		} else if (k === 'ref' || k === 'children') {
