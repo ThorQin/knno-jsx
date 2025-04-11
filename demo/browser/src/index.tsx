@@ -45,7 +45,7 @@ class 中文的组件 extends HTMLElement {
 		);
 	}
 	connectedCallback() {
-		this.shadowRoot?.append(<div>connectedCallback: {[...this.childNodes]}</div>);
+		this.shadowRoot?.append(<div>connectedCallback: {this.childNodes}</div>);
 	}
 }
 WebComponents.register(中文的组件, 'chinese-component');
@@ -57,6 +57,7 @@ function SimpleFunction() {
 			<h2>SimpleFunction</h2>
 			<p>p1</p>
 			<p>p2</p>
+			<input name="name" value="value" />
 		</>
 	);
 }

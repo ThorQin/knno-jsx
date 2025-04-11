@@ -1,3 +1,4 @@
+/* eslint-disable @typescript-eslint/no-explicit-any */
 import { Component } from './component';
 import { context, noWindowFound } from './context';
 import { BaseElement, CSSStyle, ChildType, ElementProps, EventHandler, EventMap, JSXClass, ObjectProps } from './types';
@@ -8,6 +9,10 @@ function expect(what: string, found: string): never {
 
 function camelToKebabCase(str: string): string {
 	return str.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
+}
+
+function isIterable(obj: any): obj is Iterable<unknown> {
+	return typeof obj === 'object' && obj != null && typeof obj[Symbol.iterator] === 'function';
 }
 
 export function setCSS(element: BaseElement, object: CSSStyle | string) {
@@ -77,25 +82,30 @@ export function parseCss(str: string): CSSStyle {
 	return properties;
 }
 
-export function appendAll(parent: ParentNode, children: ChildType) {
-	if (!Array.isArray(children)) {
-		children = [children];
-	}
-	for (let i = 0; i < children.length; i++) {
-		const child = children[i];
-		if (typeof child === 'string') {
-			parent.append(child);
-		} else if (Array.isArray(child)) {
-			for (const obj of child as ChildType[]) {
-				parent.append(obj as Node | string);
+function append(parent: ParentNode, children: ChildType) {
+	if (isIterable(children)) {
+		for (const child of children) {
+			if (typeof child === 'string' || child instanceof Node) {
+				parent.append(child);
+			} else if (child != undefined) {
+				parent.append(child + '');
 			}
-		} /* else if (child && isIterable(child)) {
-			for (const obj of Array.from(child)) {
-				parent.append(obj as Node | string);
-			}
-		} */ else {
-			parent.append(child as Node | string);
 		}
+	} else if (typeof children === 'string' || children instanceof Node) {
+		parent.append(children);
+	} else if (children != undefined) {
+		parent.append(children + '');
+	}
+}
+
+export function appendAll(parent: ParentNode, children: ChildType | ChildType[] | undefined) {
+	if (!children) return;
+	if (Array.isArray(children)) {
+		for (const child of children) {
+			append(parent, child);
+		}
+	} else {
+		append(parent, children);
 	}
 }
 
@@ -131,10 +141,7 @@ export function setAttrs(element: BaseElement, attrs: Record<string, unknown>) {
 	});
 }
 
-export function jsxGen<T extends BaseElement>(elem: T, props: ElementProps<T>, children: ChildType) {
-	if (!Array.isArray(children)) {
-		children = [children];
-	}
+export function jsxGen<T extends BaseElement>(elem: T, props: ElementProps<T>) {
 	Object.keys(props).forEach((k) => {
 		const v = props[k];
 		if (k.startsWith('on')) {
@@ -155,9 +162,9 @@ export function jsxGen<T extends BaseElement>(elem: T, props: ElementProps<T>, c
 			}
 		} else if (k === 'class') {
 			if (typeof v === 'string') {
-				elem.classList.add(...v.split(' '));
+				elem.classList.add(...v.split(/\s+/).filter((s) => !!s));
 			} else if (Array.isArray(v)) {
-				elem.classList.add(...v);
+				elem.classList.add(...v.map((s) => s.trim()).filter((s) => !!s));
 			}
 		} else if (k === 'ref' || k === 'children') {
 			//
@@ -171,9 +178,7 @@ export function jsxGen<T extends BaseElement>(elem: T, props: ElementProps<T>, c
 			setAttr(elem, k, v);
 		}
 	});
-	if (children.length > 0) {
-		appendAll(elem, children);
-	}
+	appendAll(elem, props.children);
 }
 
 let objProps: WeakMap<object, Map<string, boolean>> | undefined;
@@ -237,8 +242,8 @@ export function cls(cls?: string[] | string, ...extra: (string | undefined)[]): 
 	if (cls === undefined) {
 		return extra.filter((v): v is string => !!v);
 	} else if (typeof cls === 'string') {
-		return extra.concat(cls).filter((v): v is string => !!v);
+		return extra.concat(cls.split(/\s+/)).filter((v): v is string => !!v);
 	} else {
-		return extra.concat(cls).filter((v): v is string => !!v);
+		return extra.concat(cls).filter((v): v is string => !!v && v.trim().length > 0);
 	}
 }

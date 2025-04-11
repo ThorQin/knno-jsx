@@ -1,25 +1,24 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { context, noWindowFound } from './context';
 import { NS, ns } from './namespace';
-import { BaseElement, ChildType, ElementFunc, FragmentFunc, JSXClass, JSXFunction, ObjectProps } from './types';
+import { BaseElement, ChildType, JSXClass, JSXFunction, ObjectProps } from './types';
 import { appendAll, isComponentClass, isHTMLElementClass, jsxGen } from './utils';
 
 function jx<T extends HTMLElement>(
-	tag: ElementFunc | JSXClass<any> | (new () => T) | string,
+	tag: JSXClass<any> | (new () => T) | string,
 	props: ObjectProps<any> | null
 ): BaseElement;
 function jx(tag: typeof Fragment, props: ObjectProps<any> | null): DocumentFragment;
-function jx(tag: FragmentFunc, props: ObjectProps<any> | null): DocumentFragment;
 function jx(tag: JSXFunction, props: ObjectProps<any> | null): BaseElement | DocumentFragment;
 function jx<T extends HTMLElement>(
 	tag: JSXFunction | JSXClass<any> | (new () => T) | string,
 	props: ObjectProps<any> | null
+): BaseElement | DocumentFragment;
+function jx<T extends HTMLElement>(
+	tag: JSXFunction | JSXClass<any> | (new () => T) | string,
+	props: ObjectProps<any> | null
 ): BaseElement | DocumentFragment {
-	props = props || { children: [] };
-	let { children = [] } = props;
-	if (!Array.isArray(children)) {
-		children = [children];
-	}
+	props = props ?? {};
 	let elm: BaseElement | DocumentFragment;
 	if (typeof tag === 'function') {
 		if (isComponentClass(tag)) {
@@ -28,7 +27,7 @@ function jx<T extends HTMLElement>(
 			props.ref?.(obj);
 		} else if (isHTMLElementClass<T>(tag)) {
 			elm = new tag();
-			jsxGen(elm, props, children);
+			jsxGen(elm, props);
 			props.ref?.(elm);
 		} else {
 			elm = tag(props);
@@ -49,7 +48,7 @@ function jx<T extends HTMLElement>(
 		} else {
 			elm = doc.createElementNS(ns, tag) as BaseElement;
 		}
-		jsxGen(elm, props, children);
+		jsxGen(elm, props);
 		props.ref?.(elm);
 	}
 	return elm;
@@ -57,7 +56,7 @@ function jx<T extends HTMLElement>(
 
 export { jx as jsxs, jx as jsx };
 
-export function Fragment(props: { children?: ChildType }) {
+export function Fragment(props: { children?: ChildType | ChildType[] }) {
 	if (!context) {
 		noWindowFound();
 	}

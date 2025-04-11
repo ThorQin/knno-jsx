@@ -7,20 +7,10 @@ export type EventKey = keyof EventMap;
 export type EventHandler<T extends EventKey, O extends Element> = (this: O, event: EventMap[T]) => void;
 
 export interface BaseElement extends Element, ElementCSSInlineStyle {}
-
-export type ChildType =
-	| string
-	| number
-	| boolean
-	| Date
-	| Node
-	| DocumentFragment
-	| ChildType[]
-	| Component<any>
-	| undefined;
+export type ChildType = string | number | boolean | Date | Node | Iterable<ChildType> | undefined;
 
 export type BaseProps = Record<string, any> & {
-	children?: ChildType;
+	children?: ChildType | ChildType[];
 };
 
 export type ObjectProps<T> = BaseProps & {
@@ -32,21 +22,6 @@ export type StyledProps<T> = ObjectProps<T> & {
 	class?: string | string[];
 };
 
-export type ElementProps<T> = StyledProps<T> & {
-	[key in keyof EventMap as `on${key}`]?: ((this: T, event: EventMap[key]) => void) | string | null;
-} & {
-	name?: string;
-};
-
-export type FragmentFunc = (props: Record<string, any> & { children?: ChildType }) => DocumentFragment;
-export type ElementFunc = (props: Record<string, any> & { children?: ChildType }) => BaseElement;
-export type JSXFunction = ElementFunc | FragmentFunc;
-
-export interface JSXClass<T> {
-	new (props: ObjectProps<T>): this;
-	get el(): BaseElement;
-}
-
 type ExcludeMethods<T> = {
 	// eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
 	[K in keyof T as T[K] extends Function ? never : K]: T[K] | string;
@@ -56,228 +31,236 @@ type EventKeys = {
 	[key in keyof EventMap as `on${key}`]: unknown;
 };
 
-export type JSXElement<T extends BaseElement> = ElementProps<T> &
-	Omit<
+export type ElementProps<T extends BaseElement> = StyledProps<T> & {
+	[key in keyof EventMap as `on${key}`]?: ((this: T, event: EventMap[key]) => void) | string | null;
+} & Omit<
 		{
 			[K in keyof ExcludeMethods<T>]?: T[K] | string;
 		},
 		'children' | 'style' | keyof EventKeys
 	>;
 
-// type CommonProperties<T, U> = Pick<T & U, keyof T & keyof U>;
+export type JSXFunction = (
+	props: Record<string, any> & { children?: ChildType | ChildType[] }
+) => BaseElement | DocumentFragment;
+
+export interface JSXClass<T> {
+	new (props: ObjectProps<T>): this;
+	get el(): BaseElement;
+}
 
 declare global {
 	// eslint-disable-next-line @typescript-eslint/no-namespace
 	namespace JSX {
 		interface HTMLIntrinsicElements {
-			a: JSXElement<HTMLAnchorElement>;
-			abbr: JSXElement<HTMLElement>;
-			address: JSXElement<HTMLElement>;
-			area: JSXElement<HTMLAreaElement>;
-			article: JSXElement<HTMLElement>;
-			aside: JSXElement<HTMLElement>;
-			audio: JSXElement<HTMLAudioElement>;
-			b: JSXElement<HTMLElement>;
-			base: JSXElement<HTMLBaseElement>;
-			bdi: JSXElement<HTMLElement>;
-			bdo: JSXElement<HTMLElement>;
-			blockquote: JSXElement<HTMLQuoteElement>;
-			body: JSXElement<HTMLBodyElement>;
-			br: JSXElement<HTMLBRElement>;
-			button: JSXElement<HTMLButtonElement>;
-			canvas: JSXElement<HTMLCanvasElement>;
-			caption: JSXElement<HTMLTableCaptionElement>;
-			cite: JSXElement<HTMLElement>;
-			code: JSXElement<HTMLElement>;
-			col: JSXElement<HTMLTableColElement>;
-			colgroup: JSXElement<HTMLTableColElement>;
-			data: JSXElement<HTMLDataElement>;
-			datalist: JSXElement<HTMLDataListElement>;
-			dd: JSXElement<HTMLElement>;
-			del: JSXElement<HTMLModElement>;
-			details: JSXElement<HTMLDetailsElement>;
-			dfn: JSXElement<HTMLElement>;
-			dialog: JSXElement<HTMLDialogElement>;
-			div: JSXElement<HTMLDivElement>;
-			dl: JSXElement<HTMLDListElement>;
-			dt: JSXElement<HTMLElement>;
-			em: JSXElement<HTMLElement>;
-			embed: JSXElement<HTMLEmbedElement>;
-			fieldset: JSXElement<HTMLFieldSetElement>;
-			figcaption: JSXElement<HTMLElement>;
-			figure: JSXElement<HTMLElement>;
-			footer: JSXElement<HTMLElement>;
-			form: JSXElement<HTMLFormElement>;
-			h1: JSXElement<HTMLHeadingElement>;
-			h2: JSXElement<HTMLHeadingElement>;
-			h3: JSXElement<HTMLHeadingElement>;
-			h4: JSXElement<HTMLHeadingElement>;
-			h5: JSXElement<HTMLHeadingElement>;
-			h6: JSXElement<HTMLHeadingElement>;
-			head: JSXElement<HTMLHeadElement>;
-			header: JSXElement<HTMLElement>;
-			hgroup: JSXElement<HTMLElement>;
-			hr: JSXElement<HTMLHRElement>;
-			html: JSXElement<HTMLHtmlElement>;
-			i: JSXElement<HTMLElement>;
-			iframe: JSXElement<HTMLIFrameElement>;
-			img: JSXElement<HTMLImageElement>;
-			input: JSXElement<HTMLInputElement>;
-			ins: JSXElement<HTMLModElement>;
-			kbd: JSXElement<HTMLElement>;
-			label: JSXElement<HTMLLabelElement>;
-			legend: JSXElement<HTMLLegendElement>;
-			li: JSXElement<HTMLLIElement>;
-			link: JSXElement<HTMLLinkElement>;
-			main: JSXElement<HTMLElement>;
-			map: JSXElement<HTMLMapElement>;
-			mark: JSXElement<HTMLElement>;
-			menu: JSXElement<HTMLMenuElement>;
-			meta: JSXElement<HTMLMetaElement>;
-			meter: JSXElement<HTMLMeterElement>;
-			nav: JSXElement<HTMLElement>;
-			noscript: JSXElement<HTMLElement>;
-			object: JSXElement<HTMLObjectElement>;
-			ol: JSXElement<HTMLOListElement>;
-			optgroup: JSXElement<HTMLOptGroupElement>;
-			option: JSXElement<HTMLOptionElement>;
-			output: JSXElement<HTMLOutputElement>;
-			p: JSXElement<HTMLParagraphElement>;
-			picture: JSXElement<HTMLPictureElement>;
-			pre: JSXElement<HTMLPreElement>;
-			progress: JSXElement<HTMLProgressElement>;
-			q: JSXElement<HTMLQuoteElement>;
-			rp: JSXElement<HTMLElement>;
-			rt: JSXElement<HTMLElement>;
-			ruby: JSXElement<HTMLElement>;
-			s: JSXElement<HTMLElement>;
-			samp: JSXElement<HTMLElement>;
-			script: JSXElement<HTMLScriptElement>;
-			section: JSXElement<HTMLElement>;
-			select: JSXElement<HTMLSelectElement>;
-			slot: JSXElement<HTMLSlotElement>;
-			small: JSXElement<HTMLElement>;
-			source: JSXElement<HTMLSourceElement>;
-			span: JSXElement<HTMLSpanElement>;
-			strong: JSXElement<HTMLElement>;
-			style: JSXElement<HTMLStyleElement>;
-			sub: JSXElement<HTMLElement>;
-			summary: JSXElement<HTMLElement>;
-			sup: JSXElement<HTMLElement>;
-			table: JSXElement<HTMLTableElement>;
-			tbody: JSXElement<HTMLTableSectionElement>;
-			td: JSXElement<HTMLTableCellElement>;
-			template: JSXElement<HTMLTemplateElement>;
-			textarea: JSXElement<HTMLTextAreaElement>;
-			tfoot: JSXElement<HTMLTableSectionElement>;
-			th: JSXElement<HTMLTableCellElement>;
-			thead: JSXElement<HTMLTableSectionElement>;
-			time: JSXElement<HTMLTimeElement>;
-			title: JSXElement<HTMLTitleElement>;
-			tr: JSXElement<HTMLTableRowElement>;
-			track: JSXElement<HTMLTrackElement>;
-			u: JSXElement<HTMLElement>;
-			ul: JSXElement<HTMLUListElement>;
-			var: JSXElement<HTMLElement>;
-			video: JSXElement<HTMLVideoElement>;
-			wbr: JSXElement<HTMLElement>;
+			a: ElementProps<HTMLAnchorElement>;
+			abbr: ElementProps<HTMLElement>;
+			address: ElementProps<HTMLElement>;
+			area: ElementProps<HTMLAreaElement>;
+			article: ElementProps<HTMLElement>;
+			aside: ElementProps<HTMLElement>;
+			audio: ElementProps<HTMLAudioElement>;
+			b: ElementProps<HTMLElement>;
+			base: ElementProps<HTMLBaseElement>;
+			bdi: ElementProps<HTMLElement>;
+			bdo: ElementProps<HTMLElement>;
+			blockquote: ElementProps<HTMLQuoteElement>;
+			body: ElementProps<HTMLBodyElement>;
+			br: ElementProps<HTMLBRElement>;
+			button: ElementProps<HTMLButtonElement>;
+			canvas: ElementProps<HTMLCanvasElement>;
+			caption: ElementProps<HTMLTableCaptionElement>;
+			cite: ElementProps<HTMLElement>;
+			code: ElementProps<HTMLElement>;
+			col: ElementProps<HTMLTableColElement>;
+			colgroup: ElementProps<HTMLTableColElement>;
+			data: ElementProps<HTMLDataElement>;
+			datalist: ElementProps<HTMLDataListElement>;
+			dd: ElementProps<HTMLElement>;
+			del: ElementProps<HTMLModElement>;
+			details: ElementProps<HTMLDetailsElement>;
+			dfn: ElementProps<HTMLElement>;
+			dialog: ElementProps<HTMLDialogElement>;
+			div: ElementProps<HTMLDivElement>;
+			dl: ElementProps<HTMLDListElement>;
+			dt: ElementProps<HTMLElement>;
+			em: ElementProps<HTMLElement>;
+			embed: ElementProps<HTMLEmbedElement>;
+			fieldset: ElementProps<HTMLFieldSetElement>;
+			figcaption: ElementProps<HTMLElement>;
+			figure: ElementProps<HTMLElement>;
+			footer: ElementProps<HTMLElement>;
+			form: ElementProps<HTMLFormElement>;
+			h1: ElementProps<HTMLHeadingElement>;
+			h2: ElementProps<HTMLHeadingElement>;
+			h3: ElementProps<HTMLHeadingElement>;
+			h4: ElementProps<HTMLHeadingElement>;
+			h5: ElementProps<HTMLHeadingElement>;
+			h6: ElementProps<HTMLHeadingElement>;
+			head: ElementProps<HTMLHeadElement>;
+			header: ElementProps<HTMLElement>;
+			hgroup: ElementProps<HTMLElement>;
+			hr: ElementProps<HTMLHRElement>;
+			html: ElementProps<HTMLHtmlElement>;
+			i: ElementProps<HTMLElement>;
+			iframe: ElementProps<HTMLIFrameElement>;
+			img: ElementProps<HTMLImageElement>;
+			input: ElementProps<HTMLInputElement>;
+			ins: ElementProps<HTMLModElement>;
+			kbd: ElementProps<HTMLElement>;
+			label: ElementProps<HTMLLabelElement>;
+			legend: ElementProps<HTMLLegendElement>;
+			li: ElementProps<HTMLLIElement>;
+			link: ElementProps<HTMLLinkElement>;
+			main: ElementProps<HTMLElement>;
+			map: ElementProps<HTMLMapElement>;
+			mark: ElementProps<HTMLElement>;
+			menu: ElementProps<HTMLMenuElement>;
+			meta: ElementProps<HTMLMetaElement>;
+			meter: ElementProps<HTMLMeterElement>;
+			nav: ElementProps<HTMLElement>;
+			noscript: ElementProps<HTMLElement>;
+			object: ElementProps<HTMLObjectElement>;
+			ol: ElementProps<HTMLOListElement>;
+			optgroup: ElementProps<HTMLOptGroupElement>;
+			option: ElementProps<HTMLOptionElement>;
+			output: ElementProps<HTMLOutputElement>;
+			p: ElementProps<HTMLParagraphElement>;
+			picture: ElementProps<HTMLPictureElement>;
+			pre: ElementProps<HTMLPreElement>;
+			progress: ElementProps<HTMLProgressElement>;
+			q: ElementProps<HTMLQuoteElement>;
+			rp: ElementProps<HTMLElement>;
+			rt: ElementProps<HTMLElement>;
+			ruby: ElementProps<HTMLElement>;
+			s: ElementProps<HTMLElement>;
+			samp: ElementProps<HTMLElement>;
+			script: ElementProps<HTMLScriptElement>;
+			section: ElementProps<HTMLElement>;
+			select: ElementProps<HTMLSelectElement>;
+			slot: ElementProps<HTMLSlotElement>;
+			small: ElementProps<HTMLElement>;
+			source: ElementProps<HTMLSourceElement>;
+			span: ElementProps<HTMLSpanElement>;
+			strong: ElementProps<HTMLElement>;
+			style: ElementProps<HTMLStyleElement>;
+			sub: ElementProps<HTMLElement>;
+			summary: ElementProps<HTMLElement>;
+			sup: ElementProps<HTMLElement>;
+			table: ElementProps<HTMLTableElement>;
+			tbody: ElementProps<HTMLTableSectionElement>;
+			td: ElementProps<HTMLTableCellElement>;
+			template: ElementProps<HTMLTemplateElement>;
+			textarea: ElementProps<HTMLTextAreaElement>;
+			tfoot: ElementProps<HTMLTableSectionElement>;
+			th: ElementProps<HTMLTableCellElement>;
+			thead: ElementProps<HTMLTableSectionElement>;
+			time: ElementProps<HTMLTimeElement>;
+			title: ElementProps<HTMLTitleElement>;
+			tr: ElementProps<HTMLTableRowElement>;
+			track: ElementProps<HTMLTrackElement>;
+			u: ElementProps<HTMLElement>;
+			ul: ElementProps<HTMLUListElement>;
+			var: ElementProps<HTMLElement>;
+			video: ElementProps<HTMLVideoElement>;
+			wbr: ElementProps<HTMLElement>;
 		}
 		interface SVGIntrinsicElements {
-			'svg:a': JSXElement<SVGAElement>;
-			animate: JSXElement<SVGAnimateElement>;
-			animateMotion: JSXElement<SVGAnimateMotionElement>;
-			animateTransform: JSXElement<SVGAnimateTransformElement>;
-			circle: JSXElement<SVGCircleElement>;
-			clipPath: JSXElement<SVGClipPathElement>;
-			defs: JSXElement<SVGDefsElement>;
-			desc: JSXElement<SVGDescElement>;
-			ellipse: JSXElement<SVGEllipseElement>;
-			feBlend: JSXElement<SVGFEBlendElement>;
-			feColorMatrix: JSXElement<SVGFEColorMatrixElement>;
-			feComponentTransfer: JSXElement<SVGFEComponentTransferElement>;
-			feComposite: JSXElement<SVGFECompositeElement>;
-			feConvolveMatrix: JSXElement<SVGFEConvolveMatrixElement>;
-			feDiffuseLighting: JSXElement<SVGFEDiffuseLightingElement>;
-			feDisplacementMap: JSXElement<SVGFEDisplacementMapElement>;
-			feDistantLight: JSXElement<SVGFEDistantLightElement>;
-			feDropShadow: JSXElement<SVGFEDropShadowElement>;
-			feFlood: JSXElement<SVGFEFloodElement>;
-			feFuncA: JSXElement<SVGFEFuncAElement>;
-			feFuncB: JSXElement<SVGFEFuncBElement>;
-			feFuncG: JSXElement<SVGFEFuncGElement>;
-			feFuncR: JSXElement<SVGFEFuncRElement>;
-			feGaussianBlur: JSXElement<SVGFEGaussianBlurElement>;
-			feImage: JSXElement<SVGFEImageElement>;
-			feMerge: JSXElement<SVGFEMergeElement>;
-			feMergeNode: JSXElement<SVGFEMergeNodeElement>;
-			feMorphology: JSXElement<SVGFEMorphologyElement>;
-			feOffset: JSXElement<SVGFEOffsetElement>;
-			fePointLight: JSXElement<SVGFEPointLightElement>;
-			feSpecularLighting: JSXElement<SVGFESpecularLightingElement>;
-			feSpotLight: JSXElement<SVGFESpotLightElement>;
-			feTile: JSXElement<SVGFETileElement>;
-			feTurbulence: JSXElement<SVGFETurbulenceElement>;
-			filter: JSXElement<SVGFilterElement>;
-			foreignObject: JSXElement<SVGForeignObjectElement>;
-			g: JSXElement<SVGGElement>;
-			image: JSXElement<SVGImageElement>;
-			line: JSXElement<SVGLineElement>;
-			linearGradient: JSXElement<SVGLinearGradientElement>;
-			marker: JSXElement<SVGMarkerElement>;
-			mask: JSXElement<SVGMaskElement>;
-			metadata: JSXElement<SVGMetadataElement>;
-			mpath: JSXElement<SVGMPathElement>;
-			path: JSXElement<SVGPathElement>;
-			pattern: JSXElement<SVGPatternElement>;
-			polygon: JSXElement<SVGPolygonElement>;
-			polyline: JSXElement<SVGPolylineElement>;
-			radialGradient: JSXElement<SVGRadialGradientElement>;
-			rect: JSXElement<SVGRectElement>;
-			'svg:script': JSXElement<SVGScriptElement>;
-			set: JSXElement<SVGSetElement>;
-			stop: JSXElement<SVGStopElement>;
-			'svg:style': JSXElement<SVGStyleElement>;
-			svg: JSXElement<SVGSVGElement>;
-			switch: JSXElement<SVGSwitchElement>;
-			symbol: JSXElement<SVGSymbolElement>;
-			text: JSXElement<SVGTextElement>;
-			textPath: JSXElement<SVGTextPathElement>;
-			'svg:title': JSXElement<SVGTitleElement>;
-			tspan: JSXElement<SVGTSpanElement>;
-			use: JSXElement<SVGUseElement>;
-			view: JSXElement<SVGViewElement>;
+			'svg:a': ElementProps<SVGAElement>;
+			animate: ElementProps<SVGAnimateElement>;
+			animateMotion: ElementProps<SVGAnimateMotionElement>;
+			animateTransform: ElementProps<SVGAnimateTransformElement>;
+			circle: ElementProps<SVGCircleElement>;
+			clipPath: ElementProps<SVGClipPathElement>;
+			defs: ElementProps<SVGDefsElement>;
+			desc: ElementProps<SVGDescElement>;
+			ellipse: ElementProps<SVGEllipseElement>;
+			feBlend: ElementProps<SVGFEBlendElement>;
+			feColorMatrix: ElementProps<SVGFEColorMatrixElement>;
+			feComponentTransfer: ElementProps<SVGFEComponentTransferElement>;
+			feComposite: ElementProps<SVGFECompositeElement>;
+			feConvolveMatrix: ElementProps<SVGFEConvolveMatrixElement>;
+			feDiffuseLighting: ElementProps<SVGFEDiffuseLightingElement>;
+			feDisplacementMap: ElementProps<SVGFEDisplacementMapElement>;
+			feDistantLight: ElementProps<SVGFEDistantLightElement>;
+			feDropShadow: ElementProps<SVGFEDropShadowElement>;
+			feFlood: ElementProps<SVGFEFloodElement>;
+			feFuncA: ElementProps<SVGFEFuncAElement>;
+			feFuncB: ElementProps<SVGFEFuncBElement>;
+			feFuncG: ElementProps<SVGFEFuncGElement>;
+			feFuncR: ElementProps<SVGFEFuncRElement>;
+			feGaussianBlur: ElementProps<SVGFEGaussianBlurElement>;
+			feImage: ElementProps<SVGFEImageElement>;
+			feMerge: ElementProps<SVGFEMergeElement>;
+			feMergeNode: ElementProps<SVGFEMergeNodeElement>;
+			feMorphology: ElementProps<SVGFEMorphologyElement>;
+			feOffset: ElementProps<SVGFEOffsetElement>;
+			fePointLight: ElementProps<SVGFEPointLightElement>;
+			feSpecularLighting: ElementProps<SVGFESpecularLightingElement>;
+			feSpotLight: ElementProps<SVGFESpotLightElement>;
+			feTile: ElementProps<SVGFETileElement>;
+			feTurbulence: ElementProps<SVGFETurbulenceElement>;
+			filter: ElementProps<SVGFilterElement>;
+			foreignObject: ElementProps<SVGForeignObjectElement>;
+			g: ElementProps<SVGGElement>;
+			image: ElementProps<SVGImageElement>;
+			line: ElementProps<SVGLineElement>;
+			linearGradient: ElementProps<SVGLinearGradientElement>;
+			marker: ElementProps<SVGMarkerElement>;
+			mask: ElementProps<SVGMaskElement>;
+			metadata: ElementProps<SVGMetadataElement>;
+			mpath: ElementProps<SVGMPathElement>;
+			path: ElementProps<SVGPathElement>;
+			pattern: ElementProps<SVGPatternElement>;
+			polygon: ElementProps<SVGPolygonElement>;
+			polyline: ElementProps<SVGPolylineElement>;
+			radialGradient: ElementProps<SVGRadialGradientElement>;
+			rect: ElementProps<SVGRectElement>;
+			'svg:script': ElementProps<SVGScriptElement>;
+			set: ElementProps<SVGSetElement>;
+			stop: ElementProps<SVGStopElement>;
+			'svg:style': ElementProps<SVGStyleElement>;
+			svg: ElementProps<SVGSVGElement>;
+			switch: ElementProps<SVGSwitchElement>;
+			symbol: ElementProps<SVGSymbolElement>;
+			text: ElementProps<SVGTextElement>;
+			textPath: ElementProps<SVGTextPathElement>;
+			'svg:title': ElementProps<SVGTitleElement>;
+			tspan: ElementProps<SVGTSpanElement>;
+			use: ElementProps<SVGUseElement>;
+			view: ElementProps<SVGViewElement>;
 		}
 		interface MathMLIntrinsicElements {
-			annotation: JSXElement<MathMLElement>;
-			'annotation-xml': JSXElement<MathMLElement>;
-			maction: JSXElement<MathMLElement>;
-			math: JSXElement<MathMLElement>;
-			merror: JSXElement<MathMLElement>;
-			mfrac: JSXElement<MathMLElement>;
-			mi: JSXElement<MathMLElement>;
-			mmultiscripts: JSXElement<MathMLElement>;
-			mn: JSXElement<MathMLElement>;
-			mo: JSXElement<MathMLElement>;
-			mover: JSXElement<MathMLElement>;
-			mpadded: JSXElement<MathMLElement>;
-			mphantom: JSXElement<MathMLElement>;
-			mprescripts: JSXElement<MathMLElement>;
-			mroot: JSXElement<MathMLElement>;
-			mrow: JSXElement<MathMLElement>;
-			ms: JSXElement<MathMLElement>;
-			mspace: JSXElement<MathMLElement>;
-			msqrt: JSXElement<MathMLElement>;
-			mstyle: JSXElement<MathMLElement>;
-			msub: JSXElement<MathMLElement>;
-			msubsup: JSXElement<MathMLElement>;
-			msup: JSXElement<MathMLElement>;
-			mtable: JSXElement<MathMLElement>;
-			mtd: JSXElement<MathMLElement>;
-			mtext: JSXElement<MathMLElement>;
-			mtr: JSXElement<MathMLElement>;
-			munder: JSXElement<MathMLElement>;
-			munderover: JSXElement<MathMLElement>;
-			semantics: JSXElement<MathMLElement>;
+			annotation: ElementProps<MathMLElement>;
+			'annotation-xml': ElementProps<MathMLElement>;
+			maction: ElementProps<MathMLElement>;
+			math: ElementProps<MathMLElement>;
+			merror: ElementProps<MathMLElement>;
+			mfrac: ElementProps<MathMLElement>;
+			mi: ElementProps<MathMLElement>;
+			mmultiscripts: ElementProps<MathMLElement>;
+			mn: ElementProps<MathMLElement>;
+			mo: ElementProps<MathMLElement>;
+			mover: ElementProps<MathMLElement>;
+			mpadded: ElementProps<MathMLElement>;
+			mphantom: ElementProps<MathMLElement>;
+			mprescripts: ElementProps<MathMLElement>;
+			mroot: ElementProps<MathMLElement>;
+			mrow: ElementProps<MathMLElement>;
+			ms: ElementProps<MathMLElement>;
+			mspace: ElementProps<MathMLElement>;
+			msqrt: ElementProps<MathMLElement>;
+			mstyle: ElementProps<MathMLElement>;
+			msub: ElementProps<MathMLElement>;
+			msubsup: ElementProps<MathMLElement>;
+			msup: ElementProps<MathMLElement>;
+			mtable: ElementProps<MathMLElement>;
+			mtd: ElementProps<MathMLElement>;
+			mtext: ElementProps<MathMLElement>;
+			mtr: ElementProps<MathMLElement>;
+			munder: ElementProps<MathMLElement>;
+			munderover: ElementProps<MathMLElement>;
+			semantics: ElementProps<MathMLElement>;
 		}
 
 		type AllKnownTags = keyof HTMLIntrinsicElements | keyof SVGIntrinsicElements | keyof MathMLIntrinsicElements;
@@ -293,7 +276,7 @@ declare global {
 						? MathMLIntrinsicElements[K]
 						: never;
 		} & {
-			[K in string as IsKnownTag<K> extends false ? K : never]: JSXElement<HTMLElement>;
+			[K in string as IsKnownTag<K> extends false ? K : never]: ElementProps<HTMLElement>;
 		};
 
 		type ElementClass = JSXFunction | Component<any>;
