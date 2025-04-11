@@ -1,5 +1,3 @@
-import { BaseElement } from "./types";
-
 const MATH_NS = 'http://www.w3.org/1998/Math/MathML';
 const HTML_NS = 'http://www.w3.org/1999/xhtml';
 const SVG_NS = 'http://www.w3.org/2000/svg';
