@@ -17,10 +17,12 @@ export type ObjectProps<T> = BaseProps & {
 	ref?: (elem: T) => void;
 };
 
-export type StyledProps<T> = ObjectProps<T> & {
+export type StyledPropsWithoutRef = {
 	style?: string | CSSStyle;
 	class?: string | string[];
 };
+
+export type StyledProps<T> = ObjectProps<T> & StyledPropsWithoutRef;
 
 type ExcludeMethods<T> = {
 	// eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
@@ -39,6 +41,21 @@ export type ElementProps<T extends BaseElement> = StyledProps<T> & {
 		},
 		'children' | 'style' | keyof EventKeys
 	>;
+
+export type ElementPropsWithoutRef<T extends BaseElement> = StyledPropsWithoutRef &
+	Omit<
+		{
+			[K in keyof ExcludeMethods<T>]?: T[K] | string;
+		},
+		'children' | 'style' | keyof EventKeys
+	>;
+
+export type ComponentProps<
+	T extends Component<any>,
+	ExtendElement extends BaseElement | unknown = unknown,
+> = ExtendElement extends BaseElement
+	? ElementPropsWithoutRef<ExtendElement> & { ref?: (elem: T) => void }
+	: ObjectProps<T>;
 
 export type JSXFunction = (
 	props: Record<string, any> & { children?: ChildType | ChildType[] }
