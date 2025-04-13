@@ -145,14 +145,15 @@ export function jsxGen<T extends BaseElement>(elem: T, props: ElementProps<T>) {
 	Object.keys(props).forEach((k) => {
 		const v = props[k];
 		if (k.startsWith('on')) {
+			let capture = false;
+			if (k.endsWith('Capture')) {
+				capture = true;
+				k = k.substring(0, k.length - 7);
+			}
 			if (typeof v === 'function') {
-				elem.addEventListener(k.substring(2), v as EventHandler<keyof EventMap, T>);
+				elem.addEventListener(k.substring(2), v as EventHandler<keyof EventMap, T>, { capture });
 			} else if (typeof v === 'string') {
 				elem.setAttribute(k, v);
-			}
-		} else if (k.startsWith('once')) {
-			if (typeof v === 'function') {
-				elem.addEventListener(k.substring(4), v as EventHandler<keyof EventMap, T>, { once: true });
 			}
 		} else if (k === 'style') {
 			if (v && typeof v === 'string') {

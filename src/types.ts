@@ -34,7 +34,9 @@ type EventKeys = {
 };
 
 export type ElementProps<T extends BaseElement> = StyledProps<T> & {
-	[key in keyof EventMap as `on${key}`]?: ((this: T, event: EventMap[key]) => void) | string | null;
+	[key in keyof EventMap as `on${key}`]?: ((this: T, event: EventMap[key]) => void) | string;
+} & {
+	[key in keyof EventMap as `on${key}Capture`]?: (this: T, event: EventMap[key]) => void;
 } & Omit<
 		{
 			[K in keyof ExcludeMethods<T>]?: T[K] | string;
