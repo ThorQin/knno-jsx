@@ -3,12 +3,13 @@ import { render, Component, ObjectProps, CSSStyle, WebComponents, NS, unsafe, Ba
 // 自定义组件
 type MyProps = ObjectProps<MyComponent> & {
 	style?: CSSStyle;
-	onClick?: (this: MyComponent, e: Event) => void;
+	beforeRender?: (this: MyComponent, num: number) => void;
 };
 
 class MyComponent extends Component<MyProps> {
 	disabled = false;
 	render() {
+		this.call('beforeRender', 11);
 		return (
 			<div style={this.props.style}>
 				<h2>MyComponent {new Date()}</h2>
@@ -112,6 +113,9 @@ render(() => {
 				ref={(m) => {
 					console.log('JSX component created:', m);
 					m.disabled = true;
+				}}
+				beforeRender={function (num) {
+					console.log('beforeRender:', this.props, num);
 				}}
 			>
 				child text

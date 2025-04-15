@@ -13,6 +13,11 @@ type Methods<T> = Omit<
 	'ref'
 >;
 
+// eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
+function isFunction(value: unknown): value is Function {
+	return typeof value === 'function';
+}
+
 /**
  * Base class of custom component
  */
@@ -47,6 +52,14 @@ export abstract class Component<
 	set<K extends keyof Methods<P>>(key: K, value: P[K]): this {
 		this.props[key] = value;
 		return this;
+	}
+
+	protected call<K extends keyof Methods<P>>(method: K, ...argc: Parameters<P[K]>): ReturnType<P[K]> | undefined {
+		const fn = this.props[method] as unknown;
+		if (isFunction(fn)) {
+			return fn.call(this, ...argc);
+		}
+		return;
 	}
 }
 
