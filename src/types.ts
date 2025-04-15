@@ -9,7 +9,7 @@ export type EventHandler<T extends EventKey, O extends Element> = (this: O, even
 export interface BaseElement extends Element, ElementCSSInlineStyle {}
 export type ChildType = string | number | boolean | Date | Node | Iterable<ChildType> | undefined;
 
-export type BaseProps = Record<string, any> & {
+export type BaseProps = {
 	children?: ChildType | ChildType[];
 };
 
@@ -33,11 +33,12 @@ type EventKeys = {
 	[key in keyof EventMap as `on${key}`]: unknown;
 };
 
-export type ElementProps<T extends BaseElement> = StyledProps<T> & {
-	[key in keyof EventMap as `on${key}`]?: ((this: T, event: EventMap[key]) => void) | string;
-} & {
-	[key in keyof EventMap as `on${key}Capture`]?: (this: T, event: EventMap[key]) => void;
-} & Omit<
+export type ElementProps<T extends BaseElement> = Record<string, any> &
+	StyledProps<T> & {
+		[key in keyof EventMap as `on${key}`]?: ((this: T, event: EventMap[key]) => void) | string;
+	} & {
+		[key in keyof EventMap as `on${key}Capture`]?: (this: T, event: EventMap[key]) => void;
+	} & Omit<
 		{
 			[K in keyof ExcludeMethods<T>]?: T[K] | string;
 		},

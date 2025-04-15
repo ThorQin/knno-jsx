@@ -3,6 +3,7 @@ import { render, Component, ObjectProps, CSSStyle, WebComponents, NS, unsafe, Ba
 // 自定义组件
 type MyProps = ObjectProps<MyComponent> & {
 	style?: CSSStyle;
+	onClick?: (this: MyComponent, e: Event) => void;
 };
 
 class MyComponent extends Component<MyProps> {

@@ -4,6 +4,15 @@ import { jsxs } from './jsx-runtime';
 import { ObjectProps, BaseElement, ElementProps } from './types';
 
 const EL = Symbol();
+
+type Methods<T> = Omit<
+	{
+		// eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
+		[K in keyof T as NonNullable<T[K]> extends Function ? K : never]: T[K];
+	},
+	'ref'
+>;
+
 /**
  * Base class of custom component
  */
@@ -34,6 +43,11 @@ export abstract class Component<
 	 * Render and return root element of the component.
 	 */
 	protected abstract render(): Node;
+
+	set<K extends keyof Methods<P>>(key: K, value: P[K]): this {
+		this.props[key] = value;
+		return this;
+	}
 }
 
 type ElementConstructor<T extends HTMLElement> = new () => T;
