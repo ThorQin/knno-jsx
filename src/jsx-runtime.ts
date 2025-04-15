@@ -6,19 +6,25 @@ import { appendAll, isComponentClass, isHTMLElementClass, jsxGen } from './utils
 
 function jx<T extends HTMLElement>(
 	tag: JSXClass<any> | (new () => T) | string,
-	props: ObjectProps<any> | null
+	props: ObjectProps<any> | null,
+	key?: string
 ): BaseElement;
 function jx(tag: typeof Fragment, props: ObjectProps<any> | null): DocumentFragment;
-function jx(tag: JSXFunction, props: ObjectProps<any> | null): BaseElement | DocumentFragment;
+function jx(tag: JSXFunction, props: ObjectProps<any> | null, key?: string): BaseElement | DocumentFragment;
 function jx<T extends HTMLElement>(
 	tag: JSXFunction | JSXClass<any> | (new () => T) | string,
-	props: ObjectProps<any> | null
+	props: ObjectProps<any> | null,
+	key?: string
 ): BaseElement | DocumentFragment;
 function jx<T extends HTMLElement>(
 	tag: JSXFunction | JSXClass<any> | (new () => T) | string,
-	props: ObjectProps<any> | null
+	props: ObjectProps<any> | null,
+	key?: string
 ): BaseElement | DocumentFragment {
 	props = props ?? {};
+	if (key !== undefined) {
+		props.key = key;
+	}
 	let elm: BaseElement | DocumentFragment;
 	if (typeof tag === 'function') {
 		if (isComponentClass(tag)) {

@@ -14,6 +14,7 @@ export type BaseProps = {
 };
 
 export type ObjectProps<T> = BaseProps & {
+	key?: string;
 	ref?: (elem: T) => void;
 };
 

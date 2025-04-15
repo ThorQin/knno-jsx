@@ -85,13 +85,13 @@ export function parseCss(str: string): CSSStyle {
 function append(parent: ParentNode, children: ChildType) {
 	if (isIterable(children)) {
 		for (const child of children) {
-			if (typeof child === 'string' || child instanceof Node) {
+			if (typeof child === 'string' || child instanceof context.Node) {
 				parent.append(child);
 			} else if (child != undefined) {
 				parent.append(child + '');
 			}
 		}
-	} else if (typeof children === 'string' || children instanceof Node) {
+	} else if (typeof children === 'string' || children instanceof context.Node) {
 		parent.append(children);
 	} else if (children != undefined) {
 		parent.append(children + '');
@@ -210,7 +210,7 @@ export function isComponentClass<T>(
 }
 
 export function isHTMLElementClass<T extends HTMLElement>(func: object): func is new () => T {
-	return Object.prototype.isPrototypeOf.call(context?.HTMLElement, func);
+	return Object.prototype.isPrototypeOf.call(context.HTMLElement, func);
 }
 
 export function render(renderFunc: () => Node, selector?: string) {

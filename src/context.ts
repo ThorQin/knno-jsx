@@ -1,10 +1,11 @@
 type WindowContext = {
 	document: Document;
 	HTMLElement: typeof HTMLElement;
+	Node: typeof Node;
 	customElements: CustomElementRegistry;
 };
 
-export let context: WindowContext | undefined = typeof window !== 'undefined' ? window : undefined;
+export let context: WindowContext = typeof window !== 'undefined' ? window : globalThis;
 
 export function noWindowFound(): never {
 	throw new Error('no window found');
