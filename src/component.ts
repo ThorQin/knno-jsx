@@ -5,7 +5,7 @@ import { ObjectProps, BaseElement, ElementProps } from './types';
 
 const EL = Symbol();
 
-type Methods<T> = Omit<
+export type Fn<T> = Omit<
 	{
 		// eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
 		[K in keyof T as NonNullable<T[K]> extends Function ? K : never]: T[K];
@@ -49,12 +49,12 @@ export abstract class Component<
 	 */
 	protected abstract render(): Node;
 
-	set<K extends keyof Methods<P>>(key: K, value: P[K]): this {
+	set<K extends keyof Fn<P>>(key: K, value: P[K]): this {
 		this.props[key] = value;
 		return this;
 	}
 
-	protected call<K extends keyof Methods<P>>(method: K, ...argc: Parameters<P[K]>): ReturnType<P[K]> | undefined {
+	protected call<K extends keyof Fn<P>>(method: K, ...argc: Parameters<P[K]>): ReturnType<P[K]> | undefined {
 		const fn = this.props[method] as unknown;
 		if (isFunction(fn)) {
 			return fn.call(this, ...argc);
