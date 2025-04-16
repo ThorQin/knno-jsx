@@ -18,7 +18,7 @@ function jx<T extends HTMLElement>(
 ): BaseElement | DocumentFragment;
 function jx<T extends HTMLElement>(
 	tag: JSXFunction | JSXClass<any> | (new () => T) | string,
-	props: ObjectProps<any> | null,
+	props: Record<string, any> | null,
 	key?: string
 ): BaseElement | DocumentFragment {
 	props = props ?? {};
@@ -42,17 +42,19 @@ function jx<T extends HTMLElement>(
 		if (!context) {
 			noWindowFound();
 		}
+		const extendFrom = props.is as string | undefined;
+		props.is = undefined;
 		const doc = context.document;
 		if (tag.startsWith('math:')) {
 			elm = doc.createElementNS(NS.MATH, tag.substring(5));
 		} else if (tag.startsWith('svg:')) {
 			elm = doc.createElementNS(NS.SVG, tag.substring(4));
 		} else if (tag.startsWith('html:')) {
-			elm = doc.createElementNS(NS.HTML, tag.substring(5));
+			elm = doc.createElementNS(NS.HTML, tag.substring(5), extendFrom ? { is: extendFrom } : undefined) as BaseElement;
 		} else if (ns === NS.HTML) {
-			elm = doc.createElement(tag) as BaseElement;
+			elm = doc.createElement(tag, extendFrom ? { is: extendFrom } : undefined) as BaseElement;
 		} else {
-			elm = doc.createElementNS(ns, tag) as BaseElement;
+			elm = doc.createElementNS(ns, tag, extendFrom ? { is: extendFrom } : undefined) as BaseElement;
 		}
 		jsxGen(elm, props);
 		props.ref?.(elm);

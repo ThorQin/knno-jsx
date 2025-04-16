@@ -20,19 +20,21 @@ class MyComponent extends Component<MyProps> {
 }
 
 // 自定义 WebComponent 组件
-class MyWebComponent extends HTMLElement {
+class MyWebComponent extends HTMLDivElement {
 	constructor() {
 		super();
 		this.attachShadow({ mode: 'open' });
 		this.shadowRoot?.append(<h2>MyWebComponent</h2>);
 	}
 	connectedCallback() {
+		this.dispatchEvent(new Event('connected'));
+		console.log('MyWebComponent connectedCallback!!');
 		this.shadowRoot?.append(<div>connectedCallback: {Array.from(this.childNodes)}</div>);
 	}
 }
 // 注册并获得 WebComponent 组件的包装器类型，
 // 既可以使用标签名，也可以使用包装器类型来使用组件
-const ComponentWrapper = WebComponents.register(MyWebComponent, 'my-web-component');
+const ComponentWrapper = WebComponents.register(MyWebComponent, 'my-web-component', 'div');
 
 // 如果 WebComponent 组件的类名不符合命名规则，需要传递给 register 方法自定义的标签名
 class 中文的组件 extends HTMLElement {
@@ -90,6 +92,9 @@ render(() => {
 			</div>
 			{'特殊符号的文字： > - < - &'}
 			<ComponentWrapper
+				onconnected={() => {
+					console.log('MyWebComponent connected event received!!');
+				}}
 				style={{ fontSize: '20pt', color: 'green' }}
 				ref={(el) => {
 					console.log('ComponentWrapper created:', el.nodeName);
