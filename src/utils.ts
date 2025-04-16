@@ -169,14 +169,16 @@ export function jsxGen<T extends BaseElement>(elem: T, props: ElementProps<T>) {
 			}
 		} else if (k === 'ref' || k === 'children') {
 			//
-		} else if (k in elem) {
-			if (isPropertyReadOnly(elem, k)) {
-				setAttr(elem, k, v);
+		} else if (v !== undefined) {
+			if (k in elem) {
+				if (isPropertyReadOnly(elem, k)) {
+					setAttr(elem, k, v);
+				} else {
+					(elem as unknown as Record<string, unknown>)[k] = v;
+				}
 			} else {
-				(elem as unknown as Record<string, unknown>)[k] = v;
+				setAttr(elem, k, v);
 			}
-		} else {
-			setAttr(elem, k, v);
 		}
 	});
 	appendAll(elem, props.children);
