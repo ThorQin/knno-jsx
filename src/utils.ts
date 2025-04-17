@@ -87,19 +87,19 @@ function append(parent: ParentNode, children: ChildType) {
 		for (const child of children) {
 			if (typeof child === 'string' || child instanceof context.Node) {
 				parent.append(child);
-			} else if (child != undefined) {
+			} else if (child !== undefined) {
 				parent.append(child + '');
 			}
 		}
 	} else if (typeof children === 'string' || children instanceof context.Node) {
 		parent.append(children);
-	} else if (children != undefined) {
+	} else if (children !== undefined) {
 		parent.append(children + '');
 	}
 }
 
 export function appendAll(parent: ParentNode, children: ChildType | ChildType[] | undefined) {
-	if (!children) return;
+	if (children === undefined) return;
 	if (Array.isArray(children)) {
 		for (const child of children) {
 			append(parent, child);
