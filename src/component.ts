@@ -49,6 +49,12 @@ export abstract class Component<
 	 */
 	protected abstract render(): Node;
 
+	/**
+	 * Set property of the component(this.props).
+	 * @param key - Property name
+	 * @param value - Property value
+	 * @returns - This component
+	 */
 	set<K extends keyof Fn<P>>(key: K, value: P[K]): this {
 		this.props[key] = value;
 		return this;

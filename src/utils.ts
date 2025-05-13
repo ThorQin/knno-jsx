@@ -146,14 +146,14 @@ export function jsxGen<T extends BaseElement>(elem: T, props: ElementProps<T>) {
 		const v = props[k];
 		if (k.startsWith('on')) {
 			let capture = false;
-			if (k.endsWith('Capture')) {
+			if (k.endsWith('Capture') && k !== 'onGotPointerCapture' && k !== 'onLostPointerCapture') {
 				capture = true;
 				k = k.substring(0, k.length - 7);
 			}
 			if (typeof v === 'function') {
-				elem.addEventListener(k.substring(2), v as EventHandler<keyof EventMap, T>, { capture });
+				elem.addEventListener(k.substring(2).toLowerCase(), v as EventHandler<keyof EventMap, T>, { capture });
 			} else if (typeof v === 'string') {
-				elem.setAttribute(k, v);
+				elem.setAttribute(k.toLowerCase(), v);
 			}
 		} else if (k === 'style') {
 			if (v && typeof v === 'string') {
@@ -223,7 +223,7 @@ export function render(renderFunc: () => Node, selector?: string) {
 		objProps = new WeakMap();
 		const result = renderFunc();
 		if (selector) {
-			context.document.querySelector(selector)?.replaceWith(result);
+			context.document.querySelector(selector)?.replaceChildren(result);
 		} else {
 			context.document.body.replaceChildren(result);
 		}

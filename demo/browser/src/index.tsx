@@ -13,7 +13,14 @@ class MyComponent extends Component<MyProps> {
 		return (
 			<div style={this.props.style}>
 				<h2>MyComponent {new Date()}</h2>
-				<button onclick={() => this.update()}>Update Completely</button>
+				<button
+					onClick={() => {
+						this.update();
+						console.log('MyComponent updated!!');
+					}}
+				>
+					Update Completely
+				</button>
 			</div>
 		);
 	}

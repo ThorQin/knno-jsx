@@ -1,8 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Properties as CSSProperties } from 'csstype';
 import type { Component } from './component';
+import type { JSXElementEventMap, JSXGlobalEventHandlersEventMap } from './eventMap';
 export type CSSStyle = CSSProperties | CSSStyleDeclaration;
-export type EventMap = ElementEventMap & GlobalEventHandlersEventMap;
+export type EventMap = JSXElementEventMap & JSXGlobalEventHandlersEventMap;
 export type EventKey = keyof EventMap;
 export type EventHandler<T extends EventKey, O extends Element> = (this: O, event: EventMap[T]) => void;
 
@@ -30,6 +31,10 @@ type ExcludeMethods<T> = {
 	[K in keyof T as T[K] extends Function ? never : K]: T[K] | string;
 };
 
+type ExcludeOnPrefix<T> = {
+	[K in keyof T as K extends `on${infer _}` ? never : K]: T[K];
+};
+
 type EventKeys = {
 	[key in keyof EventMap as `on${key}`]: unknown;
 };
@@ -41,7 +46,7 @@ export type ElementProps<T extends BaseElement> = Record<string, any> &
 		[key in keyof EventMap as `on${key}Capture`]?: (this: T, event: EventMap[key]) => void;
 	} & Omit<
 		{
-			[K in keyof ExcludeMethods<T>]?: T[K] | string;
+			[K in keyof ExcludeOnPrefix<ExcludeMethods<T>>]?: T[K] | string;
 		},
 		'children' | 'style' | keyof EventKeys
 	>;
@@ -49,7 +54,7 @@ export type ElementProps<T extends BaseElement> = Record<string, any> &
 export type ElementPropsWithoutRef<T extends BaseElement> = StyledPropsWithoutRef &
 	Omit<
 		{
-			[K in keyof ExcludeMethods<T>]?: T[K] | string;
+			[K in keyof ExcludeOnPrefix<ExcludeMethods<T>>]?: T[K] | string;
 		},
 		'children' | 'style' | keyof EventKeys
 	>;
