@@ -2,7 +2,7 @@
 import { context, noWindowFound } from './context';
 import { NS, ns } from './namespace';
 import { BaseElement, ChildType, JSXClass, JSXFunction, ObjectProps } from './types';
-import { appendAll, isComponentClass, isHTMLElementClass, jsxGen } from './utils';
+import { appendAll, isComponentClass, isHTMLElementClass, isMathMLElementClass, isSVGElementClass, jsxGen } from './utils';
 
 function jx<T extends HTMLElement>(
 	tag: JSXClass<any> | (new () => T) | string,
@@ -31,7 +31,7 @@ function jx<T extends HTMLElement>(
 			const obj = new tag(props);
 			elm = obj.el;
 			props.ref?.(obj);
-		} else if (isHTMLElementClass<T>(tag)) {
+		} else if (isHTMLElementClass<T>(tag) || isSVGElementClass<T>(tag) || isMathMLElementClass<T>(tag)) {
 			elm = new tag();
 			jsxGen(elm, props);
 			props.ref?.(elm);

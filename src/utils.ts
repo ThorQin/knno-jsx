@@ -215,6 +215,14 @@ export function isHTMLElementClass<T extends HTMLElement>(func: object): func is
 	return Object.prototype.isPrototypeOf.call(context.HTMLElement, func);
 }
 
+export function isSVGElementClass<T extends HTMLElement>(func: object): func is new () => T {
+	return Object.prototype.isPrototypeOf.call(context.SVGElement, func);
+}
+
+export function isMathMLElementClass<T extends HTMLElement>(func: object): func is new () => T {
+	return Object.prototype.isPrototypeOf.call(context.MathMLElement, func);
+}
+
 export function render(renderFunc: () => Node, selector?: string) {
 	if (!context) {
 		throw new Error('no window found');
