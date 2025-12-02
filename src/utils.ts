@@ -82,8 +82,13 @@ export function parseCss(str: string): CSSStyle {
 	return properties;
 }
 
+// Append child elements to parent node with optimized order for better performance
 function append(parent: ParentNode, children: ChildType) {
-	if (isIterable(children)) {
+	// Handle single string or node elements first (most common case)
+	if (typeof children === 'string' || children instanceof context.Node) {
+		parent.append(children);
+	} else if (isIterable(children)) {
+		// Handle iterable collections (arrays, etc.)
 		for (const child of children) {
 			if (typeof child === 'string' || child instanceof context.Node) {
 				parent.append(child);
@@ -91,9 +96,8 @@ function append(parent: ParentNode, children: ChildType) {
 				parent.append(child + '');
 			}
 		}
-	} else if (typeof children === 'string' || children instanceof context.Node) {
-		parent.append(children);
 	} else if (children !== undefined) {
+		// Handle other types by converting to string
 		parent.append(children + '');
 	}
 }

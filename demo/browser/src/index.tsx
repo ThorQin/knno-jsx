@@ -13,6 +13,14 @@ class MyComponent extends Component<MyProps> {
 		return (
 			<div style={this.props.style}>
 				<h2>MyComponent {new Date()}</h2>
+				{/* Demo select component for testing form elements */}
+				Select 组件
+				<select>
+					<option value="1">1</option>
+					<option value="2">2</option>
+					<option value="3">3</option>
+				</select>
+				{/* Update button to trigger component re-render */}
 				<button
 					onClick={() => {
 						this.update();
