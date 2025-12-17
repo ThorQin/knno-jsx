@@ -12,7 +12,7 @@ function camelToKebabCase(str: string): string {
 }
 
 function isIterable(obj: any): obj is Iterable<unknown> {
-	return typeof obj === 'object' && obj != null && typeof obj[Symbol.iterator] === 'function';
+	return obj && typeof obj[Symbol.iterator] === 'function';
 }
 
 export function setCSS(element: BaseElement, object: CSSStyle | string) {
@@ -82,34 +82,16 @@ export function parseCss(str: string): CSSStyle {
 	return properties;
 }
 
-// Append child elements to parent node with optimized order for better performance
-function append(parent: ParentNode, children: ChildType) {
-	// Handle single string or node elements first (most common case)
-	if (typeof children === 'string' || children instanceof context.Node) {
-		parent.append(children);
-	} else if (isIterable(children)) {
-		// Handle iterable collections (arrays, etc.)
-		for (const child of children) {
-			if (typeof child === 'string' || child instanceof context.Node) {
-				parent.append(child);
-			} else if (child !== undefined) {
-				parent.append(child + '');
-			}
-		}
-	} else if (children !== undefined) {
-		// Handle other types by converting to string
-		parent.append(children + '');
-	}
-}
-
 export function appendAll(parent: ParentNode, children: ChildType | ChildType[] | undefined) {
-	if (children === undefined) return;
-	if (Array.isArray(children)) {
+	if (children === undefined || children === null || typeof children === 'boolean') return;
+	if (isIterable(children)) {
 		for (const child of children) {
-			append(parent, child);
+			appendAll(parent, child);
 		}
+	} else if (children instanceof context.Node) {
+		parent.append(children);
 	} else {
-		append(parent, children);
+		parent.append(children + '');
 	}
 }
 
@@ -224,6 +206,7 @@ export function isSVGElementClass<T extends HTMLElement>(func: object): func is 
 }
 
 export function isMathMLElementClass<T extends HTMLElement>(func: object): func is new () => T {
+	if (typeof context.MathMLElement !== 'object' && !context.MathMLElement) return false;
 	return Object.prototype.isPrototypeOf.call(context.MathMLElement, func);
 }
 
