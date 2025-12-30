@@ -1,6 +1,6 @@
 {
 	"name": "@knno/jsx",
-	"version": "1.1.4",
+	"version": "1.1.6",
 	"description": "A small toolkit for simplifying DOM operations",
 	"main": "./dist/cjs/index.js",
 	"module": "./dist/esm/index.js",
@@ -18,6 +18,14 @@
 			"./dist/cjs/index.js"
 		],
 		"./jsx-runtime": [
+			{
+				"types": "./dist/esm/jsx-runtime.d.ts",
+				"import": "./dist/esm/jsx-runtime.js",
+				"require": "./dist/cjs/jsx-runtime.js"
+			},
+			"./dist/cjs/jsx-runtime.js"
+		],
+		"./jsx-dev-runtime": [
 			{
 				"types": "./dist/esm/jsx-runtime.d.ts",
 				"import": "./dist/esm/jsx-runtime.js",
@@ -58,15 +66,13 @@
 		"prepublishOnly": "npm run build"
 	},
 	"devDependencies": {
-		"@eslint/js": "9.21.0",
 		"@types/jsdom": "^21.1.7",
 		"esbuild": "0.25.0",
-		"eslint": "9.21.0",
+		"@biomejs/biome": "^2.3.10",
 		"eslint-config-prettier": "10.0.1",
 		"eslint-plugin-prettier": "5.2.3",
 		"jsdom": "^26.0.0",
 		"npm-run-all": "^4.1.5",
-		"prettier": "3.5.2",
 		"serve": "^14.2.4",
 		"shx": "0.4.0",
 		"tslib": "^2.8.1",

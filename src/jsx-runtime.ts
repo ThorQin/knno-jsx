@@ -1,25 +1,36 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { context, noWindowFound } from './context';
 import { NS, ns } from './namespace';
-import { BaseElement, ChildType, JSXClass, JSXFunction, ObjectProps } from './types';
-import { appendAll, isComponentClass, isHTMLElementClass, isMathMLElementClass, isSVGElementClass, jsxGen } from './utils';
+import type { BaseElement, ChildType, JSXClass, JSXFunction, ObjectProps } from './types';
+import {
+	appendAll,
+	isComponentClass,
+	isHTMLElementClass,
+	isMathMLElementClass,
+	isSVGElementClass,
+	jsxGen,
+} from './utils';
 
 function jx<T extends HTMLElement>(
 	tag: JSXClass<any> | (new () => T) | string,
 	props: ObjectProps<any> | null,
-	key?: string
+	key?: string,
 ): BaseElement;
 function jx(tag: typeof Fragment, props: ObjectProps<any> | null): DocumentFragment;
-function jx(tag: JSXFunction, props: ObjectProps<any> | null, key?: string): BaseElement | DocumentFragment;
+function jx(
+	tag: JSXFunction,
+	props: ObjectProps<any> | null,
+	key?: string,
+): BaseElement | DocumentFragment;
 function jx<T extends HTMLElement>(
 	tag: JSXFunction | JSXClass<any> | (new () => T) | string,
 	props: ObjectProps<any> | null,
-	key?: string
+	key?: string,
 ): BaseElement | DocumentFragment;
 function jx<T extends HTMLElement>(
 	tag: JSXFunction | JSXClass<any> | (new () => T) | string,
 	props: Record<string, any> | null,
-	key?: string
+	key?: string,
 ): BaseElement | DocumentFragment {
 	props = props ?? {};
 	if (key !== undefined) {
@@ -31,7 +42,11 @@ function jx<T extends HTMLElement>(
 			const obj = new tag(props);
 			elm = obj.el;
 			props.ref?.(obj);
-		} else if (isHTMLElementClass<T>(tag) || isSVGElementClass<T>(tag) || isMathMLElementClass<T>(tag)) {
+		} else if (
+			isHTMLElementClass<T>(tag) ||
+			isSVGElementClass<T>(tag) ||
+			isMathMLElementClass<T>(tag)
+		) {
 			elm = new tag();
 			jsxGen(elm, props);
 			props.ref?.(elm);
@@ -50,11 +65,19 @@ function jx<T extends HTMLElement>(
 		} else if (tag.startsWith('svg:')) {
 			elm = doc.createElementNS(NS.SVG, tag.substring(4));
 		} else if (tag.startsWith('html:')) {
-			elm = doc.createElementNS(NS.HTML, tag.substring(5), extendFrom ? { is: extendFrom } : undefined) as BaseElement;
+			elm = doc.createElementNS(
+				NS.HTML,
+				tag.substring(5),
+				extendFrom ? { is: extendFrom } : undefined,
+			) as BaseElement;
 		} else if (ns === NS.HTML) {
 			elm = doc.createElement(tag, extendFrom ? { is: extendFrom } : undefined) as BaseElement;
 		} else {
-			elm = doc.createElementNS(ns, tag, extendFrom ? { is: extendFrom } : undefined) as BaseElement;
+			elm = doc.createElementNS(
+				ns,
+				tag,
+				extendFrom ? { is: extendFrom } : undefined,
+			) as BaseElement;
 		}
 		jsxGen(elm, props);
 		props.ref?.(elm);

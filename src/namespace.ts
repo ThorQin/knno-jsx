@@ -5,7 +5,7 @@ const SVG_NS = 'http://www.w3.org/2000/svg';
 export let ns = HTML_NS;
 
 export function useNS(namespace: string) {
-	return function (proc: () => Node) {
+	return (proc: () => Node) => {
 		const previousNs = ns;
 		ns = namespace;
 		try {

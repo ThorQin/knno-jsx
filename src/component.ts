@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { context } from './context';
 import { jsxs } from './jsx-runtime';
-import { ObjectProps, BaseElement, ElementProps } from './types';
+import type { BaseElement, ElementProps, ObjectProps } from './types';
 
 const EL = Symbol();
 
@@ -38,7 +38,7 @@ export abstract class Component<
 	 */
 	protected update() {
 		const el = this.render() as E;
-		if (this[EL] && this[EL].parentElement) {
+		if (this[EL]?.parentElement) {
 			this[EL].parentElement.replaceChild(el, this[EL]);
 		}
 		this[EL] = el;
@@ -60,7 +60,10 @@ export abstract class Component<
 		return this;
 	}
 
-	protected call<K extends keyof Fn<P>>(method: K, ...argc: Parameters<P[K]>): ReturnType<P[K]> | undefined {
+	protected call<K extends keyof Fn<P>>(
+		method: K,
+		...argc: Parameters<P[K]>
+	): ReturnType<P[K]> | undefined {
 		const fn = this.props[method] as unknown;
 		if (isFunction(fn)) {
 			return fn.call(this, ...argc);
@@ -73,18 +76,18 @@ type ElementConstructor<T extends HTMLElement> = new () => T;
 
 export const WebComponents = {
 	register<P = object, T extends HTMLElement = HTMLElement>(
-		constructor: ElementConstructor<T>,
+		cstor: ElementConstructor<T>,
 		name: `${string}-${string}`,
-		extend?: string
+		extend?: string,
 	): (props: ElementProps<T> & P) => T {
 		const tag = name.startsWith('-') ? name.slice(1) : name;
 		let options: ElementDefinitionOptions | undefined;
 		if (extend) {
 			options = { extends: extend };
 		}
-		context?.customElements.define(tag, constructor, options);
+		context?.customElements.define(tag, cstor, options);
 		const createTag = extend ?? tag;
-		return function (props: ElementProps<T> & P & { is?: string }): T {
+		return (props: ElementProps<T> & P & { is?: string }): T => {
 			if (extend) {
 				props.is = tag;
 			}

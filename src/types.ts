@@ -1,11 +1,14 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { Properties as CSSProperties } from 'csstype';
+import type { Properties as CSSProperties } from 'csstype';
 import type { Component } from './component';
 import type { JSXElementEventMap, JSXGlobalEventHandlersEventMap } from './eventMap';
 export type CSSStyle = CSSProperties | CSSStyleDeclaration;
 export type EventMap = JSXElementEventMap & JSXGlobalEventHandlersEventMap;
 export type EventKey = keyof EventMap;
-export type EventHandler<T extends EventKey, O extends Element> = (this: O, event: EventMap[T]) => void;
+export type EventHandler<T extends EventKey, O extends Element> = (
+	this: O,
+	event: EventMap[T],
+) => void;
 
 export interface BaseElement extends Element, ElementCSSInlineStyle {}
 export type ChildType = string | number | boolean | Date | Node | Iterable<ChildType> | undefined;
@@ -67,10 +70,11 @@ export type ComponentProps<
 	: ObjectProps<T>;
 
 export type JSXFunction = (
-	props: Record<string, any> & { children?: ChildType | ChildType[] }
+	props: Record<string, any> & { children?: ChildType | ChildType[] },
 ) => BaseElement | DocumentFragment;
 
 export interface JSXClass<T> {
+	// biome-ignore lint/suspicious/noMisleadingInstantiator: <>
 	new (props: ObjectProps<T>): this;
 	get el(): BaseElement;
 }
@@ -289,7 +293,10 @@ declare global {
 			semantics: ElementProps<MathMLElement>;
 		}
 
-		type AllKnownTags = keyof HTMLIntrinsicElements | keyof SVGIntrinsicElements | keyof MathMLIntrinsicElements;
+		type AllKnownTags =
+			| keyof HTMLIntrinsicElements
+			| keyof SVGIntrinsicElements
+			| keyof MathMLIntrinsicElements;
 
 		type IsKnownTag<T extends string> = T extends AllKnownTags ? true : false;
 

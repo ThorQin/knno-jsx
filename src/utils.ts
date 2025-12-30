@@ -1,7 +1,16 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { Component } from './component';
 import { context, noWindowFound } from './context';
-import { BaseElement, CSSStyle, ChildType, ElementProps, EventHandler, EventMap, JSXClass, ObjectProps } from './types';
+import type {
+	BaseElement,
+	ChildType,
+	CSSStyle,
+	ElementProps,
+	EventHandler,
+	EventMap,
+	JSXClass,
+	ObjectProps,
+} from './types';
 
 function expect(what: string, found: string): never {
 	throw new Error(`invalid css token: expect ${what}, but found: ${found}'`);
@@ -56,7 +65,7 @@ export function parseCss(str: string): CSSStyle {
 				if (word.startsWith('--')) {
 					key = word;
 				} else {
-					key = word.replace(/-([a-z])/g, (s, c) => c.toUpperCase());
+					key = word.replace(/-([a-z])/g, (_s, c) => c.toUpperCase());
 				}
 				state = 1;
 			} else if (type === 3) {
@@ -84,12 +93,12 @@ export function parseCss(str: string): CSSStyle {
 
 export function appendAll(parent: ParentNode, children: ChildType | ChildType[] | undefined) {
 	if (children === undefined || children === null || typeof children === 'boolean') return;
-	if (isIterable(children)) {
+	if (typeof children === 'string' || children instanceof context.Node) {
+		parent.append(children);
+	} else if (isIterable(children)) {
 		for (const child of children) {
 			appendAll(parent, child);
 		}
-	} else if (children instanceof context.Node) {
-		parent.append(children);
 	} else {
 		parent.append(children + '');
 	}
@@ -137,7 +146,9 @@ export function jsxGen<T extends BaseElement>(elem: T, props: ElementProps<T>) {
 				k = k.substring(0, k.length - 7);
 			}
 			if (typeof v === 'function') {
-				elem.addEventListener(k.substring(2).toLowerCase(), v as EventHandler<keyof EventMap, T>, { capture });
+				elem.addEventListener(k.substring(2).toLowerCase(), v as EventHandler<keyof EventMap, T>, {
+					capture,
+				});
 			} else if (typeof v === 'string') {
 				elem.setAttribute(k.toLowerCase(), v);
 			}
@@ -177,7 +188,9 @@ function isPropertyReadOnly(obj: object, prop: string): boolean {
 	let readonly = propMap?.get(prop);
 	if (readonly === undefined) {
 		const descriptor = getPropertyDescriptor(obj, prop);
-		readonly = descriptor ? descriptor.writable === false || (!!descriptor.get && !descriptor.set) : false;
+		readonly = descriptor
+			? descriptor.writable === false || (!!descriptor.get && !descriptor.set)
+			: false;
 		if (objProps && !propMap) {
 			propMap = new Map();
 			objProps.set(obj, propMap);
@@ -192,8 +205,11 @@ function isPropertyReadOnly(obj: object, prop: string): boolean {
 }
 
 export function isComponentClass<T>(
-	func: object
-): func is new (props: ObjectProps<T>, children: ChildType) => JSXClass<T> {
+	func: object,
+): func is new (
+	props: ObjectProps<T>,
+	children: ChildType,
+) => JSXClass<T> {
 	return Object.prototype.isPrototypeOf.call(Component, func);
 }
 
