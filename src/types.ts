@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { Properties as CSSProperties } from 'csstype';
-import type { Component } from './component';
-import type { JSXElementEventMap, JSXGlobalEventHandlersEventMap } from './eventMap';
+import type { Component } from './component.js';
+import type { JSXElementEventMap, JSXGlobalEventHandlersEventMap } from './eventMap.js';
 export type CSSStyle = CSSProperties | CSSStyleDeclaration;
 export type EventMap = JSXElementEventMap & JSXGlobalEventHandlersEventMap;
 export type EventKey = keyof EventMap;

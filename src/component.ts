@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { context } from './context';
-import { jsxs } from './jsx-runtime';
-import type { BaseElement, ElementProps, ObjectProps } from './types';
+import { context } from './context.js';
+import { jsxs } from './jsx-runtime.js';
+import type { BaseElement, ElementProps, ObjectProps } from './types.js';
 
 const EL = Symbol();
 

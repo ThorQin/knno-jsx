@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { context, noWindowFound } from './context';
-import { NS, ns } from './namespace';
-import type { BaseElement, ChildType, JSXClass, JSXFunction, ObjectProps } from './types';
+import { context, noWindowFound } from './context.js';
+import { NS, ns } from './namespace.js';
+import type { BaseElement, ChildType, JSXClass, JSXFunction, ObjectProps } from './types.js';
 import {
 	appendAll,
 	isComponentClass,
@@ -9,7 +9,7 @@ import {
 	isMathMLElementClass,
 	isSVGElementClass,
 	jsxGen,
-} from './utils';
+} from './utils.js';
 
 function jx<T extends HTMLElement>(
 	tag: JSXClass<any> | (new () => T) | string,
@@ -85,7 +85,7 @@ function jx<T extends HTMLElement>(
 	return elm;
 }
 
-export { jx as jsxs, jx as jsx };
+export { jx as jsxs, jx as jsx, jx as jsxDEV };
 
 export function Fragment(props: { children?: ChildType | ChildType[] }) {
 	if (!context) {

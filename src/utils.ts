@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { Component } from './component';
-import { context, noWindowFound } from './context';
+import { Component } from './component.js';
+import { context, noWindowFound } from './context.js';
 import type {
 	BaseElement,
 	ChildType,
@@ -10,7 +10,7 @@ import type {
 	EventMap,
 	JSXClass,
 	ObjectProps,
-} from './types';
+} from './types.js';
 
 function expect(what: string, found: string): never {
 	throw new Error(`invalid css token: expect ${what}, but found: ${found}'`);

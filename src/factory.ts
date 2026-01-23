@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { Fragment, jsxs } from './jsx-runtime';
-import type { BaseElement, ChildType, JSXClass, JSXFunction, ObjectProps } from './types';
+import { Fragment, jsxs } from './jsx-runtime.js';
+import type { BaseElement, ChildType, JSXClass, JSXFunction, ObjectProps } from './types.js';
 
 export function h<T extends HTMLElement>(
 	tag: JSXFunction | JSXClass<any> | (new () => T) | string,
