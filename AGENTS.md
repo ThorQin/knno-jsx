@@ -196,7 +196,7 @@ render(() => <div>Hello world!</div>, '#app');
 使用 `on` 前缀的事件处理器，支持事件捕获（`on...Capture`）：
 
 ```tsx
-<button onclick={() => console.log('clicked')}>
+<button onClick={() => console.log('clicked')}>
   Click me
 </button>
 ```
