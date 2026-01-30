@@ -162,7 +162,37 @@ render(() => (
 ));
 ```
 
-## SSR (用 jsdom 举例)
+
+## SSR 用 Linkedom 渲染（推荐）
+
+```tsx
+import { parseHTML } from 'linkedom';
+import { render, useContext } from '@knno/jsx';
+
+// 创建一个 jsdom 实例
+const window = parseHTML('<html><body></body></html>');
+
+// 定义一个组件
+function App() {
+  return (
+    <div>
+      <h1>Hello, SSR!</h1>
+    </div>
+  );
+}
+
+// 渲染组件
+useContext(window, () => {
+  render(() => (<App />));
+});
+
+
+// 获取渲染后的 HTML
+const html = window.document.documentElement.outerHTML;
+console.log(html);
+```
+
+## SSR 用 JSDOM 渲染
 
 ```tsx
 import { JSDOM } from 'jsdom';
@@ -190,6 +220,8 @@ useContext(dom.window, () => {
 const html = dom.serialize();
 console.log(html);
 ```
+
+
 
 ## 避免 SVG 或 MathML 标签冲突
 

@@ -1,11 +1,12 @@
 import { h, fragment } from '../../../dist/esm';
 import { render, Component, ObjectProps, CSSStyle, WebComponents, useContext } from '../../../dist/esm';
-import jsdom from 'jsdom';
+// import jsdom from 'jsdom';
+import { parseHTML } from 'linkedom';
 
-const dom = new jsdom.JSDOM();
+const window = parseHTML('<html><body></body></html>');
 
 // 自定义 WebComponent 组件
-class MyWebComponent extends dom.window.HTMLElement {
+class MyWebComponent extends window.HTMLElement {
 	constructor() {
 		super();
 		this.attachShadow({ mode: 'open' });
@@ -33,7 +34,7 @@ class MyComponent extends Component<MyProps> {
 	}
 }
 
-useContext(dom.window, () => {
+useContext(window, () => {
 	const ComponentWrapper = WebComponents.register(MyWebComponent, 'my-web-component');
 
 	render(() => {
@@ -51,4 +52,4 @@ useContext(dom.window, () => {
 		);
 	});
 });
-console.log(dom.serialize());
+console.log(window.document.documentElement.outerHTML);

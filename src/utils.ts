@@ -253,11 +253,12 @@ export function unsafe(html: string): DocumentFragment {
 }
 
 export function cls(cls?: string[] | string, ...extra: (string | undefined)[]): string[] {
-	if (cls === undefined) {
-		return extra.filter((v): v is string => !!v);
-	} else if (typeof cls === 'string') {
-		return extra.concat(cls.split(/\s+/)).filter((v): v is string => !!v);
-	} else {
-		return extra.concat(cls).filter((v): v is string => !!v && v.trim().length > 0);
-	}
+	const extraList = extra.filter((v): v is string => !!v).flatMap((v) => v.trim().split(/\s+/));
+	const clsList =
+		cls === undefined
+			? []
+			: typeof cls === 'string'
+				? cls.split(/\s+/).filter((v): v is string => !!v)
+				: cls.filter((v): v is string => !!v).flatMap((v) => v.trim().split(/\s+/));
+	return clsList.concat(extraList);
 }
