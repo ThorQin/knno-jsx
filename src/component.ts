@@ -73,6 +73,10 @@ export abstract class Component<
 }
 
 type ElementConstructor<T extends HTMLElement> = new () => T;
+type Connectable<T> = {
+	onConnected?: (this: T) => void;
+	onDisconnected?: (this: T) => void;
+};
 
 export const WebComponents = {
 	register<P = object, T extends HTMLElement = HTMLElement>(
@@ -93,5 +97,27 @@ export const WebComponents = {
 			}
 			return jsxs(createTag, props) as T;
 		};
+	},
+
+	wrapElementWithLifecycle<
+		K extends keyof HTMLElementTagNameMap,
+		T extends BaseElement = HTMLElementTagNameMap[K],
+	>(extend: K, name?: `${string}-${string}`): (props: ElementProps<T> & Connectable<T>) => T {
+		const tmpElem = context ? context.document.createElement(extend) : undefined;
+		const cstor = tmpElem?.constructor as (new () => HTMLElement) | undefined;
+		if (!cstor) {
+			throw new Error(`Can extend ${extend} in current context`);
+		}
+		class ExtendedElement extends cstor {
+			connectedCallback() {
+				this.dispatchEvent(new CustomEvent('connected'));
+			}
+			disconnectedCallback() {
+				this.dispatchEvent(new CustomEvent('disconnected'));
+			}
+		}
+		return this.register(ExtendedElement, name ?? `knno-${extend}`, extend) as unknown as (
+			props: ElementProps<T>,
+		) => T;
 	},
 };
