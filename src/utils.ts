@@ -226,15 +226,20 @@ export function isMathMLElementClass<T extends HTMLElement>(func: object): func 
 	return Object.prototype.isPrototypeOf.call(context.MathMLElement, func);
 }
 
-export function render(renderFunc: () => Node, selector?: string) {
+export function render(renderFunc: () => Node): void;
+export function render(renderFunc: () => Node, selector: string): void;
+export function render(renderFunc: () => Node, parentElement: HTMLElement): void;
+export function render(renderFunc: () => Node, selectorOrElement?: string | HTMLElement) {
 	if (!context) {
 		throw new Error('no window found');
 	}
 	try {
 		objProps = new WeakMap();
 		const result = renderFunc();
-		if (selector) {
-			context.document.querySelector(selector)?.replaceChildren(result);
+		if (typeof selectorOrElement === 'string') {
+			context.document.querySelector(selectorOrElement)?.replaceChildren(result);
+		} else if (selectorOrElement instanceof context.HTMLElement) {
+			selectorOrElement.replaceChildren(result);
 		} else {
 			context.document.body.replaceChildren(result);
 		}
