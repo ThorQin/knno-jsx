@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { context } from './context.js';
+import { getContext } from '@context';
 import { jsxs } from './jsx-runtime.js';
 import type { BaseElement, ElementProps, ObjectProps } from './types.js';
 
@@ -89,7 +89,7 @@ export const WebComponents = {
 		if (extend) {
 			options = { extends: extend };
 		}
-		context?.customElements.define(tag, cstor, options);
+		getContext()?.customElements.define(tag, cstor, options);
 		const createTag = extend ?? tag;
 		return (props: ElementProps<T> & P & { is?: string }): T => {
 			if (extend) {
@@ -103,7 +103,8 @@ export const WebComponents = {
 		K extends keyof HTMLElementTagNameMap,
 		T extends BaseElement = HTMLElementTagNameMap[K],
 	>(extend: K, name?: `${string}-${string}`): (props: ElementProps<T> & Connectable<T>) => T {
-		const tmpElem = context ? context.document.createElement(extend) : undefined;
+		const ctx = getContext();
+		const tmpElem = ctx ? ctx.document.createElement(extend) : undefined;
 		const cstor = tmpElem?.constructor as (new () => HTMLElement) | undefined;
 		if (!cstor) {
 			throw new Error(`Can extend ${extend} in current context`);

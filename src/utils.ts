@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+
+import { getContext, noWindowFound } from '@context';
 import { Component } from './component.js';
-import { context, noWindowFound } from './context.js';
 import type {
 	BaseElement,
 	ChildType,
@@ -11,6 +12,41 @@ import type {
 	JSXClass,
 	ObjectProps,
 } from './types.js';
+
+let objProps: WeakMap<object, Map<string, boolean>> | undefined;
+
+function getPropertyDescriptor(obj: object, prop: string) {
+	let currentObj = obj;
+	while (currentObj) {
+		const descriptor = Object.getOwnPropertyDescriptor(currentObj, prop);
+		if (descriptor) {
+			return descriptor;
+		}
+		currentObj = Object.getPrototypeOf(currentObj);
+	}
+	return undefined;
+}
+
+function isPropertyReadOnly(obj: object, prop: string): boolean {
+	let propMap = objProps?.get(obj);
+	let readonly = propMap?.get(prop);
+	if (readonly === undefined) {
+		const descriptor = getPropertyDescriptor(obj, prop);
+		readonly = descriptor
+			? descriptor.writable === false || (!!descriptor.get && !descriptor.set)
+			: false;
+		if (objProps && !propMap) {
+			propMap = new Map();
+			objProps.set(obj, propMap);
+		}
+		if (propMap) {
+			propMap.set(prop, readonly);
+		}
+		return readonly;
+	} else {
+		return readonly;
+	}
+}
 
 function expect(what: string, found: string): never {
 	throw new Error(`invalid css token: expect ${what}, but found: ${found}'`);
@@ -92,9 +128,10 @@ export function parseCss(str: string): CSSStyle {
 }
 
 export function appendAll(parent: ParentNode, children: ChildType | ChildType[] | undefined) {
+	const ctx = getContext();
 	if (children === undefined || children === null || typeof children === 'boolean') return;
-	if (typeof children === 'string' || children instanceof context.Node) {
-		parent.append(children);
+	if (typeof children === 'string' || children instanceof ctx.Node) {
+		parent.append(children as string | Node);
 	} else if (isIterable(children)) {
 		for (const child of children) {
 			appendAll(parent, child);
@@ -102,18 +139,6 @@ export function appendAll(parent: ParentNode, children: ChildType | ChildType[] 
 	} else {
 		parent.append(children + '');
 	}
-}
-
-function getPropertyDescriptor(obj: object, prop: string) {
-	let currentObj = obj;
-	while (currentObj) {
-		const descriptor = Object.getOwnPropertyDescriptor(currentObj, prop);
-		if (descriptor) {
-			return descriptor;
-		}
-		currentObj = Object.getPrototypeOf(currentObj);
-	}
-	return undefined;
 }
 
 export function setAttr(element: BaseElement, key: string, value: unknown) {
@@ -181,29 +206,6 @@ export function jsxGen<T extends BaseElement>(elem: T, props: ElementProps<T>) {
 	appendAll(elem, props.children);
 }
 
-let objProps: WeakMap<object, Map<string, boolean>> | undefined;
-
-function isPropertyReadOnly(obj: object, prop: string): boolean {
-	let propMap = objProps?.get(obj);
-	let readonly = propMap?.get(prop);
-	if (readonly === undefined) {
-		const descriptor = getPropertyDescriptor(obj, prop);
-		readonly = descriptor
-			? descriptor.writable === false || (!!descriptor.get && !descriptor.set)
-			: false;
-		if (objProps && !propMap) {
-			propMap = new Map();
-			objProps.set(obj, propMap);
-		}
-		if (propMap) {
-			propMap.set(prop, readonly);
-		}
-		return readonly;
-	} else {
-		return readonly;
-	}
-}
-
 export function isComponentClass<T>(
 	func: object,
 ): func is new (
@@ -214,45 +216,25 @@ export function isComponentClass<T>(
 }
 
 export function isHTMLElementClass<T extends HTMLElement>(func: object): func is new () => T {
-	return Object.prototype.isPrototypeOf.call(context.HTMLElement, func);
+	return Object.prototype.isPrototypeOf.call(getContext().HTMLElement, func);
 }
 
 export function isSVGElementClass<T extends HTMLElement>(func: object): func is new () => T {
-	return Object.prototype.isPrototypeOf.call(context.SVGElement, func);
+	return Object.prototype.isPrototypeOf.call(getContext().SVGElement, func);
 }
 
 export function isMathMLElementClass<T extends HTMLElement>(func: object): func is new () => T {
-	if (typeof context.MathMLElement !== 'object' && !context.MathMLElement) return false;
-	return Object.prototype.isPrototypeOf.call(context.MathMLElement, func);
-}
-
-export function render(renderFunc: () => Node): void;
-export function render(renderFunc: () => Node, selector: string): void;
-export function render(renderFunc: () => Node, parentElement: HTMLElement): void;
-export function render(renderFunc: () => Node, selectorOrElement?: string | HTMLElement) {
-	if (!context) {
-		throw new Error('no window found');
-	}
-	try {
-		objProps = new WeakMap();
-		const result = renderFunc();
-		if (typeof selectorOrElement === 'string') {
-			context.document.querySelector(selectorOrElement)?.replaceChildren(result);
-		} else if (selectorOrElement instanceof context.HTMLElement) {
-			selectorOrElement.replaceChildren(result);
-		} else {
-			context.document.body.replaceChildren(result);
-		}
-	} finally {
-		objProps = undefined;
-	}
+	const ctx = getContext();
+	if (typeof ctx.MathMLElement !== 'object' && !ctx.MathMLElement) return false;
+	return Object.prototype.isPrototypeOf.call(ctx.MathMLElement, func);
 }
 
 export function unsafe(html: string): DocumentFragment {
-	if (!context) {
+	const ctx = getContext();
+	if (!ctx) {
 		noWindowFound();
 	}
-	const template = context.document.createElement('template');
+	const template = ctx.document.createElement('template');
 	template.innerHTML = html;
 	return template.content;
 }
@@ -266,4 +248,56 @@ export function cls(cls?: string[] | string, ...extra: (string | undefined)[]): 
 				? cls.split(/\s+/).filter((v): v is string => !!v)
 				: cls.filter((v): v is string => !!v).flatMap((v) => v.trim().split(/\s+/));
 	return clsList.concat(extraList);
+}
+
+export function render(renderFunc: () => Node): void;
+export function render(renderFunc: () => Node, selector: string): void;
+export function render(renderFunc: () => Node, parentElement: HTMLElement): void;
+export function render(renderFunc: () => Node, selectorOrElement?: string | HTMLElement) {
+	const ctx = getContext();
+	if (!ctx) {
+		throw new Error('no window found');
+	}
+	try {
+		objProps = new WeakMap();
+		const result = renderFunc();
+		if (typeof selectorOrElement === 'string') {
+			ctx.document.querySelector(selectorOrElement)?.replaceChildren(result);
+		} else if (selectorOrElement !== undefined && selectorOrElement instanceof ctx.HTMLElement) {
+			selectorOrElement.replaceChildren(result);
+		} else {
+			ctx.document.body.replaceChildren(result);
+		}
+	} finally {
+		objProps = undefined;
+	}
+}
+
+export async function renderAsync(renderFunc: () => Promise<Node>): Promise<void>;
+export async function renderAsync(renderFunc: () => Promise<Node>, selector: string): Promise<void>;
+export async function renderAsync(
+	renderFunc: () => Promise<Node>,
+	parentElement: HTMLElement,
+): Promise<void>;
+export async function renderAsync(
+	renderFunc: () => Promise<Node>,
+	selectorOrElement?: string | HTMLElement,
+) {
+	const ctx = getContext();
+	if (!ctx) {
+		throw new Error('no window found');
+	}
+	try {
+		objProps = new WeakMap();
+		const result = await renderFunc();
+		if (typeof selectorOrElement === 'string') {
+			ctx.document.querySelector(selectorOrElement)?.replaceChildren(result);
+		} else if (selectorOrElement !== undefined && selectorOrElement instanceof ctx.HTMLElement) {
+			selectorOrElement.replaceChildren(result);
+		} else {
+			ctx.document.body.replaceChildren(result);
+		}
+	} finally {
+		objProps = undefined;
+	}
 }

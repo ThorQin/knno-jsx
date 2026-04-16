@@ -1,5 +1,5 @@
-import { h, fragment } from '../../../dist/esm';
-import { render, Component, ObjectProps, CSSStyle, WebComponents, useContext } from '../../../dist/esm';
+import { h, fragment } from '../../..';
+import { render, Component, ObjectProps, CSSStyle, WebComponents, useContext } from '../../..';
 // import jsdom from 'jsdom';
 import { parseHTML } from 'linkedom';
 

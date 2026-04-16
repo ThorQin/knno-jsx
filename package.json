@@ -1,38 +1,68 @@
 {
 	"name": "@knno/jsx",
-	"version": "1.3.3",
+	"version": "1.4.1",
 	"description": "A small toolkit for simplifying DOM operations",
-	"main": "./dist/cjs/index.js",
-	"module": "./dist/esm/index.js",
+	"main": "./dist/browser/esm/index.mjs",
+	"module": "./dist/browser/esm/index.mjs",
 	"engines": {
 		"node": ">=20.9.0"
 	},
-	"typings": "./dist/esm/index.d.ts",
+	"typings": "./dist/browser/esm/index.d.mts",
 	"exports": {
-		".": [
-			{
-				"types": "./dist/esm/index.d.ts",
-				"import": "./dist/esm/index.js",
-				"require": "./dist/cjs/index.js"
+		".": {
+			"node": {
+				"import": {
+					"types": "./dist/node/esm/index.d.mts",
+					"default": "./dist/node/esm/index.mjs"
+				},
+				"require": {
+					"types": "./dist/node/cjs/index.d.ts",
+					"default": "./dist/node/cjs/index.js"
+				}
 			},
-			"./dist/cjs/index.js"
-		],
-		"./jsx-runtime": [
-			{
-				"types": "./dist/esm/jsx-runtime.d.ts",
-				"import": "./dist/esm/jsx-runtime.js",
-				"require": "./dist/cjs/jsx-runtime.js"
+			"browser": {
+				"types": "./dist/browser/esm/index.d.mts",
+				"default": "./dist/browser/esm/index.mjs"
 			},
-			"./dist/cjs/jsx-runtime.js"
-		],
-		"./jsx-dev-runtime": [
-			{
-				"types": "./dist/esm/jsx-runtime.d.ts",
-				"import": "./dist/esm/jsx-runtime.js",
-				"require": "./dist/cjs/jsx-runtime.js"
+			"types": "./dist/browser/esm/index.d.mts",
+			"default": "./dist/browser/esm/index.mjs"
+		},
+		"./jsx-runtime": {
+			"node": {
+				"import": {
+					"types": "./dist/node/esm/index.d.mts",
+					"default": "./dist/node/esm/index.mjs"
+				},
+				"require": {
+					"types": "./dist/node/cjs/index.d.ts",
+					"default": "./dist/node/cjs/index.js"
+				}
 			},
-			"./dist/cjs/jsx-runtime.js"
-		]
+			"browser": {
+				"types": "./dist/browser/esm/index.d.mts",
+				"default": "./dist/browser/esm/index.mjs"
+			},
+			"types": "./dist/browser/esm/index.d.mts",
+			"default": "./dist/browser/esm/index.mjs"
+		},
+		"./jsx-dev-runtime": {
+			"node": {
+				"import": {
+					"types": "./dist/node/esm/index.d.mts",
+					"default": "./dist/node/esm/index.mjs"
+				},
+				"require": {
+					"types": "./dist/node/cjs/index.d.ts",
+					"default": "./dist/node/cjs/index.js"
+				}
+			},
+			"browser": {
+				"types": "./dist/browser/esm/index.d.mts",
+				"default": "./dist/browser/esm/index.mjs"
+			},
+			"types": "./dist/browser/esm/index.d.mts",
+			"default": "./dist/browser/esm/index.mjs"
+		}
 	},
 	"repository": {
 		"type": "git",
@@ -47,33 +77,31 @@
 	"license": "MIT",
 	"scripts": {
 		"clean": "shx rm -rf ./dist/*",
-		"build:esm": "tsc -P tsconfig.json --module esnext --moduleResolution bundler --outDir dist/esm",
-		"build:cjs": "tsc -P tsconfig.json --module commonjs --moduleResolution node --outDir dist/cjs",
-		"prebuild": "npm run clean",
-		"build": "run-p build:esm build:cjs",
+		"build": "pnpm run clean && pnpm exec tsup",
 		"build:browser-demo": "cd demo/browser && npm run build",
 		"build:server-demo": "cd demo/server && npm run build",
 		"prebuild:demo": "npm run build",
 		"build:demo": "run-p build:browser-demo build:server-demo",
-		"build-debug:esm": "tsc -P tsconfig.json --sourceMap --module esnext --moduleResolution bundler --outDir dist/esm",
-		"build-debug:cjs": "tsc -P tsconfig.json --sourceMap --module nodenext --outDir dist/cjs",
 		"watch:browser-demo": "cd demo/browser && npm run watch",
 		"watch:server-deme": "cd demo/server && npm run watch",
 		"watch": "run-p watch:*",
 		"start": "serve -s demo/browser/dist -l 8080",
-		"predebug": "run-s clean build-debug:*",
 		"debug": "run-p watch start",
 		"prepublishOnly": "npm run build"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.3.10",
-		"esbuild": "0.27.2",
+		"@types/node": "^25.6.0",
+		"esbuild": "0.28.0",
+		"glob": "^13.0.6",
+		"jsdom": "^29.0.2",
 		"linkedom": "^0.18.12",
 		"npm-run-all": "^4.1.5",
 		"serve": "^14.2.4",
 		"shx": "0.4.0",
 		"tslib": "^2.8.1",
-		"typescript": "5.7.3"
+		"tsup": "^8.5.1",
+		"typescript": "6.0.2"
 	},
 	"dependencies": {
 		"csstype": "3.1.3"

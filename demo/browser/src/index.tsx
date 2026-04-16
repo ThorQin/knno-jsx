@@ -1,4 +1,4 @@
-import { render, Component, ObjectProps, CSSStyle, WebComponents, NS, unsafe, BaseProps } from '../../../dist/esm';
+import { render, Component, ObjectProps, CSSStyle, WebComponents, NS, unsafe, BaseProps } from '@knno/jsx';
 
 // 自定义组件
 type MyProps = ObjectProps<MyComponent> & {

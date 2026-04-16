@@ -1,19 +1,22 @@
 {
-  "name": "@knno/jsx-demo",
-  "version": "1.0.0",
-  "description": "demo for jsx",
-  "module": "./dist/index.mjs",
-  "engines": {
-    "node": ">=20.9.0"
-  },
-  "author": "Thor Qin",
-  "scripts": {
+	"name": "@knno/jsx-demo",
+	"version": "1.0.0",
+	"description": "demo for jsx",
+	"module": "./dist/index.mjs",
+	"engines": {
+		"node": ">=20.9.0"
+	},
+	"author": "Thor Qin",
+	"scripts": {
 		"clean": "shx rm -rf ./dist",
 		"copy-public": "shx mkdir dist && shx cp -r ./public/* ./dist/",
 		"prebuild": "npm run clean",
-    "build": "npm run copy-public && esbuild src/index.js --bundle --format=esm --minify --outfile=dist/index.mjs",
-    "prewatch": "npm run clean",
-		"watch": "npm run copy-public && esbuild src/index.js --bundle --format=esm --sourcemap --outfile=dist/index.mjs --watch",
+		"build": "npm run copy-public && esbuild src/index.tsx --bundle --format=esm --minify --outfile=dist/index.mjs",
+		"prewatch": "npm run clean",
+		"watch": "npm run copy-public && esbuild src/index.tsx --bundle --format=esm --sourcemap --outfile=dist/index.mjs --watch",
 		"start": "serve dist -l 3000"
-  }
+	},
+	"dependencies": {
+		"@knno/jsx": "file:../.."
+	}
 }

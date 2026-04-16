@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { context, noWindowFound } from './context.js';
+import { getContext, noWindowFound } from '@context';
 import { NS, ns } from './namespace.js';
 import type { BaseElement, ChildType, JSXClass, JSXFunction, ObjectProps } from './types.js';
 import {
@@ -54,12 +54,13 @@ function jx<T extends HTMLElement>(
 			elm = tag(props);
 		}
 	} else {
-		if (!context) {
+		const ctx = getContext();
+		if (!ctx) {
 			noWindowFound();
 		}
 		const extendFrom = props.is as string | undefined;
 		props.is = undefined;
-		const doc = context.document;
+		const doc = ctx.document;
 		if (tag.startsWith('math:')) {
 			elm = doc.createElementNS(NS.MATH, tag.substring(5));
 		} else if (tag.startsWith('svg:')) {
@@ -88,11 +89,12 @@ function jx<T extends HTMLElement>(
 export { jx as jsxs, jx as jsx, jx as jsxDEV };
 
 export function Fragment(props: { children?: ChildType | ChildType[] }) {
-	if (!context) {
+	const ctx = getContext();
+	if (!ctx) {
 		noWindowFound();
 	}
 	const { children = [] } = props;
-	const fragment = context.document.createDocumentFragment();
+	const fragment = ctx.document.createDocumentFragment();
 	appendAll(fragment, children);
 	return fragment;
 }
