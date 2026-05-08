@@ -5,14 +5,41 @@ const defaultContext: WindowContext =
 
 const contextStack: WindowContext[] = [];
 
+/**
+ * Get the current WindowContext. In browser returns global `window`.
+ * Falls back to `defaultContext` if no context is set.
+ * @returns The current WindowContext
+ */
 export function getContext(): WindowContext {
 	return contextStack.length > 0 ? contextStack[contextStack.length - 1] : defaultContext;
 }
 
+/**
+ * Throw an error indicating no window context is available.
+ * Used internally when DOM APIs are called without a valid context.
+ * @throws Always throws an Error
+ */
 export function noWindowFound(): never {
 	throw new Error('no window found');
 }
 
+/**
+ * Execute a function within a specific WindowContext.
+ *
+ * In browser, uses a stack-based approach for nested context support.
+ *
+ * @example
+ * ```tsx
+ * const customWindow = { ...window, document: customDoc };
+ * useContext(customWindow, () => {
+ *   render(() => <div>Hello!</div>);
+ * });
+ * ```
+ *
+ * @param ctx - WindowContext containing document, HTMLElement, etc.
+ * @param proc - Function to execute within the context
+ * @returns The return value of proc
+ */
 export function useContext<R>(ctx: WindowContext, proc: () => R): R {
 	contextStack.push(ctx);
 	try {
@@ -22,6 +49,23 @@ export function useContext<R>(ctx: WindowContext, proc: () => R): R {
 	}
 }
 
+/**
+ * Async version of useContext for use with async rendering.
+ *
+ * In browser, uses a stack-based approach for nested context support.
+ *
+ * @example
+ * ```tsx
+ * useContextAsync(customWindow, async () => {
+ *   const data = await fetchData();
+ *   return renderAsync(() => <div>{data}</div>);
+ * });
+ * ```
+ *
+ * @param ctx - WindowContext containing document, HTMLElement, etc.
+ * @param proc - Async function to execute within the context
+ * @returns Promise resolving to the return value of proc
+ */
 export async function useContextAsync<R>(ctx: WindowContext, proc: () => Promise<R>): Promise<R> {
 	contextStack.push(ctx);
 	try {

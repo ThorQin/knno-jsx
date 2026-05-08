@@ -27,6 +27,13 @@ export abstract class Component<
 	E extends BaseElement = BaseElement,
 > {
 	private [EL]?: E;
+	/**
+	 * Get the rendered root element. Lazily renders on first access.
+	 *
+	 * The component is rendered once when `el` is first accessed, and the result is cached.
+	 * Subsequent accesses return the cached element.
+	 * To re-render, use {@link update}.
+	 */
 	get el(): E {
 		if (!this[EL]) {
 			this[EL] = this.render() as E;
@@ -34,7 +41,45 @@ export abstract class Component<
 		return this[EL];
 	}
 	/**
-	 * Update element, rerender and replace element.
+	 * Re-render the component and replace the old DOM element entirely.
+	 *
+	 * **Warning**: This performs a full DOM replacement, not a diff-based update.
+	 * All child elements will be recreated, and event listeners will be re-attached.
+	 * This is different from React's virtual DOM reconciliation.
+	 *
+	 * **Recommendations**:
+	 * - For simple content updates (text, attributes), this method is acceptable.
+	 * - For complex components, **component implementors should provide custom partial update methods**
+	 *   instead of calling `update()` to re-render the entire component.
+	 * - **Component users should avoid calling this method directly**; prefer using the
+	 *   partial update methods exposed by the component.
+	 *
+	 * @example
+	 * ```tsx
+	 * // Good: Simple component, full update is fine
+	 * class Counter extends Component<CounterProps> {
+	 *   count = 0;
+	 *   render() { return <div>{this.count}</div>; }
+	 *   increment() { this.count++; this.update(); }
+	 * }
+	 *
+	 * // Better: Complex component with partial update
+	 * class UserCard extends Component<UserCardProps> {
+	 *   nameEl?: HTMLElement;
+	 *   render() {
+	 *     return (
+	 *       <div>
+	 *         <span ref={el => this.nameEl = el}>{this.props.name}</span>
+	 *         <img src={this.props.avatar} />
+	 *       </div>
+	 *     );
+	 *   }
+	 *   // Partial update: only update the name text
+	 *   updateName(name: string) {
+	 *     if (this.nameEl) this.nameEl.textContent = name;
+	 *   }
+	 * }
+	 * ```
 	 */
 	protected update() {
 		const el = this.render() as E;
@@ -60,6 +105,30 @@ export abstract class Component<
 		return this;
 	}
 
+	/**
+	 * Call a method from props with `this` bound to the component instance.
+	 *
+	 * Useful for invoking callback props where the callback needs access to component state.
+	 * If the prop is not a function, returns `undefined`.
+	 *
+	 * @example
+	 * ```tsx
+	 * type MyProps = ObjectProps<MyComponent> & {
+	 *   onAction?: (this: MyComponent, value: number) => void;
+	 * };
+	 *
+	 * class MyComponent extends Component<MyProps> {
+	 *   triggerAction() {
+	 *     // `this` inside onAction will be bound to MyComponent
+	 *     this.call('onAction', 42);
+	 *   }
+	 * }
+	 * ```
+	 *
+	 * @param method - Method name from props
+	 * @param argc - Arguments to pass to the method
+	 * @returns Return value of the method, or undefined if not a function
+	 */
 	protected call<K extends keyof Fn<P>>(
 		method: K,
 		...argc: Parameters<P[K]>
@@ -99,15 +168,59 @@ function register<P = object, T extends HTMLElement = HTMLElement>(
 }
 
 type WebComponents = {
+	/**
+	 * Register a custom element class and get a JSX wrapper function.
+	 *
+	 * @example
+	 * ```tsx
+	 * class MyElement extends HTMLElement { ... }
+	 * const MyWC = WebComponents.register(MyElement, 'my-element');
+	 * // Usage: <MyWC prop="value">children</MyWC>
+	 * ```
+	 *
+	 * @param cstor - Custom element class (must extend HTMLElement)
+	 * @param name - Tag name, must contain a hyphen (e.g., 'my-element')
+	 * @param extend - Optional built-in element to extend (e.g., 'div')
+	 * @returns JSX wrapper function for creating the element
+	 */
 	register<P = object, T extends HTMLElement = HTMLElement>(
 		cstor: ElementConstructor<T>,
 		name: `${string}-${string}`,
 		extend?: string,
 	): (props: ElementProps<T> & P) => T;
+
+	/**
+	 * Register a simple custom element by tag name only.
+	 * Automatically generates connected/disconnected lifecycle events.
+	 *
+	 * @example
+	 * ```tsx
+	 * const MyWC = WebComponents.register('my-element');
+	 * <MyWC onConnected={() => console.log('connected')} />
+	 * ```
+	 *
+	 * @param name - Tag name, must contain a hyphen (e.g., 'my-element')
+	 * @param extend - Optional built-in element to extend (e.g., 'div')
+	 * @returns JSX wrapper function with onConnected/onDisconnected event support
+	 */
 	register<T extends HTMLElement = HTMLElement>(
 		name: `${string}-${string}`,
 		extend?: string,
 	): (props: ElementProps<T> & Connectable<T>) => T;
+
+	/**
+	 * Wrap a built-in element with connected/disconnected lifecycle events.
+	 *
+	 * @example
+	 * ```tsx
+	 * const MyDiv = WebComponents.wrapElementWithLifecycle('div', 'lifecycle-div');
+	 * <MyDiv onConnected={() => console.log('connected')} />
+	 * ```
+	 *
+	 * @param extend - Built-in element tag name to extend (e.g., 'div', 'button')
+	 * @param name - Optional custom tag name (default: 'knno-{extend}')
+	 * @returns JSX wrapper function with onConnected/onDisconnected event support
+	 */
 	wrapElementWithLifecycle<
 		K extends keyof HTMLElementTagNameMap,
 		T extends BaseElement = HTMLElementTagNameMap[K],

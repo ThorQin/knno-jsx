@@ -10,14 +10,16 @@
 
 `@knno/jsx` 是一个轻量级的 JSX 运行时库，设计用于简化 DOM 操作。与传统的 React 不同，这个库没有虚拟 DOM，直接操作真实的 DOM 元素，提供了一种更轻量、更直接的 UI 构建方式。
 
+**体积：2.4 KB gzipped**（包含完整的 HTML/SVG/MathML 类型系统、WebComponent 支持和 SSR 异步安全）
+
 ### 主要特性
 
 - **无虚拟 DOM**：直接操作 DOM，性能开销更小
 - **TypeScript 支持**：完整的类型定义，包括 HTML、SVG 和 MathML 元素
 - **多种组件模式**：支持类组件、函数组件和 WebComponent
-- **SSR 支持**：可用于服务端渲染（如配合 jsdom）
+- **SSR 支持**：可用于服务端渲染（如配合 jsdom），Node.js 端使用 AsyncLocalStorage 保证异步安全
 - **命名空间支持**：处理 SVG 和 MathML 标签冲突
-- **事件处理**：完整的事件映射和处理机制
+- **事件处理**：完整的事件映射和处理机制，支持事件捕获
 - **双模块输出**：同时支持 ESM 和 CJS 格式
 
 ### 技术要求
@@ -58,19 +60,29 @@ npm install @knno/jsx
 
 ```tsx
 import { render } from '@knno/jsx';
+
 // 默认渲染到 body 里
 render(() => <div>Hello world!</div>);
+
 // 或指定容器
 render(() => <div>Hello world!</div>, '#app');
+
+// 异步渲染
+import { renderAsync } from '@knno/jsx';
+await renderAsync(async () => {
+  const data = await fetchData();
+  return <div>{data}</div>;
+});
 ```
 
 ## 自定义组件
 
 自定义组件需要继承 `Component` 类，并实现 `render` 方法。以下是一个示例：
-```tsx
-import { render, Props, CSSStyle } from '@knno/jsx';
 
-type MyProps = Props<MyComponent> & {
+```tsx
+import { render, ObjectProps, CSSStyle, Component } from '@knno/jsx';
+
+type MyProps = ObjectProps<MyComponent> & {
   style?: CSSStyle;
 };
 
@@ -89,17 +101,18 @@ class MyComponent extends Component<MyProps> {
 
 render(() => (
   <MyComponent
-    style={{ fontSize: '20pt', color: 'red' }} 
-    ref={(m) => console.log('jsx component:', m)} />
-  )
-);
-
+    style={{ fontSize: '20pt', color: 'red' }}
+    ref={(m) => console.log('jsx component:', m)}
+  />
+));
 ```
+
+> **注意**：`update()` 会全量替换 DOM 元素。对于简单组件这没问题，但对于复杂组件，建议提供自定义的局部更新方法（如 `updateTitle()`），而不是无脑调用 `update()`。
 
 ## 函数组件
 
 ```tsx
-import { render, Child, BaseProps, CSSStyle } from '@knno/jsx';
+import { render, BaseProps, CSSStyle } from '@knno/jsx';
 
 type Prop = BaseProps & {
   name?: string;
@@ -110,7 +123,7 @@ function MyFunction(props: Prop) {
   return (
     <div name={props.name} style={props.style}>
       <h2>MyFunction</h2>
-      Children: {[...props.children]}
+      Children: {props.children}
     </div>
   );
 }
@@ -127,7 +140,9 @@ render(() => (
 ));
 ```
 
-## 可以使用 WebComponent 组件
+## WebComponent 组件
+
+### 方式一：注册自定义元素类
 
 ```tsx
 import { render, WebComponents } from '@knno/jsx';
@@ -149,19 +164,50 @@ const MyComponentWrapper = WebComponents.register(MyWebComponent, 'my-component'
 render(() => (
   <>
     使用包装器类型：
-    <br />
-    <MyComponentWrapper ref={(el) => {
-      // 这里 el 是 MyWebComponent 组件的实例
-      console.log(el);
-    }} />
-    <br />
+    <MyComponentWrapper ref={(el) => console.log(el)} />
     使用 webcomponent 标签：
-    <br />
     <my-component />
   </>
 ));
 ```
 
+### 方式二：仅传入标签名（简化方式）
+
+只需传入标签名，自动生成 `connected` / `disconnected` 生命周期事件：
+
+```tsx
+import { render, WebComponents } from '@knno/jsx';
+
+const MyWC = WebComponents.register('my-element');
+
+render(() => (
+  <MyWC
+    onConnected={() => console.log('connected!')}
+    onDisconnected={() => console.log('disconnected!')}
+  >
+    Content
+  </MyWC>
+));
+```
+
+### 方式三：包装内置元素
+
+为内置元素（如 `div`、`button`）添加生命周期事件：
+
+```tsx
+import { render, WebComponents } from '@knno/jsx';
+
+const LifecycleDiv = WebComponents.wrapElementWithLifecycle('div', 'lifecycle-div');
+
+render(() => (
+  <LifecycleDiv
+    onConnected={() => console.log('div mounted!')}
+    style={{ padding: '10px' }}
+  >
+    I have lifecycle events!
+  </LifecycleDiv>
+));
+```
 
 ## SSR 用 Linkedom 渲染（推荐）
 
@@ -169,10 +215,8 @@ render(() => (
 import { parseHTML } from 'linkedom';
 import { render, useContext } from '@knno/jsx';
 
-// 创建一个 jsdom 实例
 const window = parseHTML('<html><body></body></html>');
 
-// 定义一个组件
 function App() {
   return (
     <div>
@@ -181,13 +225,10 @@ function App() {
   );
 }
 
-// 渲染组件
 useContext(window, () => {
-  render(() => (<App />));
+  render(() => <App />);
 });
 
-
-// 获取渲染后的 HTML
 const html = window.document.documentElement.outerHTML;
 console.log(html);
 ```
@@ -198,10 +239,8 @@ console.log(html);
 import { JSDOM } from 'jsdom';
 import { render, useContext } from '@knno/jsx';
 
-// 创建一个 jsdom 实例
 const dom = new JSDOM();
 
-// 定义一个组件
 function App() {
   return (
     <div>
@@ -210,18 +249,13 @@ function App() {
   );
 }
 
-// 渲染组件
 useContext(dom.window, () => {
-  render(() => (<App />));
+  render(() => <App />);
 });
 
-
-// 获取渲染后的 HTML
 const html = dom.serialize();
 console.log(html);
 ```
-
-
 
 ## 避免 SVG 或 MathML 标签冲突
 
@@ -236,17 +270,30 @@ render(() => (
     <svg:title>SVG title 标签</svg:title>
     <circle cx="50" cy="50" r="40" stroke="black" stroke-width="3" fill="red" />
   </svg>
-))
+));
 
 // 或使用 NS 指定命名空间
-render(() => (
+render(() =>
   NS.svg(() => (
     <svg>
       <title>SVG title 标签</title>
       <circle cx="50" cy="50" r="40" stroke="black" stroke-width="3" fill="red" />
     </svg>
   ))
-))
+);
+
+// MathML 示例
+render(() =>
+  NS.math(() => (
+    <math>
+      <mrow>
+        <mi>x</mi>
+        <mo>+</mo>
+        <mn>1</mn>
+      </mrow>
+    </math>
+  ))
+);
 ```
 
 ## 事件处理
@@ -286,7 +333,7 @@ render(() => (
 可以通过 `ref` 属性获取元素或组件的引用：
 
 ```tsx
-import { render, Component, Props } from '@knno/jsx';
+import { render, Component, ObjectProps } from '@knno/jsx';
 
 // 获取 DOM 元素引用
 render(() => (
@@ -296,7 +343,7 @@ render(() => (
 ));
 
 // 获取组件引用
-class MyComponent extends Component<MyProps> {
+class MyComponent extends Component<ObjectProps<MyComponent>> {
   render() {
     return <div>My Component</div>;
   }
@@ -329,6 +376,22 @@ render(() => (
 render(() => (
   <div style="font-size: 20px; color: red;">
     字符串样式
+  </div>
+));
+```
+
+## 不安全内容
+
+使用 `unsafe()` 注入原始 HTML（注意 XSS 风险）：
+
+```tsx
+import { render, unsafe } from '@knno/jsx';
+
+render(() => (
+  <div>
+    <div innerHTML="<span style='color: red'>unsafe text</span>">
+      {unsafe('<style>.red { color: red; }</style>')}
+    </div>
   </div>
 ));
 ```
@@ -402,4 +465,3 @@ Thor Qin
 ## 许可证
 
 MIT
-
