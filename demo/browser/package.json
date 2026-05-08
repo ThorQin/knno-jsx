@@ -17,6 +17,6 @@
 		"start": "serve dist -l 3000"
 	},
 	"dependencies": {
-		"@knno/jsx": "file:../.."
+		"@knno/jsx": "link:../.."
 	}
 }

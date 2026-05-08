@@ -69,6 +69,10 @@ class 中文的组件 extends HTMLElement {
 }
 WebComponents.register(中文的组件, 'chinese-component');
 
+// 使用简化格式注册 WebComponent，只需传入标签名
+// 自动生成 connected/disconnected 事件
+const SimpleWC = WebComponents.register('simple-wc');
+
 // 自定义函数组件，可以没有参数
 function SimpleFunction() {
 	return (
@@ -122,6 +126,13 @@ render(() => {
 					<span style="padding: 0.5em; font-size: 12pt">span{i}</span>
 				))}
 			</chinese-component>
+			<SimpleWC
+				onConnected={() => console.log('simple-wc connected!')}
+				onDisconnected={() => console.log('simple-wc disconnected!')}
+				style={{ fontSize: '18pt', color: 'blue' }}
+			>
+				简化的 WebComponent 注册方式
+			</SimpleWC>
 			<SimpleFunction />
 			<FurtherFunction style={{ fontSize: '18pt' }}>
 				{[1, 2, 3, 4].map((i) => (

@@ -78,25 +78,64 @@ type Connectable<T> = {
 	onDisconnected?: (this: T) => void;
 };
 
-export const WebComponents = {
+function register<P = object, T extends HTMLElement = HTMLElement>(
+	cstor: ElementConstructor<T>,
+	name: `${string}-${string}`,
+	extend?: string,
+): (props: ElementProps<T> & P) => T {
+	const tag = name.startsWith('-') ? name.slice(1) : name;
+	let options: ElementDefinitionOptions | undefined;
+	if (extend) {
+		options = { extends: extend };
+	}
+	getContext()?.customElements.define(tag, cstor, options);
+	const createTag = extend ?? tag;
+	return (props: ElementProps<T> & P & { is?: string }): T => {
+		if (extend) {
+			props.is = tag;
+		}
+		return jsxs(createTag, props) as T;
+	};
+}
+
+type WebComponents = {
 	register<P = object, T extends HTMLElement = HTMLElement>(
 		cstor: ElementConstructor<T>,
 		name: `${string}-${string}`,
 		extend?: string,
+	): (props: ElementProps<T> & P) => T;
+	register<T extends HTMLElement = HTMLElement>(
+		name: `${string}-${string}`,
+		extend?: string,
+	): (props: ElementProps<T> & Connectable<T>) => T;
+	wrapElementWithLifecycle<
+		K extends keyof HTMLElementTagNameMap,
+		T extends BaseElement = HTMLElementTagNameMap[K],
+	>(extend: K, name?: `${string}-${string}`): (props: ElementProps<T> & Connectable<T>) => T;
+};
+
+export const WebComponents: WebComponents = {
+	register<P = object, T extends HTMLElement = HTMLElement>(
+		cstorOrName: ElementConstructor<T> | `${string}-${string}`,
+		name?: `${string}-${string}`,
+		extend?: string,
 	): (props: ElementProps<T> & P) => T {
-		const tag = name.startsWith('-') ? name.slice(1) : name;
-		let options: ElementDefinitionOptions | undefined;
-		if (extend) {
-			options = { extends: extend };
-		}
-		getContext()?.customElements.define(tag, cstor, options);
-		const createTag = extend ?? tag;
-		return (props: ElementProps<T> & P & { is?: string }): T => {
-			if (extend) {
-				props.is = tag;
+		let cstor: ElementConstructor<T>;
+		if (typeof cstorOrName === 'string') {
+			name = cstorOrName;
+			class ExtendedElement extends HTMLElement {
+				connectedCallback() {
+					this.dispatchEvent(new CustomEvent('connected'));
+				}
+				disconnectedCallback() {
+					this.dispatchEvent(new CustomEvent('disconnected'));
+				}
 			}
-			return jsxs(createTag, props) as T;
-		};
+			cstor = ExtendedElement as unknown as ElementConstructor<T>;
+		} else {
+			cstor = cstorOrName;
+		}
+		return register(cstor, name ?? `knno-${cstor.name}`, extend);
 	},
 
 	wrapElementWithLifecycle<

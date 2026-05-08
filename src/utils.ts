@@ -13,8 +13,6 @@ import type {
 	ObjectProps,
 } from './types.js';
 
-let objProps: WeakMap<object, Map<string, boolean>> | undefined;
-
 function getPropertyDescriptor(obj: object, prop: string) {
 	let currentObj = obj;
 	while (currentObj) {
@@ -28,24 +26,10 @@ function getPropertyDescriptor(obj: object, prop: string) {
 }
 
 function isPropertyReadOnly(obj: object, prop: string): boolean {
-	let propMap = objProps?.get(obj);
-	let readonly = propMap?.get(prop);
-	if (readonly === undefined) {
-		const descriptor = getPropertyDescriptor(obj, prop);
-		readonly = descriptor
-			? descriptor.writable === false || (!!descriptor.get && !descriptor.set)
-			: false;
-		if (objProps && !propMap) {
-			propMap = new Map();
-			objProps.set(obj, propMap);
-		}
-		if (propMap) {
-			propMap.set(prop, readonly);
-		}
-		return readonly;
-	} else {
-		return readonly;
-	}
+	const descriptor = getPropertyDescriptor(obj, prop);
+	return descriptor
+		? descriptor.writable === false || (!!descriptor.get && !descriptor.set)
+		: false;
 }
 
 function expect(what: string, found: string): never {
@@ -258,18 +242,13 @@ export function render(renderFunc: () => Node, selectorOrElement?: string | HTML
 	if (!ctx) {
 		throw new Error('no window found');
 	}
-	try {
-		objProps = new WeakMap();
-		const result = renderFunc();
-		if (typeof selectorOrElement === 'string') {
-			ctx.document.querySelector(selectorOrElement)?.replaceChildren(result);
-		} else if (selectorOrElement !== undefined && selectorOrElement instanceof ctx.HTMLElement) {
-			selectorOrElement.replaceChildren(result);
-		} else {
-			ctx.document.body.replaceChildren(result);
-		}
-	} finally {
-		objProps = undefined;
+	const result = renderFunc();
+	if (typeof selectorOrElement === 'string') {
+		ctx.document.querySelector(selectorOrElement)?.replaceChildren(result);
+	} else if (selectorOrElement !== undefined && selectorOrElement instanceof ctx.HTMLElement) {
+		selectorOrElement.replaceChildren(result);
+	} else {
+		ctx.document.body.replaceChildren(result);
 	}
 }
 
@@ -287,17 +266,12 @@ export async function renderAsync(
 	if (!ctx) {
 		throw new Error('no window found');
 	}
-	try {
-		objProps = new WeakMap();
-		const result = await renderFunc();
-		if (typeof selectorOrElement === 'string') {
-			ctx.document.querySelector(selectorOrElement)?.replaceChildren(result);
-		} else if (selectorOrElement !== undefined && selectorOrElement instanceof ctx.HTMLElement) {
-			selectorOrElement.replaceChildren(result);
-		} else {
-			ctx.document.body.replaceChildren(result);
-		}
-	} finally {
-		objProps = undefined;
+	const result = await renderFunc();
+	if (typeof selectorOrElement === 'string') {
+		ctx.document.querySelector(selectorOrElement)?.replaceChildren(result);
+	} else if (selectorOrElement !== undefined && selectorOrElement instanceof ctx.HTMLElement) {
+		selectorOrElement.replaceChildren(result);
+	} else {
+		ctx.document.body.replaceChildren(result);
 	}
 }
