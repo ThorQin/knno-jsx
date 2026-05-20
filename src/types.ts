@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+/** biome-ignore-all lint/complexity/noBannedTypes: <> */
 import type { Properties as CSSProperties } from 'csstype';
 import type { Component } from './component.js';
 import type { JSXElementEventMap, JSXGlobalEventHandlersEventMap } from './eventMap.js';

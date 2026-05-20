@@ -1,4 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
+/** biome-ignore-all lint/complexity/noBannedTypes: <> */
 import { getContext } from '@context';
 import { jsxs } from './jsx-runtime.js';
 import type { BaseElement, ElementProps, ObjectProps } from './types.js';
@@ -7,13 +8,11 @@ const EL = Symbol();
 
 export type Fn<T> = Omit<
 	{
-		// eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
 		[K in keyof T as NonNullable<T[K]> extends Function ? K : never]: T[K];
 	},
 	'ref'
 >;
 
-// eslint-disable-next-line @typescript-eslint/no-unsafe-function-type
 function isFunction(value: unknown): value is Function {
 	return typeof value === 'function';
 }
