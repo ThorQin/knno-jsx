@@ -1,9 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { getContext, noWindowFound } from '@context';
 import { NS, ns } from './namespace.js';
+import type { Bind } from './signal.js';
 import type { BaseElement, ChildType, JSXClass, JSXFunction, ObjectProps } from './types.js';
 import {
-	appendAll,
 	isComponentClass,
 	isHTMLElementClass,
 	isMathMLElementClass,
@@ -15,32 +15,28 @@ function jx<T extends HTMLElement>(
 	tag: JSXClass<any> | (new () => T) | string,
 	props: ObjectProps<any> | null,
 	key?: string,
-): BaseElement;
+): Node | Bind;
 function jx(tag: typeof Fragment, props: ObjectProps<any> | null): DocumentFragment;
-function jx(
-	tag: JSXFunction,
-	props: ObjectProps<any> | null,
-	key?: string,
-): BaseElement | DocumentFragment;
+function jx(tag: JSXFunction, props: ObjectProps<any> | null, key?: string): Node | Bind;
 function jx<T extends HTMLElement>(
 	tag: JSXFunction | JSXClass<any> | (new () => T) | string,
 	props: ObjectProps<any> | null,
 	key?: string,
-): BaseElement | DocumentFragment;
+): HTMLElement;
 function jx<T extends HTMLElement>(
 	tag: JSXFunction | JSXClass<any> | (new () => T) | string,
 	props: Record<string, any> | null,
 	key?: string,
-): BaseElement | DocumentFragment {
+): Node | Bind {
 	props = props ?? {};
 	if (key !== undefined) {
 		props.key = key;
 	}
-	let elm: BaseElement | DocumentFragment;
+	let elm: Node | Bind;
 	if (typeof tag === 'function') {
 		if (isComponentClass(tag)) {
 			const obj = new tag(props);
-			elm = obj.el;
+			elm = obj.render();
 			props.ref?.(obj);
 		} else if (
 			isHTMLElementClass<T>(tag) ||
@@ -48,7 +44,7 @@ function jx<T extends HTMLElement>(
 			isMathMLElementClass<T>(tag)
 		) {
 			elm = new tag();
-			jsxGen(elm, props);
+			jsxGen(elm as BaseElement, props);
 			props.ref?.(elm);
 		} else {
 			elm = tag(props);
@@ -80,7 +76,7 @@ function jx<T extends HTMLElement>(
 				extendFrom ? { is: extendFrom } : undefined,
 			) as BaseElement;
 		}
-		jsxGen(elm, props);
+		jsxGen(elm as BaseElement, props);
 		props.ref?.(elm);
 	}
 	return elm;
@@ -95,6 +91,8 @@ export function Fragment(props: { children?: ChildType | ChildType[] }) {
 	}
 	const { children = [] } = props;
 	const fragment = ctx.document.createDocumentFragment();
-	appendAll(fragment, children);
+	// Store children on fragment for later processing by appendAll
+	// instead of processing them here (which would mount reactives to the fragment)
+	(fragment as any)._knnoChildren = children;
 	return fragment;
 }

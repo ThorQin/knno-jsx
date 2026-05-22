@@ -2,6 +2,7 @@
 
 import { getContext, noWindowFound } from '@context';
 import { Component } from './component.js';
+import { disableReactiveTracking, enableReactiveTracking, isBind, isSignalGetter, subscribeSignal } from './signal.js';
 import type {
 	BaseElement,
 	ChildType,
@@ -112,13 +113,47 @@ export function parseCss(str: string): CSSStyle {
 }
 
 export function appendAll(parent: ParentNode, children: ChildType | ChildType[] | undefined) {
+	disableReactiveTracking();
+	try {
+		_appendAllInternal(parent, children);
+	} finally {
+		enableReactiveTracking();
+	}
+}
+
+function _appendAllInternal(parent: ParentNode, children: ChildType | ChildType[] | undefined) {
 	const ctx = getContext();
 	if (children === undefined || children === null || typeof children === 'boolean') return;
-	if (typeof children === 'string' || children instanceof ctx.Node) {
+	if (isSignalGetter(children)) {
+		const text = ctx.document.createTextNode(String(children()));
+		parent.append(text);
+		subscribeSignal(children, () => {
+			text.data = String(children());
+		});
+	} else if (isBind(children)) {
+		children.mount(parent);
+	} else if (children instanceof DocumentFragment) {
+		// Check if fragment has stored children from Fragment function
+		const storedChildren = (children as any)._knnoChildren;
+		if (storedChildren !== undefined) {
+			if (isIterable(storedChildren)) {
+				for (const c of storedChildren) {
+					_appendAllInternal(parent, c as ChildType);
+				}
+			} else {
+				_appendAllInternal(parent, storedChildren as ChildType);
+			}
+		} else {
+			// Fallback: process actual DOM children (for unsafe() etc.)
+			for (const c of Array.from((children as DocumentFragment).childNodes)) {
+				_appendAllInternal(parent, c as ChildType);
+			}
+		}
+	} else if (typeof children === 'string' || children instanceof ctx.Node) {
 		parent.append(children as string | Node);
 	} else if (isIterable(children)) {
 		for (const child of children) {
-			appendAll(parent, child);
+			_appendAllInternal(parent, child);
 		}
 	} else {
 		parent.append(children + '');
@@ -127,13 +162,27 @@ export function appendAll(parent: ParentNode, children: ChildType | ChildType[] 
 
 export function setAttr(element: BaseElement, key: string, value: unknown) {
 	if (value === null || value === undefined) {
-		element.removeAttribute(key);
-	} else if (typeof value === 'boolean') {
-		if (value) {
-			element.setAttribute(key, key);
+		if (key === 'value' || key === 'checked') {
+			(element as any)[key] = '';
 		} else {
 			element.removeAttribute(key);
 		}
+	} else if (typeof value === 'boolean') {
+		if (value) {
+			if (key === 'checked') {
+				(element as any).checked = true;
+			} else {
+				element.setAttribute(key, key);
+			}
+		} else {
+			if (key === 'checked') {
+				(element as any).checked = false;
+			} else {
+				element.removeAttribute(key);
+			}
+		}
+	} else if (key === 'value' || key === 'checked') {
+		(element as any)[key] = value;
 	} else {
 		element.setAttribute(key, value + '');
 	}
@@ -146,6 +195,15 @@ export function setAttrs(element: BaseElement, attrs: Record<string, unknown>) {
 }
 
 export function jsxGen<T extends BaseElement>(elem: T, props: ElementProps<T>) {
+	disableReactiveTracking();
+	try {
+		_jsxGenInternal(elem, props);
+	} finally {
+		enableReactiveTracking();
+	}
+}
+
+function _jsxGenInternal<T extends BaseElement>(elem: T, props: ElementProps<T>) {
 	Object.keys(props).forEach((k) => {
 		const v = props[k];
 		if (k.startsWith('on')) {
@@ -162,32 +220,64 @@ export function jsxGen<T extends BaseElement>(elem: T, props: ElementProps<T>) {
 				elem.setAttribute(k.toLowerCase(), v);
 			}
 		} else if (k === 'style') {
-			if (v && typeof v === 'string') {
+			if (isBind(v)) {
+				const value = v.getValue();
+				if (value) setCSS(elem, value as CSSStyle);
+				v.subscribe((newValue) => {
+					elem.removeAttribute('style');
+					if (newValue) setCSS(elem, newValue as CSSStyle);
+				});
+			} else if (v && typeof v === 'string') {
 				setCSS(elem, parseCss(v));
 			} else if (v && v instanceof Object) {
 				setCSS(elem, v);
 			}
 		} else if (k === 'class') {
-			if (typeof v === 'string') {
-				elem.classList.add(...v.split(/\s+/).filter((s) => !!s));
-			} else if (Array.isArray(v)) {
-				elem.classList.add(...v.map((s) => s.trim()).filter((s) => !!s));
+			if (isBind(v)) {
+				const value = v.getValue();
+				applyClass(elem, value);
+				v.subscribe((newValue) => {
+					elem.className = '';
+					applyClass(elem, newValue);
+				});
+			} else {
+				applyClass(elem, v);
 			}
 		} else if (k === 'ref' || k === 'children') {
 			//
+		} else if (isBind(v)) {
+			const value = v.getValue();
+			applyAttr(elem, k, value);
+			v.subscribe((newValue) => applyAttr(elem, k, newValue));
+		} else if (isSignalGetter(v)) {
+			applyAttr(elem, k, v());
+			subscribeSignal(v, () => applyAttr(elem, k, v()));
 		} else if (v !== undefined) {
-			if (k in elem) {
-				if (isPropertyReadOnly(elem, k)) {
-					setAttr(elem, k, v);
-				} else {
-					(elem as unknown as Record<string, unknown>)[k] = v;
-				}
-			} else {
-				setAttr(elem, k, v);
-			}
+			applyAttr(elem, k, v);
 		}
 	});
 	appendAll(elem, props.children);
+}
+
+function applyAttr<T extends BaseElement>(elem: T, k: string, v: unknown) {
+	if (v === undefined) return;
+	if (k in elem) {
+		if (isPropertyReadOnly(elem, k)) {
+			setAttr(elem, k, v);
+		} else {
+			(elem as unknown as Record<string, unknown>)[k] = v;
+		}
+	} else {
+		setAttr(elem, k, v);
+	}
+}
+
+function applyClass<T extends BaseElement>(elem: T, v: unknown) {
+	if (typeof v === 'string') {
+		elem.classList.add(...v.split(/\s+/).filter((s) => !!s));
+	} else if (Array.isArray(v)) {
+		elem.classList.add(...v.map((s) => s.trim()).filter((s) => !!s));
+	}
 }
 
 export function isComponentClass<T>(
@@ -242,14 +332,18 @@ export function render(renderFunc: () => Node, selectorOrElement?: string | HTML
 	if (!ctx) {
 		throw new Error('no window found');
 	}
-	const result = renderFunc();
+	let target: ParentNode;
 	if (typeof selectorOrElement === 'string') {
-		ctx.document.querySelector(selectorOrElement)?.replaceChildren(result);
+		const el = ctx.document.querySelector(selectorOrElement);
+		if (!el) return;
+		target = el;
 	} else if (selectorOrElement !== undefined && selectorOrElement instanceof ctx.HTMLElement) {
-		selectorOrElement.replaceChildren(result);
+		target = selectorOrElement;
 	} else {
-		ctx.document.body.replaceChildren(result);
+		target = ctx.document.body;
 	}
+	(target as Element).replaceChildren();
+	appendAll(target, renderFunc());
 }
 
 export async function renderAsync(renderFunc: () => Promise<Node>): Promise<void>;
@@ -266,12 +360,17 @@ export async function renderAsync(
 	if (!ctx) {
 		throw new Error('no window found');
 	}
-	const result = await renderFunc();
+	let target: ParentNode;
 	if (typeof selectorOrElement === 'string') {
-		ctx.document.querySelector(selectorOrElement)?.replaceChildren(result);
+		const el = ctx.document.querySelector(selectorOrElement);
+		if (!el) return;
+		target = el;
 	} else if (selectorOrElement !== undefined && selectorOrElement instanceof ctx.HTMLElement) {
-		selectorOrElement.replaceChildren(result);
+		target = selectorOrElement;
 	} else {
-		ctx.document.body.replaceChildren(result);
+		target = ctx.document.body;
 	}
+	const result = await renderFunc();
+	(target as Element).replaceChildren();
+	appendAll(target, result);
 }

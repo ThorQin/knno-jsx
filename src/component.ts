@@ -2,9 +2,8 @@
 /** biome-ignore-all lint/complexity/noBannedTypes: <> */
 import { getContext } from '@context';
 import { jsxs } from './jsx-runtime.js';
+import type { Bind } from './signal';
 import type { BaseElement, ElementProps, ObjectProps } from './types.js';
-
-const EL = Symbol();
 
 export type Fn<T> = Omit<
 	{
@@ -20,78 +19,12 @@ function isFunction(value: unknown): value is Function {
 /**
  * Base class of custom component
  */
-export abstract class Component<
-	P extends ObjectProps<C>,
-	C extends Component<P> = any,
-	E extends BaseElement = BaseElement,
-> {
-	private [EL]?: E;
-	/**
-	 * Get the rendered root element. Lazily renders on first access.
-	 *
-	 * The component is rendered once when `el` is first accessed, and the result is cached.
-	 * Subsequent accesses return the cached element.
-	 * To re-render, use {@link update}.
-	 */
-	get el(): E {
-		if (!this[EL]) {
-			this[EL] = this.render() as E;
-		}
-		return this[EL];
-	}
-	/**
-	 * Re-render the component and replace the old DOM element entirely.
-	 *
-	 * **Warning**: This performs a full DOM replacement, not a diff-based update.
-	 * All child elements will be recreated, and event listeners will be re-attached.
-	 * This is different from React's virtual DOM reconciliation.
-	 *
-	 * **Recommendations**:
-	 * - For simple content updates (text, attributes), this method is acceptable.
-	 * - For complex components, **component implementors should provide custom partial update methods**
-	 *   instead of calling `update()` to re-render the entire component.
-	 * - **Component users should avoid calling this method directly**; prefer using the
-	 *   partial update methods exposed by the component.
-	 *
-	 * @example
-	 * ```tsx
-	 * // Good: Simple component, full update is fine
-	 * class Counter extends Component<CounterProps> {
-	 *   count = 0;
-	 *   render() { return <div>{this.count}</div>; }
-	 *   increment() { this.count++; this.update(); }
-	 * }
-	 *
-	 * // Better: Complex component with partial update
-	 * class UserCard extends Component<UserCardProps> {
-	 *   nameEl?: HTMLElement;
-	 *   render() {
-	 *     return (
-	 *       <div>
-	 *         <span ref={el => this.nameEl = el}>{this.props.name}</span>
-	 *         <img src={this.props.avatar} />
-	 *       </div>
-	 *     );
-	 *   }
-	 *   // Partial update: only update the name text
-	 *   updateName(name: string) {
-	 *     if (this.nameEl) this.nameEl.textContent = name;
-	 *   }
-	 * }
-	 * ```
-	 */
-	protected update() {
-		const el = this.render() as E;
-		if (this[EL]?.parentElement) {
-			this[EL].parentElement.replaceChild(el, this[EL]);
-		}
-		this[EL] = el;
-	}
+export abstract class Component<P extends ObjectProps<C>, C extends Component<P> = any> {
 	constructor(protected readonly props: P) {}
 	/**
 	 * Render and return root element of the component.
 	 */
-	protected abstract render(): Node;
+	protected abstract render(): Node | Bind;
 
 	/**
 	 * Set property of the component(this.props).

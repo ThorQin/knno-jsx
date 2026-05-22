@@ -3,6 +3,7 @@
 import type { Properties as CSSProperties } from 'csstype';
 import type { Component } from './component.js';
 import type { JSXElementEventMap, JSXGlobalEventHandlersEventMap } from './eventMap.js';
+import type { Bind, SignalGetter } from './signal.js';
 export type CSSStyle = CSSProperties | CSSStyleDeclaration;
 export type EventMap = JSXElementEventMap & JSXGlobalEventHandlersEventMap;
 export type EventKey = keyof EventMap;
@@ -12,7 +13,16 @@ export type EventHandler<T extends EventKey, O extends Element> = (
 ) => void;
 
 export interface BaseElement extends Element, ElementCSSInlineStyle {}
-export type ChildType = string | number | boolean | Date | Node | Iterable<ChildType> | undefined;
+export type ChildType =
+	| string
+	| number
+	| boolean
+	| Date
+	| Node
+	| Iterable<ChildType>
+	| undefined
+	| SignalGetter<any>
+	| Bind;
 
 export type BaseProps = {
 	children?: ChildType | ChildType[];
@@ -24,8 +34,8 @@ export type ObjectProps<T> = BaseProps & {
 };
 
 export type StyledPropsWithoutRef = {
-	style?: string | CSSStyle;
-	class?: string | string[];
+	style?: string | CSSStyle | Bind;
+	class?: string | string[] | Bind;
 };
 
 export type StyledProps<T> = ObjectProps<T> & StyledPropsWithoutRef;
@@ -50,7 +60,7 @@ export type ElementProps<T extends BaseElement> = Record<string, any> &
 		[key in keyof EventMap as `on${key}Capture`]?: (this: T, event: EventMap[key]) => void;
 	} & Omit<
 		{
-			[K in keyof ExcludeOnPrefix<ExcludeMethods<T>>]?: T[K] | string;
+			[K in keyof ExcludeOnPrefix<ExcludeMethods<T>>]?: T[K] | string | SignalGetter<any> | Bind;
 		},
 		'children' | 'style' | keyof EventKeys
 	>;
@@ -72,12 +82,12 @@ export type ComponentProps<
 
 export type JSXFunction = (
 	props: Record<string, any> & { children?: ChildType | ChildType[] },
-) => BaseElement | DocumentFragment;
+) => Node | Bind;
 
 export interface JSXClass<T> {
 	// biome-ignore lint/suspicious/noMisleadingInstantiator: <>
 	new (props: ObjectProps<T>): this;
-	get el(): BaseElement;
+	render(): Node | Bind;
 }
 
 declare global {
