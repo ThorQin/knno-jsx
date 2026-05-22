@@ -51,46 +51,30 @@ knno-jsx/
 ### 安装依赖
 
 ```bash
-npm install
+pnpm install
 ```
 
 ### 构建项目
 
 ```bash
-# 清理并构建 ESM 和 CJS 版本
-npm run build
-
-# 仅构建 ESM 版本
-npm run build:esm
-
-# 仅构建 CJS 版本
-npm run build:cjs
-
-# 构建调试版本（包含 sourceMap）
-npm run build-debug:esm
-npm run build-debug:cjs
+# 清理并构建所有版本
+pnpm run build
 ```
 
 ### 运行示例
 
 ```bash
 # 构建所有示例
-npm run build:demo
+pnpm run build:demo
 
-# 启动浏览器示例开发服务器
-npm run start
-
-# 调试模式（带热重载）
-npm run debug
-
-# 监听文件变化
-npm run watch
+# 开发模式：监听框架源码变化 + 启动 demo 开发服务器
+pnpm run dev
 ```
 
 ### 发布前准备
 
 ```bash
-npm run prepublishOnly
+pnpm run prepublishOnly
 ```
 
 ## 开发规范

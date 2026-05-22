@@ -10,6 +10,7 @@ import {
 	isSVGElementClass,
 	jsxGen,
 } from './utils.js';
+import { pushTracking, popTracking } from './signal.js';
 
 function jx<T extends HTMLElement>(
 	tag: JSXClass<any> | (new () => T) | string,
@@ -47,7 +48,9 @@ function jx<T extends HTMLElement>(
 			jsxGen(elm as BaseElement, props);
 			props.ref?.(elm);
 		} else {
+			pushTracking(null);  // 压栈 null，防止追踪到外层 bind
 			elm = tag(props);
+			popTracking();
 		}
 	} else {
 		const ctx = getContext();

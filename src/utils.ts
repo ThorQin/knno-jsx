@@ -2,7 +2,17 @@
 
 import { getContext, noWindowFound } from '@context';
 import { Component } from './component.js';
-import { disableReactiveTracking, enableReactiveTracking, isBind, isSignalGetter, subscribeSignal } from './signal.js';
+import {
+	isBind,
+	isBindInternal,
+	isSignalGetter,
+	mountBind,
+	subscribeSignal,
+	getCurrentBind,
+	_signalSubscribers,
+	pushTracking,
+	popTracking,
+} from './signal.js';
 import type {
 	BaseElement,
 	ChildType,
@@ -113,12 +123,9 @@ export function parseCss(str: string): CSSStyle {
 }
 
 export function appendAll(parent: ParentNode, children: ChildType | ChildType[] | undefined) {
-	disableReactiveTracking();
-	try {
-		_appendAllInternal(parent, children);
-	} finally {
-		enableReactiveTracking();
-	}
+	pushTracking(null);  // 压栈 null，表示轻量级订阅上下文
+	_appendAllInternal(parent, children);
+	popTracking();
 }
 
 function _appendAllInternal(parent: ParentNode, children: ChildType | ChildType[] | undefined) {
@@ -127,11 +134,26 @@ function _appendAllInternal(parent: ParentNode, children: ChildType | ChildType[
 	if (isSignalGetter(children)) {
 		const text = ctx.document.createTextNode(String(children()));
 		parent.append(text);
-		subscribeSignal(children, () => {
-			text.data = String(children());
-		});
-	} else if (isBind(children)) {
-		children.mount(parent);
+		const current = getCurrentBind();
+		if (current) {
+			const cleanup = subscribeSignal(children, () => {
+				text.data = String(children());
+			});
+			current.cleanups.add(cleanup);
+		} else {
+			const weakRef = new WeakRef(text);
+			const callback = () => {
+				const node = weakRef.deref();
+				if (!node) {
+					children[_signalSubscribers]?.delete(callback);
+					return;
+				}
+				node.data = String(children());
+			};
+			subscribeSignal(children, callback);
+		}
+	} else if (isBindInternal(children)) {
+		mountBind(children, parent);
 	} else if (children instanceof DocumentFragment) {
 		// Check if fragment has stored children from Fragment function
 		const storedChildren = (children as any)._knnoChildren;
@@ -195,12 +217,9 @@ export function setAttrs(element: BaseElement, attrs: Record<string, unknown>) {
 }
 
 export function jsxGen<T extends BaseElement>(elem: T, props: ElementProps<T>) {
-	disableReactiveTracking();
-	try {
-		_jsxGenInternal(elem, props);
-	} finally {
-		enableReactiveTracking();
-	}
+	pushTracking(null);  // 压栈 null，表示轻量级订阅上下文
+	_jsxGenInternal(elem, props);
+	popTracking();
 }
 
 function _jsxGenInternal<T extends BaseElement>(elem: T, props: ElementProps<T>) {
@@ -223,10 +242,39 @@ function _jsxGenInternal<T extends BaseElement>(elem: T, props: ElementProps<T>)
 			if (isBind(v)) {
 				const value = v.getValue();
 				if (value) setCSS(elem, value as CSSStyle);
-				v.subscribe((newValue) => {
+				const cleanup = v.subscribe((newValue) => {
 					elem.removeAttribute('style');
 					if (newValue) setCSS(elem, newValue as CSSStyle);
 				});
+				const current = getCurrentBind();
+				if (current) {
+					current.cleanups.add(cleanup);
+				}
+			} else if (isSignalGetter(v)) {
+				const value = v();
+				if (value) setCSS(elem, value as CSSStyle);
+				const current = getCurrentBind();
+				if (current) {
+					const cleanup = subscribeSignal(v, () => {
+						elem.removeAttribute('style');
+						const newValue = v();
+						if (newValue) setCSS(elem, newValue as CSSStyle);
+					});
+					current.cleanups.add(cleanup);
+				} else {
+					const weakRef = new WeakRef(elem);
+					const callback = () => {
+						const node = weakRef.deref();
+						if (!node) {
+							v[_signalSubscribers]?.delete(callback);
+							return;
+						}
+						node.removeAttribute('style');
+						const newValue = v();
+						if (newValue) setCSS(node as BaseElement, newValue as CSSStyle);
+					};
+					subscribeSignal(v, callback);
+				}
 			} else if (v && typeof v === 'string') {
 				setCSS(elem, parseCss(v));
 			} else if (v && v instanceof Object) {
@@ -236,10 +284,33 @@ function _jsxGenInternal<T extends BaseElement>(elem: T, props: ElementProps<T>)
 			if (isBind(v)) {
 				const value = v.getValue();
 				applyClass(elem, value);
-				v.subscribe((newValue) => {
+				const cleanup = v.subscribe((newValue) => {
 					elem.className = '';
 					applyClass(elem, newValue);
 				});
+				const current = getCurrentBind();
+				if (current) {
+					current.cleanups.add(cleanup);
+				}
+			} else if (isSignalGetter(v)) {
+				applyClass(elem, v());
+				const current = getCurrentBind();
+				if (current) {
+					const cleanup = subscribeSignal(v, () => applyClass(elem, v()));
+					current.cleanups.add(cleanup);
+				} else {
+					const weakRef = new WeakRef(elem);
+					const callback = () => {
+						const node = weakRef.deref();
+						if (!node) {
+							v[_signalSubscribers]?.delete(callback);
+							return;
+						}
+						node.className = '';
+						applyClass(node as BaseElement, v());
+					};
+					subscribeSignal(v, callback);
+				}
 			} else {
 				applyClass(elem, v);
 			}
@@ -248,10 +319,29 @@ function _jsxGenInternal<T extends BaseElement>(elem: T, props: ElementProps<T>)
 		} else if (isBind(v)) {
 			const value = v.getValue();
 			applyAttr(elem, k, value);
-			v.subscribe((newValue) => applyAttr(elem, k, newValue));
+			const cleanup = v.subscribe((newValue) => applyAttr(elem, k, newValue));
+			const current = getCurrentBind();
+			if (current) {
+				current.cleanups.add(cleanup);
+			}
 		} else if (isSignalGetter(v)) {
 			applyAttr(elem, k, v());
-			subscribeSignal(v, () => applyAttr(elem, k, v()));
+			const current = getCurrentBind();
+			if (current) {
+				const cleanup = subscribeSignal(v, () => applyAttr(elem, k, v()));
+				current.cleanups.add(cleanup);
+			} else {
+				const weakRef = new WeakRef(elem);
+				const callback = () => {
+					const node = weakRef.deref();
+					if (!node) {
+						v[_signalSubscribers]?.delete(callback);
+						return;
+					}
+					applyAttr(node as BaseElement, k, v());
+				};
+				subscribeSignal(v, callback);
+			}
 		} else if (v !== undefined) {
 			applyAttr(elem, k, v);
 		}
