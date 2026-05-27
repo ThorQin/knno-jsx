@@ -2,17 +2,18 @@
 
 import { getContext, noWindowFound } from '@context';
 import { Component } from './component.js';
+import type { SignalGetter } from './signal.js';
 import {
-	isBind,
-	isBindInternal,
-	isSignalGetter,
-	mountBind,
-	subscribeSignal,
-	getCurrentBind,
 	_signalSubscribers,
-	pushTracking,
+	createBind,
+	getCurrentBind,
+	isIterable,
+	mountBind,
 	popTracking,
+	pushTracking,
+	subscribeSignal,
 } from './signal.js';
+import { isReactiveList, mountReactiveList } from './signal-array.js';
 import type {
 	BaseElement,
 	ChildType,
@@ -51,24 +52,19 @@ function camelToKebabCase(str: string): string {
 	return str.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 }
 
-function isIterable(obj: any): obj is Iterable<unknown> {
-	return obj && typeof obj[Symbol.iterator] === 'function';
-}
-
 export function setCSS(element: BaseElement, object: CSSStyle | string) {
 	const style = element.style;
 	if (typeof object === 'string') {
 		object = parseCss(object);
-		return;
 	}
 	Object.entries(object).forEach(([key, value]) => {
 		const k = key.startsWith('--') ? key : camelToKebabCase(key);
-		if (value !== null || value !== undefined) {
-			const v = (value + '').trim();
+		if (value !== null && value !== undefined) {
+			const v = `${value}`.trim();
 			if (v.endsWith('!important')) {
 				style?.setProperty(k, v.slice(0, -10).trim(), 'important');
 			} else {
-				style?.setProperty(k, v + '');
+				style?.setProperty(k, `${v}`);
 			}
 		} else {
 			style?.removeProperty(k);
@@ -123,62 +119,38 @@ export function parseCss(str: string): CSSStyle {
 }
 
 export function appendAll(parent: ParentNode, children: ChildType | ChildType[] | undefined) {
-	pushTracking(null);  // 压栈 null，表示轻量级订阅上下文
-	_appendAllInternal(parent, children);
-	popTracking();
-}
-
-function _appendAllInternal(parent: ParentNode, children: ChildType | ChildType[] | undefined) {
-	const ctx = getContext();
+	// 很多分支用不到 ctx，所以放到后面判断的地方直接使用 getContext().Node 了
+	// const ctx = getContext();
 	if (children === undefined || children === null || typeof children === 'boolean') return;
-	if (isSignalGetter(children)) {
-		const text = ctx.document.createTextNode(String(children()));
-		parent.append(text);
-		const current = getCurrentBind();
-		if (current) {
-			const cleanup = subscribeSignal(children, () => {
-				text.data = String(children());
-			});
-			current.cleanups.add(cleanup);
-		} else {
-			const weakRef = new WeakRef(text);
-			const callback = () => {
-				const node = weakRef.deref();
-				if (!node) {
-					children[_signalSubscribers]?.delete(callback);
-					return;
-				}
-				node.data = String(children());
-			};
-			subscribeSignal(children, callback);
-		}
-	} else if (isBindInternal(children)) {
-		mountBind(children, parent);
+	if (typeof children === 'function') {
+		// SignalGetter or plain function: create dynamic subscription
+		const bind = createBind(children as () => unknown);
+		mountBind(bind, parent);
 	} else if (children instanceof DocumentFragment) {
-		// Check if fragment has stored children from Fragment function
 		const storedChildren = (children as any)._knnoChildren;
 		if (storedChildren !== undefined) {
 			if (isIterable(storedChildren)) {
 				for (const c of storedChildren) {
-					_appendAllInternal(parent, c as ChildType);
+					appendAll(parent, c as ChildType);
 				}
 			} else {
-				_appendAllInternal(parent, storedChildren as ChildType);
+				appendAll(parent, storedChildren as ChildType);
 			}
 		} else {
-			// Fallback: process actual DOM children (for unsafe() etc.)
 			for (const c of Array.from((children as DocumentFragment).childNodes)) {
-				_appendAllInternal(parent, c as ChildType);
+				appendAll(parent, c as ChildType);
 			}
 		}
-	} else if (typeof children === 'string' || children instanceof ctx.Node) {
-		parent.append(children as string | Node);
+	} else if (isReactiveList(children)) {
+		mountReactiveList(parent, children);
 	} else if (isIterable(children)) {
 		for (const child of children) {
-			_appendAllInternal(parent, child);
+			appendAll(parent, child);
 		}
+	} else if (typeof children === 'string' || children instanceof getContext().Node) {
+		parent.append(children as string | Node);
 	} else {
-		parent.append(children + '');
+		parent.append(`${children}`);
 	}
 }
 
@@ -206,7 +178,7 @@ export function setAttr(element: BaseElement, key: string, value: unknown) {
 	} else if (key === 'value' || key === 'checked') {
 		(element as any)[key] = value;
 	} else {
-		element.setAttribute(key, value + '');
+		element.setAttribute(key, `${value}`);
 	}
 }
 
@@ -216,134 +188,103 @@ export function setAttrs(element: BaseElement, attrs: Record<string, unknown>) {
 	});
 }
 
-export function jsxGen<T extends BaseElement>(elem: T, props: ElementProps<T>) {
-	pushTracking(null);  // 压栈 null，表示轻量级订阅上下文
-	_jsxGenInternal(elem, props);
+/**
+ * Generic reactive attribute tracker.
+ *
+ * Tracks signal dependencies of `fn()`, subscribes to changes, and applies
+ * values via the provided `apply` callback. When the element is GC'd,
+ * subscriptions are automatically cleaned up.
+ */
+function trackReactive(
+	elem: BaseElement,
+	fn: () => unknown,
+	apply: (elem: BaseElement, value: unknown) => void,
+) {
+	const signals = new Set<SignalGetter<any>>();
+	const weakRef = new WeakRef(elem);
+	const currentBind = getCurrentBind();
+
+	pushTracking({ _signals: signals } as any);
+	const value = fn();
 	popTracking();
+
+	apply(elem, value);
+
+	const callbacks: (() => void)[] = [];
+	for (const signal of signals) {
+		const callback = () => {
+			const node = weakRef.deref();
+			if (!node) {
+				signal[_signalSubscribers].delete(callback);
+				return;
+			}
+			apply(node as BaseElement, fn());
+		};
+		callbacks.push(callback);
+		subscribeSignal(signal, callback);
+	}
+
+	if (currentBind) {
+		currentBind.cleanups.add(() => {
+			const signalArray = [...signals];
+			for (let i = 0; i < signalArray.length; i++) {
+				signalArray[i][_signalSubscribers].delete(callbacks[i]);
+			}
+		});
+	}
 }
 
-function _jsxGenInternal<T extends BaseElement>(elem: T, props: ElementProps<T>) {
-	Object.keys(props).forEach((k) => {
-		const v = props[k];
-		if (k.startsWith('on')) {
+export function jsxGen<T extends BaseElement>(elem: T, props: ElementProps<T>) {
+	Object.keys(props).forEach((rawKey) => {
+		const v = props[rawKey];
+		if (rawKey.startsWith('on')) {
 			let capture = false;
-			if (k.endsWith('Capture') && k !== 'onGotPointerCapture' && k !== 'onLostPointerCapture') {
+			let eventName = rawKey;
+			if (
+				rawKey.endsWith('Capture') &&
+				rawKey !== 'onGotPointerCapture' &&
+				rawKey !== 'onLostPointerCapture'
+			) {
 				capture = true;
-				k = k.substring(0, k.length - 7);
+				eventName = rawKey.substring(0, rawKey.length - 7);
 			}
 			if (typeof v === 'function') {
-				elem.addEventListener(k.substring(2).toLowerCase(), v as EventHandler<keyof EventMap, T>, {
-					capture,
-				});
+				elem.addEventListener(
+					eventName.substring(2).toLowerCase(),
+					v as EventHandler<keyof EventMap, T>,
+					{
+						capture,
+					},
+				);
 			} else if (typeof v === 'string') {
-				elem.setAttribute(k.toLowerCase(), v);
+				elem.setAttribute(eventName.toLowerCase(), v);
 			}
-		} else if (k === 'style') {
-			if (isBind(v)) {
-				const value = v.getValue();
-				if (value) setCSS(elem, value as CSSStyle);
-				const cleanup = v.subscribe((newValue) => {
-					elem.removeAttribute('style');
-					if (newValue) setCSS(elem, newValue as CSSStyle);
+		} else if (rawKey === 'style') {
+			if (typeof v === 'function') {
+				trackReactive(elem, v, (el, value) => {
+					el.removeAttribute('style');
+					if (value) setCSS(el, value as CSSStyle);
 				});
-				const current = getCurrentBind();
-				if (current) {
-					current.cleanups.add(cleanup);
-				}
-			} else if (isSignalGetter(v)) {
-				const value = v();
-				if (value) setCSS(elem, value as CSSStyle);
-				const current = getCurrentBind();
-				if (current) {
-					const cleanup = subscribeSignal(v, () => {
-						elem.removeAttribute('style');
-						const newValue = v();
-						if (newValue) setCSS(elem, newValue as CSSStyle);
-					});
-					current.cleanups.add(cleanup);
-				} else {
-					const weakRef = new WeakRef(elem);
-					const callback = () => {
-						const node = weakRef.deref();
-						if (!node) {
-							v[_signalSubscribers]?.delete(callback);
-							return;
-						}
-						node.removeAttribute('style');
-						const newValue = v();
-						if (newValue) setCSS(node as BaseElement, newValue as CSSStyle);
-					};
-					subscribeSignal(v, callback);
-				}
 			} else if (v && typeof v === 'string') {
 				setCSS(elem, parseCss(v));
 			} else if (v && v instanceof Object) {
 				setCSS(elem, v);
 			}
-		} else if (k === 'class') {
-			if (isBind(v)) {
-				const value = v.getValue();
-				applyClass(elem, value);
-				const cleanup = v.subscribe((newValue) => {
-					elem.className = '';
-					applyClass(elem, newValue);
+		} else if (rawKey === 'class') {
+			if (typeof v === 'function') {
+				trackReactive(elem, v, (el, value) => {
+					el.className = '';
+					applyClass(el, value);
 				});
-				const current = getCurrentBind();
-				if (current) {
-					current.cleanups.add(cleanup);
-				}
-			} else if (isSignalGetter(v)) {
-				applyClass(elem, v());
-				const current = getCurrentBind();
-				if (current) {
-					const cleanup = subscribeSignal(v, () => applyClass(elem, v()));
-					current.cleanups.add(cleanup);
-				} else {
-					const weakRef = new WeakRef(elem);
-					const callback = () => {
-						const node = weakRef.deref();
-						if (!node) {
-							v[_signalSubscribers]?.delete(callback);
-							return;
-						}
-						node.className = '';
-						applyClass(node as BaseElement, v());
-					};
-					subscribeSignal(v, callback);
-				}
 			} else {
 				applyClass(elem, v);
 			}
-		} else if (k === 'ref' || k === 'children') {
+		} else if (rawKey === 'ref' || rawKey === 'children') {
 			//
-		} else if (isBind(v)) {
-			const value = v.getValue();
-			applyAttr(elem, k, value);
-			const cleanup = v.subscribe((newValue) => applyAttr(elem, k, newValue));
-			const current = getCurrentBind();
-			if (current) {
-				current.cleanups.add(cleanup);
-			}
-		} else if (isSignalGetter(v)) {
-			applyAttr(elem, k, v());
-			const current = getCurrentBind();
-			if (current) {
-				const cleanup = subscribeSignal(v, () => applyAttr(elem, k, v()));
-				current.cleanups.add(cleanup);
-			} else {
-				const weakRef = new WeakRef(elem);
-				const callback = () => {
-					const node = weakRef.deref();
-					if (!node) {
-						v[_signalSubscribers]?.delete(callback);
-						return;
-					}
-					applyAttr(node as BaseElement, k, v());
-				};
-				subscribeSignal(v, callback);
-			}
+		} else if (typeof v === 'function') {
+			trackReactive(elem, v, (el, value) => applyAttr(el, rawKey, value));
 		} else if (v !== undefined) {
-			applyAttr(elem, k, v);
+			applyAttr(elem, rawKey, v);
 		}
 	});
 	appendAll(elem, props.children);
@@ -389,7 +330,7 @@ export function isSVGElementClass<T extends HTMLElement>(func: object): func is 
 
 export function isMathMLElementClass<T extends HTMLElement>(func: object): func is new () => T {
 	const ctx = getContext();
-	if (typeof ctx.MathMLElement !== 'object' && !ctx.MathMLElement) return false;
+	if (!ctx.MathMLElement) return false;
 	return Object.prototype.isPrototypeOf.call(ctx.MathMLElement, func);
 }
 
@@ -414,52 +355,52 @@ export function cls(cls?: string[] | string, ...extra: (string | undefined)[]): 
 	return clsList.concat(extraList);
 }
 
-export function render(renderFunc: () => Node): void;
-export function render(renderFunc: () => Node, selector: string): void;
-export function render(renderFunc: () => Node, parentElement: HTMLElement): void;
-export function render(renderFunc: () => Node, selectorOrElement?: string | HTMLElement) {
+/**
+ * Resolve the target element from a selector string, HTMLElement, or default to body.
+ */
+function resolveTarget(selectorOrElement?: string | HTMLElement): ParentNode | null {
 	const ctx = getContext();
 	if (!ctx) {
 		throw new Error('no window found');
 	}
-	let target: ParentNode;
 	if (typeof selectorOrElement === 'string') {
 		const el = ctx.document.querySelector(selectorOrElement);
-		if (!el) return;
-		target = el;
-	} else if (selectorOrElement !== undefined && selectorOrElement instanceof ctx.HTMLElement) {
-		target = selectorOrElement;
-	} else {
-		target = ctx.document.body;
+		return el ?? ctx.document.body;
 	}
+	if (selectorOrElement !== undefined && selectorOrElement instanceof ctx.HTMLElement) {
+		return selectorOrElement;
+	}
+	return ctx.document.body;
+}
+
+export function render(renderFunc: () => Node | (() => unknown)): void;
+export function render(renderFunc: () => Node | (() => unknown), selector: string): void;
+export function render(renderFunc: () => Node | (() => unknown), parentElement: HTMLElement): void;
+export function render(
+	renderFunc: () => Node | (() => unknown),
+	selectorOrElement?: string | HTMLElement,
+) {
+	const target = resolveTarget(selectorOrElement);
+	if (!target) return;
 	(target as Element).replaceChildren();
 	appendAll(target, renderFunc());
 }
 
-export async function renderAsync(renderFunc: () => Promise<Node>): Promise<void>;
-export async function renderAsync(renderFunc: () => Promise<Node>, selector: string): Promise<void>;
+export async function renderAsync(renderFunc: () => Promise<Node | (() => unknown)>): Promise<void>;
 export async function renderAsync(
-	renderFunc: () => Promise<Node>,
+	renderFunc: () => Promise<Node | (() => unknown)>,
+	selector: string,
+): Promise<void>;
+export async function renderAsync(
+	renderFunc: () => Promise<Node | (() => unknown)>,
 	parentElement: HTMLElement,
 ): Promise<void>;
 export async function renderAsync(
-	renderFunc: () => Promise<Node>,
+	renderFunc: () => Promise<Node | (() => unknown)>,
 	selectorOrElement?: string | HTMLElement,
 ) {
-	const ctx = getContext();
-	if (!ctx) {
-		throw new Error('no window found');
-	}
-	let target: ParentNode;
-	if (typeof selectorOrElement === 'string') {
-		const el = ctx.document.querySelector(selectorOrElement);
-		if (!el) return;
-		target = el;
-	} else if (selectorOrElement !== undefined && selectorOrElement instanceof ctx.HTMLElement) {
-		target = selectorOrElement;
-	} else {
-		target = ctx.document.body;
-	}
+	const target = resolveTarget(selectorOrElement);
+	if (!target) return;
 	const result = await renderFunc();
 	(target as Element).replaceChildren();
 	appendAll(target, result);

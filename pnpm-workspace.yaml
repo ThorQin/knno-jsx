@@ -1,6 +1,7 @@
 packages:
   - '.'
   - 'demo/*'
+  - 'benchmark'
 
 onlyBuiltDependencies:
   - esbuild

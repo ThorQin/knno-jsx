@@ -14,12 +14,9 @@ type SignalSetter<T> = (value: T) => void;
 
 type Signal<T> = [SignalGetter<T>, SignalSetter<T>];
 
-let signalCounter = 0;
-
 function signal<T>(initialValue: T): Signal<T> {
 	const subscribers = new Set<() => void>();
 	let currentValue = initialValue;
-	const signalId = signalCounter++;
 
 	const getter: SignalGetter<T> = () => {
 		if (trackingTarget) {
@@ -50,7 +47,7 @@ function subscribeSignal<T>(getter: SignalGetter<T>, callback: () => void): () =
 
 // --- Tracking Stack ---
 let trackingTarget: BindInternal | null = null;
-let trackingStack: (BindInternal | null)[] = [];
+const trackingStack: (BindInternal | null)[] = [];
 
 function pushTracking(target: BindInternal | null): void {
 	trackingStack.push(trackingTarget);
@@ -61,7 +58,7 @@ function popTracking(): void {
 	trackingTarget = trackingStack.pop() ?? null;
 }
 
-// --- Bind (reactive DOM fragment) ---
+// --- Bind (dynamic subscription) ---
 
 const _isBind = Symbol('isBind');
 
@@ -70,24 +67,20 @@ interface Bind {
 	parent: Bind | null;
 	children: Set<Bind>;
 	cleanups: Set<() => void>;
-	weakRefs?: WeakRef<Node>[];
-	rootNodes?: Node[];
 	[_isBind]: true;
-	getValue(): unknown;
-	subscribe(callback: (value: unknown) => void): () => void;
 }
 
 interface BindInternal extends Bind {
-	_domParent: Node | null;
+	_domParent: ParentNode | null;
 	_anchor: Comment | null;
+	_singleNode: WeakRef<Node> | null;
 	_domNodes: Node[] | null;
 	_ctx: ReturnType<typeof getContext> | null;
 	_signals: Set<SignalGetter<any>>;
-	_valueCallbacks: Set<(value: unknown) => void>;
 	_renderFn: () => unknown;
 }
 
-let pendingRuns: Set<BindInternal> = new Set();
+const pendingRuns: Set<BindInternal> = new Set();
 let scheduled = false;
 
 function scheduleRun(bind: BindInternal): void {
@@ -134,7 +127,7 @@ function flushPendingRuns(): void {
 	}
 }
 
-function executeRun(bind: BindInternal): void {
+function executeRun(bind: BindInternal, skipDOM = false): void {
 	for (const child of bind.children) {
 		cleanupBindTree(child as BindInternal);
 	}
@@ -146,20 +139,20 @@ function executeRun(bind: BindInternal): void {
 	bind._signals.clear();
 
 	pushTracking(bind);
-	
+
 	const result = bind._renderFn();
-	
+
 	popTracking();
 
 	for (const s of bind._signals) {
 		const callback = () => {
-			if (!bind.parent && bind.weakRefs) {
-				for (const ref of bind.weakRefs) {
-					if (!ref.deref()) {
-						cleanupBindTree(bind);
-						return;
-					}
-				}
+			if (!bind.parent && bind._anchor && !bind._anchor.parentNode) {
+				cleanupBindTree(bind);
+				return;
+			}
+			if (!bind.parent && bind._singleNode && !bind._singleNode.deref()) {
+				cleanupBindTree(bind);
+				return;
 			}
 			scheduleRun(bind);
 		};
@@ -167,10 +160,8 @@ function executeRun(bind: BindInternal): void {
 		bind.cleanups.add(cleanup);
 	}
 
-	updateDOM(bind, result);
-
-	for (const cb of bind._valueCallbacks) {
-		cb(result);
+	if (!skipDOM) {
+		updateDOM(bind, result);
 	}
 }
 
@@ -184,105 +175,146 @@ function cleanupBindTree(bind: BindInternal): void {
 	bind.cleanups.clear();
 }
 
+function isIterable(obj: unknown): obj is Iterable<unknown> {
+	return obj != null && typeof obj === 'object' && Symbol.iterator in obj;
+}
+
 function updateDOM(bind: BindInternal, value: unknown): void {
-	if (!bind._domParent || !bind._anchor) return;
+	const parent = bind._domParent;
+	if (!parent) return;
 
-	if (bind._domNodes) {
-		for (const node of bind._domNodes) {
-			if (node.parentNode === bind._domParent) {
-				bind._domParent.removeChild(node);
-			}
-		}
+	const ctx = bind._ctx || getContext();
+
+	// Check if nodes still exist
+	if (bind._anchor && !bind._anchor.parentNode) {
+		cleanupBindTree(bind);
+		return;
 	}
-
-	if (value == null) {
-		bind._domNodes = null;
-		bind.rootNodes = undefined;
+	if (bind._singleNode && !bind._singleNode.deref()) {
+		cleanupBindTree(bind);
 		return;
 	}
 
-	const ctx = bind._ctx || getContext();
-	bind._domNodes = [];
-	bind.rootNodes = bind._domNodes;
+	// Record position before removing old nodes
+	let insertBefore: Node | null = null;
+	if (bind._anchor && bind._anchor.parentNode === parent) {
+		insertBefore = bind._anchor;
+	} else if (bind._domNodes && bind._domNodes.length > 0) {
+		const lastNode = bind._domNodes[bind._domNodes.length - 1];
+		if (lastNode.parentNode === parent) {
+			insertBefore = lastNode.nextSibling;
+		}
+	}
 
-	if (value instanceof DocumentFragment) {
+	// Remove old nodes
+	if (bind._domNodes) {
+		for (const node of bind._domNodes) {
+			if (node.parentNode === parent) {
+				parent.removeChild(node);
+			}
+		}
+		bind._domNodes = null;
+	}
+
+	// Handle null/undefined
+	if (value == null) {
+		bind._domNodes = null;
+		return;
+	}
+
+	// Determine value type and handle accordingly
+	const isDocumentFragment = value instanceof DocumentFragment;
+	const isSingleNode =
+		(ctx && value instanceof ctx.Node && !isDocumentFragment) ||
+		(value instanceof Node && !isDocumentFragment);
+	const isIterableValue = !isSingleNode && !isDocumentFragment && isIterable(value);
+
+	// Helper: insert a single node at the recorded position
+	const insertNode = (node: Node, before?: Node | null) => {
+		const ref = before ?? insertBefore;
+		if (ref && ref.parentNode === parent) {
+			parent.insertBefore(node, ref);
+		} else {
+			parent.appendChild(node);
+		}
+	};
+
+	// Helper function to mount children
+	const mountNodes = (items: unknown[], beforeNode?: Node | null): Node[] => {
+		const nodes: Node[] = [];
+		for (const item of items) {
+			if (item instanceof ctx.Node) {
+				nodes.push(item);
+				insertNode(item, beforeNode);
+			} else if (
+				typeof item === 'string' ||
+				typeof item === 'number' ||
+				typeof item === 'boolean'
+			) {
+				const textNode = ctx.document.createTextNode(String(item));
+				nodes.push(textNode);
+				insertNode(textNode, beforeNode);
+			} else if (isIterable(item)) {
+				const childNodes = mountNodes(Array.from(item as Iterable<unknown>), beforeNode);
+				nodes.push(...childNodes);
+			} else if (item != null) {
+				const textNode = ctx.document.createTextNode(String(item));
+				nodes.push(textNode);
+				insertNode(textNode, beforeNode);
+			}
+		}
+		return nodes;
+	};
+
+	// Determine if we need anchor
+	const needsAnchor = isDocumentFragment || isIterableValue;
+	const hadAnchor = bind._anchor !== null;
+
+	// Handle anchor transition
+	if (needsAnchor && !hadAnchor) {
+		bind._anchor = ctx.document.createComment('knno-bind');
+		insertNode(bind._anchor);
+		bind._singleNode = null;
+	} else if (!needsAnchor && hadAnchor) {
+		if (bind._anchor && bind._anchor.parentNode === parent) {
+			insertBefore = bind._anchor.nextSibling;
+			parent.removeChild(bind._anchor);
+		}
+		bind._anchor = null;
+	}
+
+	// Mount based on value type
+	if (isDocumentFragment) {
 		const storedChildren = (value as any)._knnoChildren;
 		if (storedChildren !== undefined) {
-			const frag = ctx.document.createDocumentFragment();
-			const processChild = (child: unknown) => {
-				if (child instanceof ctx.Node) {
-					bind._domNodes!.push(child);
-					frag.appendChild(child);
-				} else if (typeof child === 'string' || typeof child === 'number') {
-					const textNode = ctx.document.createTextNode(String(child));
-					bind._domNodes!.push(textNode);
-					frag.appendChild(textNode);
-				} else if (Array.isArray(child)) {
-					for (const c of child) processChild(c);
-				}
-			};
-			if (Array.isArray(storedChildren)) {
-				for (const c of storedChildren) processChild(c);
-			} else {
-				processChild(storedChildren);
-			}
-			if (bind._anchor.parentNode === bind._domParent) {
-				bind._domParent.insertBefore(frag, bind._anchor);
-			} else {
-				bind._domParent.appendChild(frag);
-			}
+			const items = Array.isArray(storedChildren) ? storedChildren : [storedChildren];
+			bind._domNodes = mountNodes(items, bind._anchor);
 		} else {
 			bind._domNodes = Array.from(value.childNodes);
 			for (const node of bind._domNodes) {
-				if (bind._anchor.parentNode === bind._domParent) {
-					bind._domParent.insertBefore(node, bind._anchor);
-				} else {
-					bind._domParent.appendChild(node);
-				}
+				insertNode(node, bind._anchor);
 			}
 		}
-	} else if ((ctx && value instanceof ctx.Node) || value instanceof Node) {
+	} else if (isSingleNode) {
 		bind._domNodes = [value as Node];
-		if (bind._anchor.parentNode === bind._domParent) {
-			bind._domParent.insertBefore(value as Node, bind._anchor);
-		} else {
-			bind._domParent.appendChild(value as Node);
-		}
-	} else if (Array.isArray(value)) {
-		const frag = ctx.document.createDocumentFragment();
-		for (const item of value) {
-			if (item instanceof ctx.Node) {
-				bind._domNodes!.push(item);
-				frag.appendChild(item);
-			} else if (typeof item === 'string' || typeof item === 'number') {
-				const textNode = ctx.document.createTextNode(String(item));
-				bind._domNodes!.push(textNode);
-				frag.appendChild(textNode);
-			}
-		}
-		if (bind._anchor.parentNode === bind._domParent) {
-			bind._domParent.insertBefore(frag, bind._anchor);
-		} else {
-			bind._domParent.appendChild(frag);
-		}
+		insertNode(value as Node);
+		bind._singleNode = new WeakRef(value as Node);
+	} else if (isIterableValue) {
+		bind._domNodes = mountNodes(Array.from(value as Iterable<unknown>), bind._anchor);
+		bind._singleNode = null;
 	} else {
-		const textNode = ctx
-			? ctx.document.createTextNode(String(value))
-			: document.createTextNode(String(value));
+		// Primitive value
+		const textNode = ctx.document.createTextNode(String(value));
 		bind._domNodes = [textNode];
-		if (bind._anchor.parentNode === bind._domParent) {
-			bind._domParent.insertBefore(textNode, bind._anchor);
-		} else {
-			bind._domParent.appendChild(textNode);
-		}
+		insertNode(textNode);
+		bind._singleNode = new WeakRef(textNode);
 	}
 }
 
 let bindCounter = 0;
 
-function bind<T>(render: () => T): Bind {
-	const id = Symbol(`bind-${bindCounter++}`);
-	const valueCallbacks = new Set<(value: unknown) => void>();
+function createBind(render: () => unknown, bindId?: symbol): BindInternal {
+	const id = bindId ?? Symbol(`bind-${bindCounter++}`);
 	const signals = new Set<SignalGetter<any>>();
 
 	const bindInstance: BindInternal = {
@@ -290,45 +322,25 @@ function bind<T>(render: () => T): Bind {
 		parent: trackingTarget,
 		children: new Set(),
 		cleanups: new Set(),
-		weakRefs: undefined,
-		rootNodes: undefined,
 		[_isBind]: true,
 		_domParent: null,
 		_anchor: null,
+		_singleNode: null,
 		_domNodes: null,
 		_ctx: null,
 		_signals: signals,
-		_valueCallbacks: valueCallbacks,
 		_renderFn: render,
-		getValue(): unknown {
-			if (!this._domNodes) {
-				executeRun(this);
-			}
-			return this._domNodes?.length === 1 ? this._domNodes[0] : this._domNodes;
-		},
-		subscribe(callback: (value: unknown) => void): () => void {
-			valueCallbacks.add(callback);
-			return () => valueCallbacks.delete(callback);
-		},
 	};
 
 	return bindInstance;
 }
 
-function mountBind(bind: BindInternal, parent: Node): void {
+function mountBind(bind: BindInternal, parent: ParentNode): void {
 	bind._domParent = parent;
 	bind._ctx = getContext();
-	bind._anchor = bind._ctx
-		? bind._ctx.document.createComment('knno-bind')
-		: document.createComment('knno-bind');
-	parent.appendChild(bind._anchor);
-
 	if (bind.parent) {
 		bind.parent.children.add(bind);
-	} else {
-		bind.weakRefs = [new WeakRef(bind._anchor)];
 	}
-
 	executeRun(bind);
 }
 
@@ -336,48 +348,20 @@ function isBind(value: unknown): value is Bind {
 	return typeof value === 'object' && value !== null && _isBind in value;
 }
 
-function isBindInternal(value: unknown): value is BindInternal {
-	return isBind(value);
-}
-
 let effectCounter = 0;
 
 function effect<T>(fn: () => T | (() => void)): () => void {
 	const id = Symbol(`effect-${effectCounter++}`);
-	const bindInstance: BindInternal = {
-		id,
-		parent: trackingTarget,
-		children: new Set(),
-		cleanups: new Set(),
-		weakRefs: undefined,
-		rootNodes: undefined,
-		[_isBind]: true,
-		_domParent: null,
-		_anchor: null,
-		_domNodes: null,
-		_ctx: null,
-		_signals: new Set(),
-		_valueCallbacks: new Set(),
-		_renderFn: () => {
-			const result = fn();
-			if (typeof result === 'function') {
-				bindInstance.cleanups.add(result as () => void);
-			}
-		},
-		getValue() {
-			return undefined;
-		},
-		subscribe() {
-			return () => {};
-		},
-	};
-
+	const bindInstance = createBind(() => {
+		const result = fn();
+		if (typeof result === 'function') {
+			bindInstance.cleanups.add(result as () => void);
+		}
+	}, id);
 	if (trackingTarget) {
 		trackingTarget.children.add(bindInstance);
 	}
-
-	executeRun(bindInstance);
-
+	executeRun(bindInstance, true);
 	return () => {
 		cleanupBindTree(bindInstance);
 	};
@@ -407,22 +391,24 @@ function getCurrentBind(): Bind | null {
 
 const isSignal = isSignalGetter;
 
+export type { Bind, BindInternal, Signal, SignalGetter, SignalSetter };
 export {
-	signal,
+	_signalSubscribers,
+	cleanupBindTree,
+	createBind,
+	effect,
+	executeRun,
+	getBindTree,
+	getCurrentBind,
+	getPendingCount,
+	isBind,
+	isIterable,
+	isScheduled,
 	isSignal,
 	isSignalGetter,
-	subscribeSignal,
-	bind,
-	isBind,
-	isBindInternal,
 	mountBind,
-	effect,
-	pushTracking,
 	popTracking,
-	getPendingCount,
-	getBindTree,
-	isScheduled,
-	getCurrentBind,
-	_signalSubscribers,
+	pushTracking,
+	signal,
+	subscribeSignal,
 };
-export type { Signal, SignalGetter, SignalSetter, Bind, BindInternal };

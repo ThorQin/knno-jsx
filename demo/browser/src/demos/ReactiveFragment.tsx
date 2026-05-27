@@ -1,4 +1,4 @@
-import { signal, bind, Fragment, BaseProps } from '@knno/jsx';
+import { signal, Fragment, BaseProps } from '@knno/jsx';
 
 export function ReactiveFragment(_props: BaseProps) {
 	const [mode, setMode] = signal<'simple' | 'medium' | 'complex'>('simple');
@@ -6,14 +6,14 @@ export function ReactiveFragment(_props: BaseProps) {
 	return (
 		<>
 			<h3>Fragment Conditional Branches</h3>
-			<p>Current mode: {bind(() => mode())}</p>
+			<p>Current mode: {() => mode()}</p>
 			<p style={{ fontSize: '12px', color: '#666' }}>
 				Fragment allows returning multiple children without adding extra DOM wrapper nodes.
 			</p>
 
 			<div style={{ border: '1px dashed #999', padding: '10px', marginBottom: '10px' }}>
 				<p style={{ fontSize: '12px', color: '#999' }}>← This container shows the fragment output directly</p>
-				{bind(() => {
+				{() => {
 					switch (mode()) {
 						case 'simple':
 							return (
@@ -39,7 +39,7 @@ export function ReactiveFragment(_props: BaseProps) {
 								</>
 							);
 					}
-				})}
+				}}
 			</div>
 
 			<p style={{ fontSize: '12px', color: '#666' }}>

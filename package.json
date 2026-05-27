@@ -80,9 +80,11 @@
 		"build": "pnpm run clean && pnpm exec tsup",
 		"build:browser-demo": "pnpm --filter @knno/jsx-demo run build",
 		"build:server-demo": "pnpm --filter @knno/jsx-ssr-demo run build",
+		"build:benchmark": "pnpm run build && pnpm --filter @knno/jsx-benchmark run build",
 		"prebuild:demo": "pnpm run build",
 		"build:demo": "concurrently --kill-others-on-fail -n browser,server 'pnpm --filter @knno/jsx-demo run build' 'pnpm --filter @knno/jsx-ssr-demo run build'",
 		"dev": "concurrently --kill-others-on-fail -n framework,demo 'pnpm exec tsup --watch' 'pnpm --filter @knno/jsx-demo run dev'",
+		"dev:benchmark": "concurrently --kill-others-on-fail -n framework,benchmark 'pnpm exec tsup --watch' 'pnpm --filter @knno/jsx-benchmark run dev'",
 		"prepublishOnly": "pnpm run build"
 	},
 	"devDependencies": {

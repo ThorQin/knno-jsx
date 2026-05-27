@@ -5,3 +5,5 @@ package-lock.json
 /demo/**/dist
 /test
 .npmrc
+.playwright-cli
+benchmark/dist

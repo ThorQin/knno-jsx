@@ -1,4 +1,4 @@
-import { signal, bind, cls, BaseProps } from '@knno/jsx';
+import { signal, cls, BaseProps } from '@knno/jsx';
 
 export function Cls(_props: BaseProps) {
 	const [isActive, setIsActive] = signal(false);
@@ -16,22 +16,22 @@ export function Cls(_props: BaseProps) {
 
 			<h3>Conditional Classes</h3>
 			<div
-				class={bind(() => cls('base', isActive() ? 'active' : undefined, isDisabled() ? 'disabled' : undefined))}
-				style={bind(() => ({
+				class={() => cls('base', isActive() ? 'active' : undefined, isDisabled() ? 'disabled' : undefined)}
+				style={() => ({
 					padding: '8px',
 					borderRadius: '4px',
 					marginBottom: '8px',
 					background: isActive() ? '#e3f2fd' : isDisabled() ? '#ffebee' : '#f5f5f5',
 					color: isActive() ? '#1565c0' : isDisabled() ? '#c62828' : '#333',
-				}))}
+				})}
 			>
-				Result: <code>{bind(() => cls('base', isActive() ? 'active' : undefined, isDisabled() ? 'disabled' : undefined))}</code>
+				Result: <code>{() => cls('base', isActive() ? 'active' : undefined, isDisabled() ? 'disabled' : undefined)}</code>
 			</div>
 			<button onClick={() => setIsActive(!isActive())}>
-				Toggle Active ({bind(() => isActive() ? 'ON' : 'OFF')})
+				Toggle Active ({() => isActive() ? 'ON' : 'OFF'})
 			</button>
 			<button onClick={() => setIsDisabled(!isDisabled())}>
-				Toggle Disabled ({bind(() => isDisabled() ? 'ON' : 'OFF')})
+				Toggle Disabled ({() => isDisabled() ? 'ON' : 'OFF'})
 			</button>
 
 			<h3>Array of Classes</h3>

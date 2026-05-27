@@ -1,4 +1,4 @@
-import { signal, bind, BaseProps } from '@knno/jsx';
+import { signal, BaseProps } from '@knno/jsx';
 
 export function SignalAttribute(_props: BaseProps) {
 	const [href, setHref] = signal('https://example.com');
@@ -30,7 +30,7 @@ export function SignalAttribute(_props: BaseProps) {
 
 			<h3>Disabled state</h3>
 			<button disabled={disabled}>
-				{bind(() => disabled() ? 'Disabled' : 'Enabled')}
+				{() => disabled() ? 'Disabled' : 'Enabled'}
 			</button>
 			<button onClick={() => setDisabled(!disabled())}>
 				Toggle Disabled

@@ -1,4 +1,4 @@
-import { signal, bind, Component, ObjectProps, BaseProps } from '@knno/jsx';
+import { signal, Component, ObjectProps, BaseProps } from '@knno/jsx';
 
 type TimerProps = ObjectProps<Timer> & {
 	speed?: number;
@@ -17,11 +17,11 @@ class Timer extends Component<TimerProps> {
 		return (
 			<div>
 				<p>Elapsed: {this.seconds} seconds</p>
-				{bind(() =>
+				{() =>
 					this.running()
 						? <button onClick={() => this.stop()}>Stop</button>
-						: <button onClick={() => this.start()}>Start</button>,
-				)}
+						: <button onClick={() => this.start()}>Start</button>
+				}
 				{' '}
 				<button onClick={() => this.reset()}>Reset</button>
 			</div>
@@ -61,39 +61,45 @@ class StatusCard extends Component<StatusCardProps> {
 	setActive = this._active[1];
 
 	protected render() {
-		return bind(() => <>
+		return () => <>
 		  hello
 			<div style={{
 				padding: '8px 16px',
 				border: '1px solid #ddd',
 				borderRadius: '4px',
 				margin: '4px 0',
-			}}>
+			}} title={Math.random() + '-'}>
 				<span>{this.props.label}</span>
 				{' '}
-				{bind(() => (
-					<span style={bind(() => ({ color: this.active() ? 'green' : 'red' }))}>
+				{() => (
+					<span style={() => ({ color: this.active() ? 'green' : 'red' })}>
 						{this.active() ? 'ON' : 'OFF'}
 					</span>
-				))}
+				)}
 				{' '}
 				<button onClick={() => this.setActive(!this.active())}>Toggle</button>
 			</div>
 			</>
-		);
+		;
 	}
 }
 
 export function ClassComponent(_props: BaseProps) {
+	const [v, setV] = signal(0);
 	return (
 		<>
 			<h3>Timer Component (class)</h3>
 			<Timer ref={(t) => console.log('Timer instance:', t)} />
 
-			<h3>Status Cards (class with bind)</h3>
-			<StatusCard label="Server" />
-			<StatusCard label="Database" />
-			<StatusCard label="Cache" />
+			<h3>Status Cards (class with dynamic)</h3>
+			{() => v() % 2 === 0 ?
+			<div>
+				{() => v()}
+				<StatusCard label="Server" />
+				<StatusCard label="Database" />
+				<StatusCard label="Cache" />
+			</div> : <div>Empty</div>}
+			<button onClick={() => setV(v() + 1)}>{() => v()}</button>
 		</>
 	);
 }

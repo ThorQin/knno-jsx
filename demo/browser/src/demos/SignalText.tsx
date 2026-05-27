@@ -1,4 +1,4 @@
-import { signal, bind, BaseProps } from '@knno/jsx';
+import { signal, BaseProps } from '@knno/jsx';
 
 export function SignalText(_props: BaseProps) {
 	const [count, setCount] = signal(0);
@@ -21,7 +21,7 @@ export function SignalText(_props: BaseProps) {
 			/>
 
 			<h3>Multiple Signals</h3>
-			<p>{bind(() => `${count()} × ${name()} = ${count() * 10}`)}</p>
+			<p>{() => `${count()} × ${name()} = ${count() * 10}`}</p>
 		</>
 	);
 }

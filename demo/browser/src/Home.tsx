@@ -1,4 +1,4 @@
-import { signal, bind, effect, render, BaseProps } from '@knno/jsx';
+import { signal, effect, render, BaseProps } from '@knno/jsx';
 import * as Demos from './demos/index';
 import * as Tests from './tests/index';
 
@@ -14,11 +14,11 @@ const navItems: NavItem[] = [
 	{ key: 'signal-text', title: 'Signal Text Binding', desc: 'Fine-grained text node updates', component: Demos.SignalText },
 	{ key: 'signal-attr', title: 'Signal Attribute Binding', desc: 'Fine-grained attribute updates', component: Demos.SignalAttribute },
 	{ key: 'signal-style', title: 'Signal Style Binding', desc: 'Fine-grained style updates', component: Demos.SignalStyle },
-	{ key: 'fine-grained-effect', title: 'Fine-Grained Bind', desc: 'Bind on each attribute/class/child', component: Demos.FineGrainedEffect },
+	{ key: 'fine-grained-effect', title: 'Fine-Grained Dynamic', desc: 'Dynamic function on each attribute/class/child', component: Demos.FineGrainedEffect },
 	{ key: 'reactive-conditional', title: 'Reactive Conditional', desc: 'Dynamic conditional rendering', component: Demos.ReactiveConditional },
 	{ key: 'reactive-list', title: 'Reactive List', desc: 'Dynamic list with add/remove', component: Demos.ReactiveList },
 	{ key: 'reactive-fragment', title: 'Reactive Fragment', desc: 'Fragment conditional branches', component: Demos.ReactiveFragment },
-	{ key: 'class-component', title: 'Class Component', desc: 'Class component with bind', component: Demos.ClassComponent },
+	{ key: 'class-component', title: 'Class Component', desc: 'Class component with dynamic', component: Demos.ClassComponent },
 	{ key: 'web-component', title: 'WebComponent', desc: 'Custom elements and lifecycle', component: Demos.WebComponent },
 	{ key: 'namespace', title: 'Namespace (SVG)', desc: 'SVG and MathML namespace handling', component: Demos.Namespace },
 	{ key: 'events', title: 'Event Handling', desc: 'Click, input, and capture events', component: Demos.Events },
@@ -28,9 +28,9 @@ const navItems: NavItem[] = [
 ];
 
 const testItems: NavItem[] = [
-	{ key: 'test-leak', title: 'Subscription Leak', desc: 'SignalGetter/Bind 属性订阅泄露', component: Tests.SubscriptionLeak },
+	{ key: 'test-leak', title: 'Subscription Leak', desc: 'SignalGetter/Dynamic 属性订阅泄露', component: Tests.SubscriptionLeak },
 	{ key: 'test-tracking', title: 'Tracking Bug', desc: 'reactiveTrackingDisabled 状态问题', component: Tests.TrackingBug },
-	{ key: 'test-nested', title: 'Nested Bind Leak', desc: '嵌套 Bind 不取消订阅', component: Tests.NestedBindLeak },
+	{ key: 'test-nested', title: 'Nested Dynamic Leak', desc: '嵌套 Dynamic 不取消订阅', component: Tests.NestedBindLeak },
 	{ key: 'test-batch', title: 'Batch Updates', desc: '无节流机制，多次触发 run', component: Tests.BatchUpdates },
 ];
 
@@ -48,7 +48,7 @@ export function Home(_props: HomeProps) {
 				<p style={{ fontSize: '14px', color: '#666', margin: 0 }}>Lightweight JSX runtime — no virtual DOM, direct DOM manipulation</p>
 			</div>
 
-			{bind(() => {
+			{() => {
 				const key = currentKey();
 				const allItems = [...navItems, ...testItems];
 				const demo = allItems.find((item) => item.key === key);
@@ -75,7 +75,7 @@ export function Home(_props: HomeProps) {
 								</li>
 							))}
 						</ul>
-						<h3 style={{ marginTop: '24px', marginBottom: '12px', color: '#c00' }}>🐛 Bug Tests</h3>
+						<h3 style={{ marginTop: '24px', marginBottom: '12px', color: '#c00' }}>Bug Tests</h3>
 						<ul style={{
 							listStyle: 'none',
 							padding: 0,
@@ -91,7 +91,7 @@ export function Home(_props: HomeProps) {
 										setCurrentKey(item.key);
 									}}
 								>
-									<span style={{ fontWeight: 600, fontSize: '15px' }}>🐛 {item.title}</span>
+									<span style={{ fontWeight: 600, fontSize: '15px' }}>Test: {item.title}</span>
 									<span style={{ fontSize: '12px', color: '#888' }}>{item.desc}</span>
 								</li>
 							))}
@@ -109,7 +109,7 @@ export function Home(_props: HomeProps) {
 						<h2 style={{ fontSize: '18px', fontWeight: 600, margin: '0 0 16px 0', paddingBottom: '8px', borderBottom: '1px solid #eee' }}>{demo.title}</h2>
 						<div>{demo.component({})}</div>
 					</div>);
-			})}
+			}}
 		</div>
 	);
 }

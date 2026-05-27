@@ -1,14 +1,14 @@
-import { signal, bind, BaseProps } from '@knno/jsx';
+import { signal, BaseProps } from '@knno/jsx';
 
 /**
  * reactiveTrackingDisabled 状态测试
  * 
  * 问题：mount() 和 getValue() 中 reactiveTrackingDisabled = true 直接赋值
- * 会导致全局跟踪状态被永久禁用，后续的 bind 无法正确跟踪信号
+ * 会导致全局跟踪状态被永久禁用，后续的动态订阅无法正确跟踪信号
  * 
  * 验证方式：
- * 1. 创建第一个 bind，mount 后检查状态
- * 2. 创建第二个 bind，观察是否能正常跟踪
+ * 1. 创建第一个动态订阅，mount 后检查状态
+ * 2. 创建第二个动态订阅，观察是否能正常跟踪
  * 3. 修改各自的 signal，观察是否都响应
  */
 
@@ -25,16 +25,16 @@ export function TrackingBug(_props: BaseProps) {
 			<h3>Tracking Bug Test</h3>
 			<p style={{ fontSize: '12px', color: '#666' }}>
 				This test verifies if reactiveTrackingDisabled is correctly reset after mount/getValue.
-				If bug exists, subsequent binds may not track signals properly.
+				If bug exists, subsequent dynamic subscriptions may not track signals properly.
 			</p>
 
 			<div style={{ marginBottom: '16px', padding: '8px', background: '#f5f5f5', borderRadius: '4px' }}>
 				<p><strong>Instructions:</strong></p>
 				<ol style={{ fontSize: '12px', margin: 0, paddingLeft: '20px' }}>
 					<li>Click buttons to increment each signal</li>
-					<li>Observe if all three binds update correctly</li>
+					<li>Observe if all three dynamic subscriptions update correctly</li>
 					<li>Check render counts - all should increment when their signal changes</li>
-					<li>If any bind stops updating, that's the bug</li>
+					<li>If any dynamic subscription stops updating, that's the bug</li>
 				</ol>
 			</div>
 
@@ -50,48 +50,47 @@ export function TrackingBug(_props: BaseProps) {
 				</button>
 			</div>
 
-			<h4>Bind 1 (first mount)</h4>
+			<h4>Dynamic Subscription 1 (first mount)</h4>
 			<div style={{ padding: '8px', border: '1px solid #ddd', borderRadius: '4px', marginBottom: '8px' }}>
-				<p>signal1 value: <strong>{bind(() => signal1())}</strong></p>
-				<p>render count: <strong>{bind(() => renderCount1())}</strong></p>
+				<p>signal1 value: <strong>{() => signal1()}</strong></p>
+				<p>render count: <strong>{() => renderCount1()}</strong></p>
 			</div>
 
-			<h4>Bind 2 (after Bind 1 mount)</h4>
+			<h4>Dynamic Subscription 2 (after Subscription 1 mount)</h4>
 			<div style={{ padding: '8px', border: '1px solid #ddd', borderRadius: '4px', marginBottom: '8px' }}>
-				<p>signal2 value: <strong>{bind(() => signal2())}</strong></p>
-				<p>render count: <strong>{bind(() => renderCount2())}</strong></p>
+				<p>signal2 value: <strong>{() => signal2()}</strong></p>
+				<p>render count: <strong>{() => renderCount2()}</strong></p>
 			</div>
 
-			<h4>Bind 3 (after Bind 2 mount)</h4>
+			<h4>Dynamic Subscription 3 (after Subscription 2 mount)</h4>
 			<div style={{ padding: '8px', border: '1px solid #ddd', borderRadius: '4px', marginBottom: '8px' }}>
-				<p>signal3 value: <strong>{bind(() => signal3())}</strong></p>
-				<p>render count: <strong>{bind(() => renderCount3())}</strong></p>
+				<p>signal3 value: <strong>{() => signal3()}</strong></p>
+				<p>render count: <strong>{() => renderCount3()}</strong></p>
 			</div>
 
-			<h4>Sequential Bind Test</h4>
+			<h4>Sequential Dynamic Subscription Test</h4>
 			<div style={{ padding: '8px', border: '1px solid #ddd', borderRadius: '4px', marginBottom: '8px' }}>
-				{bind(() => {
-					// 这个 bind 会先 mount，然后内部再创建 bind
+				{() => {
 					const v = signal1();
 					return (
 						<div>
 							<span>Outer (signal1): {v} </span>
-							<span>Inner (signal2): {bind(() => signal2())} </span>
-							<span>Deeper (signal3): {bind(() => signal3())}</span>
+							<span>Inner (signal2): {() => signal2()} </span>
+							<span>Deeper (signal3): {() => signal3()}</span>
 						</div>
 					);
-				})}
+				}}
 			</div>
 			<p style={{ fontSize: '12px' }}>
-				Sequential bind render counts: 
-				Outer: {bind(() => renderCount1())}, 
+				Sequential dynamic subscription render counts: 
+				Outer: {() => renderCount1()}, 
 				Inner should track signal2, 
 				Deeper should track signal3
 			</p>
 
 			<p style={{ fontSize: '12px', color: '#c00' }}>
 				<strong>Expected Bug:</strong> If reactiveTrackingDisabled is not properly reset,
-				subsequent binds (Bind 2, Bind 3, or nested binds) may not track their signals.
+				subsequent dynamic subscriptions (Subscription 2, Subscription 3, or nested ones) may not track their signals.
 			</p>
 		</>
 	);

@@ -1,4 +1,4 @@
-import { signal, bind, effect, BaseProps } from '@knno/jsx';
+import { signal, effect, BaseProps } from '@knno/jsx';
 
 /**
  * 无节流机制测试
@@ -7,7 +7,7 @@ import { signal, bind, effect, BaseProps } from '@knno/jsx';
  * 没有批处理/调度机制，导致 run() 多次执行
  * 
  * 验证方式：
- * 1. 创建多个 signal 和一个订阅所有 signal 的 bind
+ * 1. 创建多个 signal 和一个订阅所有 signal 的动态订阅
  * 2. 记录 run() 执行次数
  * 3. 点击按钮同时修改所有 signal
  * 4. 观察：如果没有节流，run() 会执行 N 次（N = signal 数量）
@@ -24,25 +24,18 @@ export function BatchUpdates(_props: BaseProps) {
 	const [runCount, setRunCount] = signal(0);
 	const [expectedRuns, setExpectedRuns] = signal(0);
 
-	// 用于追踪是否在同一个"事务"中
-	let inTransaction = false;
-	let transactionRuns = 0;
-
 	const incrementAll = () => {
-		setExpectedRuns(expectedRuns() + 1);  // 理想情况：只应该触发 1 次 run
+		setExpectedRuns(expectedRuns() + 1);
 		
-		// 同时修改所有 5 个 signal
 		setSignal1(signal1() + 1);
 		setSignal2(signal2() + 1);
 		setSignal3(signal3() + 1);
 		setSignal4(signal4() + 1);
 		setSignal5(signal5() + 1);
-		
-		// 没有 batch 机制，run() 会执行 5 次
 	};
 
 	const incrementSequential = () => {
-		setExpectedRuns(expectedRuns() + 5);  // 顺序修改，确实应该 5 次
+		setExpectedRuns(expectedRuns() + 5);
 		
 		setSignal1(signal1() + 1);
 		setSignal2(signal2() + 1);
@@ -94,29 +87,28 @@ export function BatchUpdates(_props: BaseProps) {
 				<p><strong>Run Count Comparison:</strong></p>
 				<div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '8px' }}>
 					<div style={{ padding: '8px', background: '#ffebee', borderRadius: '4px' }}>
-						<p>Actual runs: <strong style={{ fontSize: '24px', color: '#c00' }}>{bind(() => runCount())}</strong></p>
+						<p>Actual runs: <strong style={{ fontSize: '24px', color: '#c00' }}>{() => runCount()}</strong></p>
 						<p style={{ fontSize: '12px' }}>Current behavior (no batching)</p>
 					</div>
 					<div style={{ padding: '8px', background: '#e8f5e9', borderRadius: '4px' }}>
-						<p>Ideal runs: <strong style={{ fontSize: '24px', color: '#2e7d32' }}>{bind(() => expectedRuns())}</strong></p>
+						<p>Ideal runs: <strong style={{ fontSize: '24px', color: '#2e7d32' }}>{() => expectedRuns()}</strong></p>
 						<p style={{ fontSize: '12px' }}>With proper batching</p>
 					</div>
 				</div>
 				<p style={{ fontSize: '14px', marginTop: '8px' }}>
 					Difference (wasted runs): 
-					<strong style={{ color: bind(() => runCount() > expectedRuns() ? '#c00' : '#2e7d32') }}>
-						{bind(() => runCount() - expectedRuns())}
+					<strong style={() => ({ color: runCount() > expectedRuns() ? '#c00' : '#2e7d32' })}>
+						{() => runCount() - expectedRuns()}
 					</strong>
 				</p>
 			</div>
 
-			<h4>Single Bind subscribed to all 5 signals</h4>
+			<h4>Single Dynamic Subscription subscribed to all 5 signals</h4>
 			<div style={{ padding: '16px', border: '2px solid #333', borderRadius: '4px' }}>
-				{bind(() => {
+				{() => {
 					setRunCount(runCount() + 1);
-					console.log(`Bind run #${runCount()}`);
+					console.log(`Dynamic subscription run #${runCount()}`);
 					
-					// 订阅所有 5 个 signal
 					const v1 = signal1();
 					const v2 = signal2();
 					const v3 = signal3();
@@ -129,7 +121,7 @@ export function BatchUpdates(_props: BaseProps) {
 							<span style={{ fontSize: '10px', color: '#666' }}> (run #{runCount()})</span>
 						</p>
 					);
-				})}
+				}}
 			</div>
 
 			<h4>Effect subscribed to all 5 signals</h4>

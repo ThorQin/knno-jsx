@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { getContext, noWindowFound } from '@context';
 import { NS, ns } from './namespace.js';
-import type { Bind } from './signal.js';
+import { popTracking, pushTracking } from './signal.js';
 import type { BaseElement, ChildType, JSXClass, JSXFunction, ObjectProps } from './types.js';
 import {
 	isComponentClass,
@@ -10,15 +10,14 @@ import {
 	isSVGElementClass,
 	jsxGen,
 } from './utils.js';
-import { pushTracking, popTracking } from './signal.js';
 
 function jx<T extends HTMLElement>(
 	tag: JSXClass<any> | (new () => T) | string,
 	props: ObjectProps<any> | null,
 	key?: string,
-): Node | Bind;
+): Node | (() => unknown);
 function jx(tag: typeof Fragment, props: ObjectProps<any> | null): DocumentFragment;
-function jx(tag: JSXFunction, props: ObjectProps<any> | null, key?: string): Node | Bind;
+function jx(tag: JSXFunction, props: ObjectProps<any> | null, key?: string): Node | (() => unknown);
 function jx<T extends HTMLElement>(
 	tag: JSXFunction | JSXClass<any> | (new () => T) | string,
 	props: ObjectProps<any> | null,
@@ -28,12 +27,12 @@ function jx<T extends HTMLElement>(
 	tag: JSXFunction | JSXClass<any> | (new () => T) | string,
 	props: Record<string, any> | null,
 	key?: string,
-): Node | Bind {
+): Node | (() => unknown) {
 	props = props ?? {};
 	if (key !== undefined) {
 		props.key = key;
 	}
-	let elm: Node | Bind;
+	let elm: Node | (() => unknown);
 	if (typeof tag === 'function') {
 		if (isComponentClass(tag)) {
 			const obj = new tag(props);
@@ -48,7 +47,7 @@ function jx<T extends HTMLElement>(
 			jsxGen(elm as BaseElement, props);
 			props.ref?.(elm);
 		} else {
-			pushTracking(null);  // 压栈 null，防止追踪到外层 bind
+			pushTracking(null); // 压栈 null，防止追踪到外层 bind
 			elm = tag(props);
 			popTracking();
 		}

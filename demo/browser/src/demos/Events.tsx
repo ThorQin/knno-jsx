@@ -1,4 +1,4 @@
-import { signal, bind, BaseProps } from '@knno/jsx';
+import { signal, BaseProps } from '@knno/jsx';
 
 export function Events(_props: BaseProps) {
 	const [clickCount, setClickCount] = signal(0);
@@ -15,7 +15,7 @@ export function Events(_props: BaseProps) {
 			<button onDblClick={() => setClickCount(0)}>Double click to reset</button>
 
 			<h3>Input Event</h3>
-			<p>Value: {bind(() => inputVal())}</p>
+			<p>Value: {() => inputVal()}</p>
 			<input
 				type="text"
 				value={inputVal}
@@ -23,7 +23,7 @@ export function Events(_props: BaseProps) {
 			/>
 
 			<h3>Mouse Move (capture area)</h3>
-			<p>Position: ({bind(() => mousePos().x)}, {bind(() => mousePos().y)})</p>
+			<p>Position: ({() => mousePos().x}, {() => mousePos().y})</p>
 			<div
 				style={{
 					width: '200px',

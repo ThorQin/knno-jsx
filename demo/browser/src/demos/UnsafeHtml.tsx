@@ -1,4 +1,4 @@
-import { unsafe, signal, bind, BaseProps } from '@knno/jsx';
+import { unsafe, signal, BaseProps } from '@knno/jsx';
 
 export function UnsafeHtml(_props: BaseProps) {
 	const [html, setHtml] = signal('<span style="color: red;">Hello <b>bold</b> world!</span>');
@@ -28,7 +28,7 @@ export function UnsafeHtml(_props: BaseProps) {
 
 			<h3>Dynamic Unsafe HTML</h3>
 			<div>
-				{bind(() => unsafe(html()))}
+				{() => unsafe(html())}
 			</div>
 			<textarea
 				value={html}

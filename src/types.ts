@@ -2,8 +2,8 @@
 /** biome-ignore-all lint/complexity/noBannedTypes: <> */
 import type { Properties as CSSProperties } from 'csstype';
 import type { Component } from './component.js';
-import type { JSXElementEventMap, JSXGlobalEventHandlersEventMap } from './eventMap.js';
-import type { Bind, SignalGetter } from './signal.js';
+import type { JSXElementEventMap, JSXGlobalEventHandlersEventMap } from './event-map.js';
+import { _isReactiveList } from './signal-array.js';
 export type CSSStyle = CSSProperties | CSSStyleDeclaration;
 export type EventMap = JSXElementEventMap & JSXGlobalEventHandlersEventMap;
 export type EventKey = keyof EventMap;
@@ -13,6 +13,15 @@ export type EventHandler<T extends EventKey, O extends Element> = (
 ) => void;
 
 export interface BaseElement extends Element, ElementCSSInlineStyle {}
+
+/**
+ * Marker type for objects returned by `SignalArray.map()`.
+ * Used as part of `ChildType` so reactive lists can appear directly in JSX.
+ */
+export interface ReactiveListMarker {
+	readonly [_isReactiveList]: true;
+}
+
 export type ChildType =
 	| string
 	| number
@@ -20,9 +29,9 @@ export type ChildType =
 	| Date
 	| Node
 	| Iterable<ChildType>
+	| ReactiveListMarker
 	| undefined
-	| SignalGetter<any>
-	| Bind;
+	| Function;
 
 export type BaseProps = {
 	children?: ChildType | ChildType[];
@@ -34,8 +43,8 @@ export type ObjectProps<T> = BaseProps & {
 };
 
 export type StyledPropsWithoutRef = {
-	style?: string | CSSStyle | Bind;
-	class?: string | string[] | Bind;
+	style?: string | CSSStyle | (() => unknown);
+	class?: string | string[] | (() => unknown);
 };
 
 export type StyledProps<T> = ObjectProps<T> & StyledPropsWithoutRef;
@@ -60,7 +69,7 @@ export type ElementProps<T extends BaseElement> = Record<string, any> &
 		[key in keyof EventMap as `on${key}Capture`]?: (this: T, event: EventMap[key]) => void;
 	} & Omit<
 		{
-			[K in keyof ExcludeOnPrefix<ExcludeMethods<T>>]?: T[K] | string | SignalGetter<any> | Bind;
+			[K in keyof ExcludeOnPrefix<ExcludeMethods<T>>]?: T[K] | string | (() => unknown);
 		},
 		'children' | 'style' | keyof EventKeys
 	>;
@@ -82,12 +91,12 @@ export type ComponentProps<
 
 export type JSXFunction = (
 	props: Record<string, any> & { children?: ChildType | ChildType[] },
-) => Node | Bind;
+) => Node | (() => unknown);
 
 export interface JSXClass<T> {
 	// biome-ignore lint/suspicious/noMisleadingInstantiator: <>
 	new (props: ObjectProps<T>): this;
-	render(): Node | Bind;
+	render(): Node | (() => unknown);
 }
 
 declare global {

@@ -2,7 +2,7 @@
 /** biome-ignore-all lint/complexity/noBannedTypes: <> */
 import { getContext } from '@context';
 import { jsxs } from './jsx-runtime.js';
-import type { Bind } from './signal';
+
 import type { BaseElement, ElementProps, ObjectProps } from './types.js';
 
 export type Fn<T> = Omit<
@@ -24,7 +24,7 @@ export abstract class Component<P extends ObjectProps<C>, C extends Component<P>
 	/**
 	 * Render and return root element of the component.
 	 */
-	protected abstract render(): Node | Bind;
+	protected abstract render(): Node | (() => unknown);
 
 	/**
 	 * Set property of the component(this.props).
@@ -32,7 +32,7 @@ export abstract class Component<P extends ObjectProps<C>, C extends Component<P>
 	 * @param value - Property value
 	 * @returns - This component
 	 */
-	set<K extends keyof Fn<P>>(key: K, value: P[K]): this {
+	set<K extends keyof P>(key: K, value: P[K]): this {
 		this.props[key] = value;
 		return this;
 	}
