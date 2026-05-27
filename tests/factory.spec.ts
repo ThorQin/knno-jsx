@@ -1,0 +1,176 @@
+/** @vitest-environment jsdom */
+import { describe, expect, test } from 'vitest';
+import { h, fragment } from '../src/factory.js';
+import { appendAll } from '../src/utils.js';
+import { useContext } from '../src/context-node.js';
+
+const { JSDOM } = require('jsdom');
+const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', { url: 'http://localhost' });
+
+describe('Factory', () => {
+	describe('h() - JSX factory', () => {
+		test('Create simple element', () => {
+			useContext(dom.window as any, () => {
+				const div = h('div', null, 'Hello');
+				expect(div.tagName).toBe('DIV');
+				expect(div.textContent).toBe('Hello');
+			});
+		});
+
+		test('Create element with attributes', () => {
+			useContext(dom.window as any, () => {
+				const div = h('div', { id: 'test', class: 'container' });
+				expect(div.id).toBe('test');
+				expect(div.className).toBe('container');
+			});
+		});
+
+		test('Create element with children', () => {
+			useContext(dom.window as any, () => {
+				const div = h('div', null,
+					h('span', null, 'Child 1'),
+					h('span', null, 'Child 2')
+				);
+				expect(div.children.length).toBe(2);
+				expect(div.children[0].textContent).toBe('Child 1');
+				expect(div.children[1].textContent).toBe('Child 2');
+			});
+		});
+
+		test('Create element with mixed children', () => {
+			useContext(dom.window as any, () => {
+				const div = h('div', null,
+					'Text',
+					h('span', null, 'Element'),
+					123
+				);
+				expect(div.childNodes.length).toBe(3);
+				expect(div.childNodes[0].textContent).toBe('Text');
+				expect(div.childNodes[1].textContent).toBe('Element');
+				expect(div.childNodes[2].textContent).toBe('123');
+			});
+		});
+
+		test('Create element with null children', () => {
+			useContext(dom.window as any, () => {
+				const div = h('div', null, null, undefined, 'text');
+				expect(div.textContent).toBe('text');
+			});
+		});
+
+		test('Create self-closing element', () => {
+			useContext(dom.window as any, () => {
+				const img = h('img', { src: 'test.jpg', alt: 'Test' });
+				expect(img.tagName).toBe('IMG');
+				expect(img.getAttribute('src')).toBe('test.jpg');
+				expect(img.getAttribute('alt')).toBe('Test');
+			});
+		});
+
+		test('Create element with style object', () => {
+			useContext(dom.window as any, () => {
+				const div = h('div', { style: { color: 'red', fontSize: '16px' } });
+				expect(div.style.color).toBe('red');
+				expect(div.style.fontSize).toBe('16px');
+			});
+		});
+
+		test('Create element with event handler', () => {
+			useContext(dom.window as any, () => {
+				let clicked = false;
+				const button = h('button', { onClick: () => { clicked = true; } });
+				button.click();
+				expect(clicked).toBe(true);
+			});
+		});
+
+		test('Create input element', () => {
+			useContext(dom.window as any, () => {
+				const input = h('input', { type: 'text', placeholder: 'Enter...' });
+				expect(input.tagName).toBe('INPUT');
+				expect(input.getAttribute('type')).toBe('text');
+				expect(input.getAttribute('placeholder')).toBe('Enter...');
+			});
+		});
+	});
+
+	describe('fragment()', () => {
+		test('Create fragment from array', () => {
+			useContext(dom.window as any, () => {
+				const frag = fragment([
+					document.createTextNode('Hello'),
+					document.createTextNode(' World')
+				]);
+				// Check it's a DocumentFragment
+				expect(frag.nodeName).toBe('#document-fragment');
+				expect(frag).toBeDefined();
+			});
+		});
+
+		test('Create empty fragment', () => {
+			useContext(dom.window as any, () => {
+				const frag = fragment([]);
+				expect(frag).toBeDefined();
+			});
+		});
+	});
+
+	describe('appendAll()', () => {
+		test('Append text node', () => {
+			useContext(dom.window as any, () => {
+				const parent = document.createElement('div');
+				appendAll(parent, 'Hello');
+				expect(parent.textContent).toBe('Hello');
+			});
+		});
+
+		test('Append text string', () => {
+			useContext(dom.window as any, () => {
+				const parent = document.createElement('div');
+				appendAll(parent, 'Hello');
+				expect(parent.textContent).toBe('Hello');
+			});
+		});
+
+		test('Append array of strings', () => {
+			useContext(dom.window as any, () => {
+				const parent = document.createElement('div');
+				appendAll(parent, ['Hello', ' ', 'World']);
+				expect(parent.textContent).toBe('Hello World');
+			});
+		});
+
+		test('Append nested array', () => {
+			useContext(dom.window as any, () => {
+				const parent = document.createElement('div');
+				appendAll(parent, [['Hello'], [' ', 'World']]);
+				expect(parent.textContent).toBe('Hello World');
+			});
+		});
+
+		test('Append null/undefined', () => {
+			useContext(dom.window as any, () => {
+				const parent = document.createElement('div');
+				appendAll(parent, null);
+				appendAll(parent, undefined);
+				expect(parent.childNodes.length).toBe(0);
+			});
+		});
+
+		test('Append number', () => {
+			useContext(dom.window as any, () => {
+				const parent = document.createElement('div');
+				appendAll(parent, 42);
+				expect(parent.textContent).toBe('42');
+			});
+		});
+
+		test('Append boolean is ignored', () => {
+			useContext(dom.window as any, () => {
+				const parent = document.createElement('div');
+				appendAll(parent, true);
+				expect(parent.childNodes.length).toBe(0);
+			});
+		});
+	});
+});
