@@ -103,20 +103,17 @@ describe('JSX Runtime', () => {
 	});
 
 	describe('Fragment', () => {
-		test('Fragment returns an object', () => {
+		test('Fragment returns children array', () => {
 			useContext(dom.window as any, () => {
 				const result = Fragment({ children: ['Hello', ' World'] });
-				expect(result).toBeDefined();
-				expect(typeof result).toBe('object');
+				expect(result).toEqual(['Hello', ' World']);
 			});
 		});
 
-		test('Fragment stores children', () => {
+		test('Fragment returns empty array when no children', () => {
 			useContext(dom.window as any, () => {
-				const result = Fragment({ children: ['Hello', ' ', 'World'] });
-				expect(result).toBeDefined();
-				// Fragment stores children for later processing
-				expect((result as any)._knnoChildren).toEqual(['Hello', ' ', 'World']);
+				const result = Fragment({});
+				expect(result).toEqual([]);
 			});
 		});
 	});

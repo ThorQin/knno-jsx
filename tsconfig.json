@@ -3,7 +3,9 @@
 		"demo",
 		"dist",
 		"tsup.config.ts",
-		"benchmark"
+		"vitest.config.ts",
+		"benchmark",
+		"tests"
 	],
 	"compilerOptions": {
 		/* Visit https://aka.ms/tsconfig.json to read more about this file */

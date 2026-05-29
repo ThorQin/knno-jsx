@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { describe, expect, test } from 'vitest';
-import { signalArray, mountReactiveList } from '../src/signal-array.js';
+import { signalArray, mountReactiveList } from '../src/array-signal.js';
 import { signal, effect } from '../src/signal.js';
 import { useContext } from '../src/context-node.js';
 

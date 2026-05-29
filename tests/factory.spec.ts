@@ -97,20 +97,20 @@ describe('Factory', () => {
 	describe('fragment()', () => {
 		test('Create fragment from array', () => {
 			useContext(dom.window as any, () => {
-				const frag = fragment([
+				const children = [
 					document.createTextNode('Hello'),
 					document.createTextNode(' World')
-				]);
-				// Check it's a DocumentFragment
-				expect(frag.nodeName).toBe('#document-fragment');
-				expect(frag).toBeDefined();
+				];
+				const result = fragment(null, children);
+				// Fragment now returns children array for appendAll to process
+				expect(result).toEqual(children);
 			});
 		});
 
 		test('Create empty fragment', () => {
 			useContext(dom.window as any, () => {
-				const frag = fragment([]);
-				expect(frag).toBeDefined();
+				const result = fragment(null, []);
+				expect(result).toEqual([]);
 			});
 		});
 	});

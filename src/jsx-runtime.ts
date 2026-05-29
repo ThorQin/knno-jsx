@@ -15,24 +15,28 @@ function jx<T extends HTMLElement>(
 	tag: JSXClass<any> | (new () => T) | string,
 	props: ObjectProps<any> | null,
 	key?: string,
-): Node | (() => unknown);
-function jx(tag: typeof Fragment, props: ObjectProps<any> | null): DocumentFragment;
-function jx(tag: JSXFunction, props: ObjectProps<any> | null, key?: string): Node | (() => unknown);
+): ChildType | ChildType[];
+function jx(tag: typeof Fragment, props: ObjectProps<any> | null): ChildType | ChildType[];
+function jx(
+	tag: JSXFunction,
+	props: ObjectProps<any> | null,
+	key?: string,
+): ChildType | ChildType[];
 function jx<T extends HTMLElement>(
 	tag: JSXFunction | JSXClass<any> | (new () => T) | string,
 	props: ObjectProps<any> | null,
 	key?: string,
-): HTMLElement;
+): ChildType | ChildType[];
 function jx<T extends HTMLElement>(
 	tag: JSXFunction | JSXClass<any> | (new () => T) | string,
 	props: Record<string, any> | null,
 	key?: string,
-): Node | (() => unknown) {
+): ChildType | ChildType[] {
 	props = props ?? {};
 	if (key !== undefined) {
 		props.key = key;
 	}
-	let elm: Node | (() => unknown);
+	let elm: ChildType | ChildType[];
 	if (typeof tag === 'function') {
 		if (isComponentClass(tag)) {
 			const obj = new tag(props);
@@ -87,14 +91,5 @@ function jx<T extends HTMLElement>(
 export { jx as jsxs, jx as jsx, jx as jsxDEV };
 
 export function Fragment(props: { children?: ChildType | ChildType[] }) {
-	const ctx = getContext();
-	if (!ctx) {
-		noWindowFound();
-	}
-	const { children = [] } = props;
-	const fragment = ctx.document.createDocumentFragment();
-	// Store children on fragment for later processing by appendAll
-	// instead of processing them here (which would mount reactives to the fragment)
-	(fragment as any)._knnoChildren = children;
-	return fragment;
+	return props.children ?? [];
 }

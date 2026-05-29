@@ -1,6 +1,7 @@
-const MATH_NS = 'http://www.w3.org/1998/Math/MathML';
-const HTML_NS = 'http://www.w3.org/1999/xhtml';
-const SVG_NS = 'http://www.w3.org/2000/svg';
+const _URL = 'http://www.w3.org/';
+const MATH_NS = `${_URL}1998/Math/MathML`;
+const HTML_NS = `${_URL}1999/xhtml`;
+const SVG_NS = `${_URL}2000/svg`;
 
 /**
  * Current namespace for element creation. Defaults to HTML namespace.

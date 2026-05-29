@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { describe, expect, test } from 'vitest';
-import { signalArray, SignalArray } from '../src/signal-array.js';
+import { signalArray, SignalArray } from '../src/array-signal.js';
 import { useContext } from '../src/context-node.js';
 
 const { JSDOM } = require('jsdom');

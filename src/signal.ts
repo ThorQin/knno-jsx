@@ -1,12 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { getContext } from '@context';
+import { isNode } from './utils';
 
-const _isSignalGetter = Symbol('isSignalGetter');
 const _signalSubscribers = Symbol('signalSubscribers');
 
 interface SignalGetter<T> {
 	(): T;
-	[_isSignalGetter]: true;
 	[_signalSubscribers]: Set<() => void>;
 }
 
@@ -24,7 +23,6 @@ function signal<T>(initialValue: T): Signal<T> {
 		}
 		return currentValue;
 	};
-	getter[_isSignalGetter] = true;
 	getter[_signalSubscribers] = subscribers;
 
 	const setter: SignalSetter<T> = (newValue: T) => {
@@ -37,7 +35,7 @@ function signal<T>(initialValue: T): Signal<T> {
 }
 
 function isSignalGetter(value: unknown): value is SignalGetter<any> {
-	return typeof value === 'function' && _isSignalGetter in value;
+	return typeof value === 'function' && _signalSubscribers in value;
 }
 
 function subscribeSignal<T>(getter: SignalGetter<T>, callback: () => void): () => void {
@@ -175,8 +173,8 @@ function cleanupBindTree(bind: BindInternal): void {
 	bind.cleanups.clear();
 }
 
-function isIterable(obj: unknown): obj is Iterable<unknown> {
-	return obj != null && typeof obj === 'object' && Symbol.iterator in obj;
+function isIterable(obj: any): obj is Iterable<unknown> {
+	return typeof obj?.[Symbol.iterator] === 'function';
 }
 
 function updateDOM(bind: BindInternal, value: unknown): void {
@@ -223,10 +221,9 @@ function updateDOM(bind: BindInternal, value: unknown): void {
 	}
 
 	// Determine value type and handle accordingly
-	const isDocumentFragment = value instanceof DocumentFragment;
-	const isSingleNode =
-		(ctx && value instanceof ctx.Node && !isDocumentFragment) ||
-		(value instanceof Node && !isDocumentFragment);
+	const _isNode = isNode(value);
+	const isDocumentFragment = _isNode && value.nodeType === 11; // document fragment
+	const isSingleNode = _isNode && !isDocumentFragment;
 	const isIterableValue = !isSingleNode && !isDocumentFragment && isIterable(value);
 
 	// Helper: insert a single node at the recorded position
@@ -242,8 +239,8 @@ function updateDOM(bind: BindInternal, value: unknown): void {
 	// Helper function to mount children
 	const mountNodes = (items: unknown[], beforeNode?: Node | null): Node[] => {
 		const nodes: Node[] = [];
-		for (const item of items) {
-			if (item instanceof ctx.Node) {
+		for (const item of items as any[]) {
+			if (item?.nodeType === 1) {
 				nodes.push(item);
 				insertNode(item, beforeNode);
 			} else if (
@@ -285,15 +282,9 @@ function updateDOM(bind: BindInternal, value: unknown): void {
 
 	// Mount based on value type
 	if (isDocumentFragment) {
-		const storedChildren = (value as any)._knnoChildren;
-		if (storedChildren !== undefined) {
-			const items = Array.isArray(storedChildren) ? storedChildren : [storedChildren];
-			bind._domNodes = mountNodes(items, bind._anchor);
-		} else {
-			bind._domNodes = Array.from(value.childNodes);
-			for (const node of bind._domNodes) {
-				insertNode(node, bind._anchor);
-			}
+		bind._domNodes = Array.from(value.childNodes);
+		for (const node of bind._domNodes) {
+			insertNode(node, bind._anchor);
 		}
 	} else if (isSingleNode) {
 		bind._domNodes = [value as Node];

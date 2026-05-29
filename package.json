@@ -1,6 +1,6 @@
 {
 	"name": "@knno/jsx",
-	"version": "1.5.0",
+	"version": "2.0.0",
 	"description": "A small toolkit for simplifying DOM operations",
 	"main": "./dist/browser/esm/index.mjs",
 	"module": "./dist/browser/esm/index.mjs",

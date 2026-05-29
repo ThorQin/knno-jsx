@@ -1,9 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /** biome-ignore-all lint/complexity/noBannedTypes: <> */
 import type { Properties as CSSProperties } from 'csstype';
+import { _isReactiveList } from './array-signal.js';
 import type { Component } from './component.js';
 import type { JSXElementEventMap, JSXGlobalEventHandlersEventMap } from './event-map.js';
-import { _isReactiveList } from './signal-array.js';
 export type CSSStyle = CSSProperties | CSSStyleDeclaration;
 export type EventMap = JSXElementEventMap & JSXGlobalEventHandlersEventMap;
 export type EventKey = keyof EventMap;
@@ -91,7 +91,7 @@ export type ComponentProps<
 
 export type JSXFunction = (
 	props: Record<string, any> & { children?: ChildType | ChildType[] },
-) => Node | (() => unknown);
+) => ChildType | ChildType[] | Node | (() => unknown);
 
 export interface JSXClass<T> {
 	// biome-ignore lint/suspicious/noMisleadingInstantiator: <>
