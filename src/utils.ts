@@ -1,19 +1,16 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
 import { getContext, noWindowFound } from '@context';
-import { isReactiveList, mountReactiveList } from './array-signal.js';
 import { Component } from './component.js';
-import type { SignalGetter } from './signal.js';
 import {
-	_signalSubscribers,
-	createBind,
-	getCurrentBind,
-	isIterable,
-	mountBind,
-	popTracking,
-	pushTracking,
-	subscribeSignal,
+	collectContainerSubscriptions,
+	destroySubscription,
+	popOwner,
+	pushOwner,
+	track,
+	updateDOM,
 } from './signal.js';
+
 import type {
 	BaseElement,
 	ChildType,
@@ -29,6 +26,10 @@ export function isNode(obj: any): obj is Node {
 	return typeof obj?.nodeType === 'number' && obj.nodeName;
 }
 
+export function isIterable(obj: any): obj is Iterable<unknown> {
+	return typeof obj === 'object' && typeof obj?.[Symbol.iterator] === 'function';
+}
+
 function camelToKebabCase(str: string): string {
 	return str.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 }
@@ -39,33 +40,38 @@ export function setCSS(element: BaseElement, object: CSSStyle | string) {
 		style.cssText = object;
 		return;
 	}
-	Object.entries(object).forEach(([key, value]) => {
-		const k = key.startsWith('--') ? key : camelToKebabCase(key);
+	function setCSSProperty(k: string, value: unknown) {
 		if (value !== null && value !== undefined) {
 			const v = `${value}`.trim();
 			if (v.endsWith('!important')) {
-				style?.setProperty(k, v.slice(0, -10).trim(), 'important');
+				style.setProperty(k, v.slice(0, -10).trim(), 'important');
 			} else {
-				style?.setProperty(k, `${v}`);
+				style.setProperty(k, `${v}`);
 			}
 		} else {
-			style?.removeProperty(k);
+			style.removeProperty(k);
+		}
+	}
+	Object.entries(object).forEach(([key, value]) => {
+		const k = key.startsWith('--') ? key : camelToKebabCase(key);
+		if (typeof value === 'function') {
+			// 处理响应式更新局部样式：为每个响应式样式属性创建属性订阅
+			track(element, () => {
+				setCSSProperty(k, (value as () => unknown)());
+			});
+		} else {
+			setCSSProperty(k, value);
 		}
 	});
 }
 
 export function appendAll(parent: ParentNode, children: ChildType | ChildType[] | undefined) {
-	// 很多分支用不到 ctx，所以放到后面判断的地方直接使用 getContext().Node 了
-	// const ctx = getContext();
 	if (children === undefined || children === null || typeof children === 'boolean') return;
 	if (typeof children === 'function') {
-		// SignalGetter or plain function: create dynamic subscription
-		const bind = createBind(children as () => unknown);
-		mountBind(bind, parent);
+		// 追踪函数：创建响应式订阅并挂载子节点
+		updateDOM(...track(parent as Element, children as () => unknown));
 	} else if (typeof children === 'string' || isNode(children)) {
 		parent.append(children as string | Node);
-	} else if (isReactiveList(children)) {
-		mountReactiveList(parent, children);
 	} else if (isIterable(children)) {
 		for (const child of children) {
 			appendAll(parent, child);
@@ -111,52 +117,6 @@ export function setAttr(element: BaseElement, key: string, value: unknown) {
 	}
 }
 
-/**
- * Generic reactive attribute tracker.
- *
- * Tracks signal dependencies of `fn()`, subscribes to changes, and applies
- * values via the provided `apply` callback. When the element is GC'd,
- * subscriptions are automatically cleaned up.
- */
-function trackReactive(
-	elem: BaseElement,
-	fn: () => unknown,
-	apply: (elem: BaseElement, value: unknown) => void,
-) {
-	const signals = new Set<SignalGetter<any>>();
-	const weakRef = new WeakRef(elem);
-	const currentBind = getCurrentBind();
-
-	pushTracking({ _signals: signals } as any);
-	const value = fn();
-	popTracking();
-
-	apply(elem, value);
-
-	const callbacks: (() => void)[] = [];
-	for (const signal of signals) {
-		const callback = () => {
-			const node = weakRef.deref();
-			if (!node) {
-				signal[_signalSubscribers].delete(callback);
-				return;
-			}
-			apply(node as BaseElement, fn());
-		};
-		callbacks.push(callback);
-		subscribeSignal(signal, callback);
-	}
-
-	if (currentBind) {
-		currentBind.cleanups.add(() => {
-			let i = 0;
-			for (const signal of signals) {
-				signal[_signalSubscribers].delete(callbacks[i++]);
-			}
-		});
-	}
-}
-
 export function jsxGen<T extends BaseElement>(elem: T, props: ElementProps<T>) {
 	const keys = Object.keys(props);
 	for (let i = 0; i < keys.length; i++) {
@@ -186,22 +146,22 @@ export function jsxGen<T extends BaseElement>(elem: T, props: ElementProps<T>) {
 			}
 		} else if (rawKey === 'style') {
 			if (typeof v === 'function') {
-				trackReactive(elem, v, (el, value) => {
-					if (value) setCSS(el, value ? (value as any) : '');
+				track(elem, () => {
+					setCSS(elem, v());
 				});
 			} else if (v && (typeof v === 'string' || typeof v === 'object')) {
 				setCSS(elem, v);
 			}
 		} else if (rawKey === 'className') {
 			if (typeof v === 'function') {
-				trackReactive(elem, v, (el, value) => setAttr(el, 'class', value));
+				track(elem, () => setAttr(elem, 'class', v()));
 			} else {
 				setAttr(elem, 'class', v);
 			}
 		} else if (rawKey === 'ref' || rawKey === 'children') {
 			//
 		} else if (typeof v === 'function') {
-			trackReactive(elem, v, (el, value) => setAttr(el, rawKey, value));
+			track(elem, () => setAttr(elem, rawKey, v()));
 		} else if (v !== undefined) {
 			setAttr(elem, rawKey, v);
 		}
@@ -280,8 +240,30 @@ export function render(
 ) {
 	const target = resolveTarget(selectorOrElement);
 	if (!target) return;
+	pushOwner(target as Element);
 	(target as Element).innerHTML = '';
 	appendAll(target, renderFunc());
+	popOwner();
+}
+
+/**
+ * 销毁由 render 创建的响应式渲染，释放所有关联的订阅和资源。
+ *
+ * 当你需要卸载 render 承载的容器时，应该调用此函数而非手动删除 DOM。
+ * 它会递归清理容器下所有订阅：断开信号关联、执行 effect 的 cleanup。
+ *
+ * @param selectorOrElement - 与 render 相同的选择器或元素，用于定位容器
+ */
+export function destroy(selectorOrElement?: string | HTMLElement): void {
+	const container = resolveTarget(selectorOrElement);
+	if (!container || container.nodeType !== 1) return;
+
+	const subs = collectContainerSubscriptions(container as Element);
+	for (const sub of subs) {
+		destroySubscription(sub);
+	}
+
+	(container as Element).innerHTML = '';
 }
 
 export async function renderAsync(renderFunc: () => Promise<Node | (() => unknown)>): Promise<void>;
@@ -299,7 +281,9 @@ export async function renderAsync(
 ) {
 	const target = resolveTarget(selectorOrElement);
 	if (!target) return;
+	pushOwner(target as Element);
+	(target as Element).innerHTML = '';
 	const result = await renderFunc();
-	(target as Element).replaceChildren();
 	appendAll(target, result);
+	popOwner();
 }

@@ -1,10 +1,11 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /** biome-ignore-all lint/complexity/noBannedTypes: <> */
 import type { Properties as CSSProperties } from 'csstype';
-import { _isReactiveList } from './array-signal.js';
+// import { _isReactiveList } from './array-signal.js';
 import type { Component } from './component.js';
 import type { JSXElementEventMap, JSXGlobalEventHandlersEventMap } from './event-map.js';
-export type CSSStyle = CSSProperties | CSSStyleDeclaration;
+type CSSObj = CSSProperties | CSSStyleDeclaration;
+export type CSSStyle = CSSObj | Record<keyof CSSObj, () => CSSObj[keyof CSSObj]>;
 export type EventMap = JSXElementEventMap & JSXGlobalEventHandlersEventMap;
 export type EventKey = keyof EventMap;
 export type EventHandler<T extends EventKey, O extends Element> = (
@@ -14,14 +15,6 @@ export type EventHandler<T extends EventKey, O extends Element> = (
 
 export interface BaseElement extends Element, ElementCSSInlineStyle {}
 
-/**
- * Marker type for objects returned by `SignalArray.map()`.
- * Used as part of `ChildType` so reactive lists can appear directly in JSX.
- */
-export interface ReactiveListMarker {
-	readonly [_isReactiveList]: true;
-}
-
 export type ChildType =
 	| string
 	| number
@@ -29,7 +22,6 @@ export type ChildType =
 	| Date
 	| Node
 	| Iterable<ChildType>
-	| ReactiveListMarker
 	| undefined
 	| Function;
 

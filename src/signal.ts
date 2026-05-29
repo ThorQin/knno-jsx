@@ -1,112 +1,166 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { getContext } from '@context';
-import { isNode } from './utils';
+import { isIterable, isNode } from './utils.js';
 
-const _signalSubscribers = Symbol('signalSubscribers');
+// ─── Types ───────────────────────────────────────────────────────────────────
 
-interface SignalGetter<T> {
-	(): T;
-	[_signalSubscribers]: Set<() => void>;
+export type SignalGetter<T = any> = () => T;
+export type SignalSetter<T = any> = (value: T) => void;
+export type Signal<T = any> = [SignalGetter<T>, SignalSetter<T>];
+
+// ─── Subscription ────────────────────────────────────────────────────────────
+
+export type Subscription = {
+	owner: Element;
+	fn: () => unknown;
+	signals: Set<SignalGetter>;
+	parent: Subscription | null;
+	children: Set<Subscription>;
+	_domNodes: Node[];
+	/** effect fn 返回的清理函数，destroy 时需要调用 */
+	cleanup: (() => void) | undefined;
+};
+
+function subscribe(owner: Element, fn: () => unknown): Subscription {
+	return {
+		owner,
+		fn,
+		signals: new Set(),
+		parent: null,
+		children: new Set(),
+		_domNodes: [],
+		cleanup: undefined,
+	};
 }
 
-type SignalSetter<T> = (value: T) => void;
+// ─── Global Stacks ───────────────────────────────────────────────────────────
 
-type Signal<T> = [SignalGetter<T>, SignalSetter<T>];
+/** 作用域主体栈：栈尾即当前 owner（DOM 元素） */
+const ownerStack: Element[] = [];
 
-function signal<T>(initialValue: T): Signal<T> {
-	const subscribers = new Set<() => void>();
-	let currentValue = initialValue;
+/** 订阅函数执行栈：栈尾即当前正在创建/执行的订阅对象 */
+const executionStack: Subscription[] = [];
+
+// ─── Global Maps ─────────────────────────────────────────────────────────────
+
+/**
+ * 以 owner（DOM 元素）为键，值是该元素下关联的信号列表
+ * WeakMap 使得 owner 被 GC 后条目自动清除
+ */
+const scopeMap: WeakMap<Element, Set<SignalGetter>> = new WeakMap();
+
+/**
+ * 以信号 getter 为键，值是该信号触发的订阅对象集合
+ * WeakMap 使得信号被 GC 后条目自动清除
+ */
+const subscriptionMap: WeakMap<SignalGetter, Set<Subscription>> = new WeakMap();
+
+// ─── Stack Helpers ───────────────────────────────────────────────────────────
+
+export function pushOwner(owner: Element): void {
+	ownerStack.push(owner);
+	if (!scopeMap.has(owner)) {
+		scopeMap.set(owner, new Set());
+	}
+}
+
+export function popOwner(): void {
+	ownerStack.pop();
+}
+
+export function pushTracking(sub: Subscription | null): void {
+	if (sub !== null) {
+		executionStack.push(sub);
+	}
+}
+
+export function popTracking(): void {
+	if (executionStack.length > 0) {
+		executionStack.pop();
+	}
+}
+
+// ─── Signal ──────────────────────────────────────────────────────────────────
+
+export function signal<T>(initialValue: T): Signal<T> {
+	let value = initialValue;
 
 	const getter: SignalGetter<T> = () => {
-		if (trackingTarget) {
-			trackingTarget._signals.add(getter);
+		// 从执行栈取当前订阅，关联信号
+		const currentSub = executionStack[executionStack.length - 1];
+		if (currentSub) {
+			currentSub.signals.add(getter);
+			let subs = subscriptionMap.get(getter);
+			if (!subs) {
+				subs = new Set();
+				subscriptionMap.set(getter, subs);
+			}
+			subs.add(currentSub);
+
+			// 从执行栈取父订阅，建立 parent-child 关系
+			const parentSub = executionStack[executionStack.length - 2];
+			if (parentSub && currentSub.parent === null) {
+				currentSub.parent = parentSub;
+				parentSub.children.add(currentSub);
+			}
 		}
-		return currentValue;
+
+		// 从作用域栈取当前 owner，记录信号归属
+		const currentOwner = ownerStack[ownerStack.length - 1];
+		if (currentOwner) {
+			let scopeSignals = scopeMap.get(currentOwner);
+			if (!scopeSignals) {
+				scopeSignals = new Set();
+				scopeMap.set(currentOwner, scopeSignals);
+			}
+			scopeSignals.add(getter);
+		}
+
+		return value;
 	};
-	getter[_signalSubscribers] = subscribers;
 
 	const setter: SignalSetter<T> = (newValue: T) => {
-		if (Object.is(currentValue, newValue)) return;
-		currentValue = newValue;
-		for (const fn of subscribers) fn();
+		if (Object.is(value, newValue)) return;
+		value = newValue;
+		// 触发订阅
+		const subs = subscriptionMap.get(getter);
+		if (subs) {
+			for (const sub of subs) {
+				addToExecutionQueue(sub);
+			}
+		}
 	};
 
 	return [getter, setter];
 }
 
-function isSignalGetter(value: unknown): value is SignalGetter<any> {
-	return typeof value === 'function' && _signalSubscribers in value;
-}
+// ─── Execution Queue ─────────────────────────────────────────────────────────
 
-function subscribeSignal<T>(getter: SignalGetter<T>, callback: () => void): () => void {
-	getter[_signalSubscribers].add(callback);
-	return () => getter[_signalSubscribers].delete(callback);
-}
-
-// --- Tracking Stack ---
-let trackingTarget: BindInternal | null = null;
-const trackingStack: (BindInternal | null)[] = [];
-
-function pushTracking(target: BindInternal | null): void {
-	trackingStack.push(trackingTarget);
-	trackingTarget = target;
-}
-
-function popTracking(): void {
-	trackingTarget = trackingStack.pop() ?? null;
-}
-
-// --- Bind (dynamic subscription) ---
-
-const _isBind = Symbol('isBind');
-
-interface Bind {
-	id: symbol;
-	parent: Bind | null;
-	children: Set<Bind>;
-	cleanups: Set<() => void>;
-	[_isBind]: true;
-}
-
-interface BindInternal extends Bind {
-	_domParent: ParentNode | null;
-	_anchor: Comment | null;
-	_singleNode: WeakRef<Node> | null;
-	_domNodes: Node[] | null;
-	_ctx: ReturnType<typeof getContext> | null;
-	_signals: Set<SignalGetter<any>>;
-	_renderFn: () => unknown;
-}
-
-const pendingRuns: Set<BindInternal> = new Set();
+const pendingQueue: Set<Subscription> = new Set();
 let scheduled = false;
 
-function scheduleRun(bind: BindInternal): void {
-	if (pendingRuns.has(bind)) {
-		return;
-	}
-
-	for (const pending of pendingRuns) {
-		if (isAncestorOf(pending, bind)) {
+function addToExecutionQueue(sub: Subscription): void {
+	if (pendingQueue.has(sub)) return;
+	// 去重：如果新加入的订阅是已有订阅的子订阅 → 忽略
+	for (const pending of pendingQueue) {
+		if (isAncestorOf(pending, sub)) {
 			return;
 		}
 	}
-
-	for (const pending of pendingRuns) {
-		if (isAncestorOf(bind, pending)) {
-			pendingRuns.delete(pending);
+	// 去重：如果新加入的订阅是已有订阅的父订阅 → 剔除子订阅
+	for (const pending of pendingQueue) {
+		if (isAncestorOf(sub, pending)) {
+			pendingQueue.delete(pending);
 		}
 	}
-
-	pendingRuns.add(bind);
-
+	pendingQueue.add(sub);
 	if (!scheduled) {
 		scheduled = true;
-		queueMicrotask(flushPendingRuns);
+		queueMicrotask(flushExecutionQueue);
 	}
 }
 
-function isAncestorOf(ancestor: Bind, child: Bind): boolean {
+function isAncestorOf(ancestor: Subscription, child: Subscription): boolean {
 	let p = child.parent;
 	while (p) {
 		if (p === ancestor) return true;
@@ -115,291 +169,251 @@ function isAncestorOf(ancestor: Bind, child: Bind): boolean {
 	return false;
 }
 
-function flushPendingRuns(): void {
-	const runs = [...pendingRuns];
-	pendingRuns.clear();
+function flushExecutionQueue(): void {
+	const queue = [...pendingQueue];
+	pendingQueue.clear();
 	scheduled = false;
 
-	for (const bind of runs) {
-		executeRun(bind);
+	for (const sub of queue) {
+		executeSubscription(sub);
 	}
 }
 
-function executeRun(bind: BindInternal, skipDOM = false): void {
-	for (const child of bind.children) {
-		cleanupBindTree(child as BindInternal);
+// ─── Subscription Execution ──────────────────────────────────────────────────
+
+function executeSubscription(sub: Subscription): void {
+	// 1. 递归清理子订阅
+	cleanChildren(sub);
+
+	// 2. 清理旧信号关联
+	for (const sig of sub.signals) {
+		subscriptionMap.get(sig)?.delete(sub);
 	}
-	bind.children.clear();
+	sub.signals.clear();
 
-	for (const fn of bind.cleanups) fn();
-	bind.cleanups.clear();
+	// 3. 重新执行 fn
+	pushOwner(sub.owner);
+	executionStack.push(sub);
+	const result = sub.fn();
+	executionStack.pop();
+	popOwner();
 
-	bind._signals.clear();
+	// 4. DOM 更新（仅子节点订阅有 _domNodes）
+	if (sub._domNodes.length > 0) {
+		updateDOM(sub, result);
+	}
+}
 
-	pushTracking(bind);
+function cleanChildren(sub: Subscription): void {
+	for (const child of sub.children) {
+		for (const sig of child.signals) {
+			subscriptionMap.get(sig)?.delete(child);
+		}
+		child.signals.clear();
 
-	const result = bind._renderFn();
+		cleanChildren(child);
+		child.parent = null;
+	}
+	sub.children.clear();
+}
 
-	popTracking();
+/**
+ * 销毁单个订阅：清理子订阅、断开信号关联、执行 cleanup、从执行队列移除。
+ * 用于 destroy 函数递归清理容器下的所有订阅。
+ */
+export function destroySubscription(sub: Subscription): void {
+	cleanChildren(sub);
 
-	for (const s of bind._signals) {
-		const callback = () => {
-			if (!bind.parent && bind._anchor && !bind._anchor.parentNode) {
-				cleanupBindTree(bind);
-				return;
+	for (const sig of sub.signals) {
+		subscriptionMap.get(sig)?.delete(sub);
+	}
+	sub.signals.clear();
+
+	if (sub.parent) {
+		sub.parent.children.delete(sub);
+		sub.parent = null;
+	}
+
+	if (sub.cleanup) {
+		sub.cleanup();
+		sub.cleanup = undefined;
+	}
+
+	pendingQueue.delete(sub);
+}
+
+/**
+ * 收集容器及其子孙元素关联的所有订阅。
+ */
+export function collectContainerSubscriptions(container: Element): Set<Subscription> {
+	const allSignals = new Set<SignalGetter>();
+	function collectSignals(elem: Element): void {
+		const signals = scopeMap.get(elem);
+		if (signals) {
+			for (const sig of signals) allSignals.add(sig);
+		}
+	}
+	collectSignals(container);
+	const descendants = container.getElementsByTagName('*');
+	for (let i = 0; i < descendants.length; i++) {
+		collectSignals(descendants[i]);
+	}
+	const result = new Set<Subscription>();
+	for (const sig of allSignals) {
+		const subs = subscriptionMap.get(sig);
+		if (!subs) continue;
+		for (const sub of subs) {
+			if (sub.owner === container || container.contains(sub.owner)) {
+				result.add(sub);
 			}
-			if (!bind.parent && bind._singleNode && !bind._singleNode.deref()) {
-				cleanupBindTree(bind);
-				return;
-			}
-			scheduleRun(bind);
-		};
-		const cleanup = subscribeSignal(s, callback);
-		bind.cleanups.add(cleanup);
+		}
 	}
-
-	if (!skipDOM) {
-		updateDOM(bind, result);
-	}
+	return result;
 }
 
-function cleanupBindTree(bind: BindInternal): void {
-	for (const child of bind.children) {
-		cleanupBindTree(child as BindInternal);
-	}
-	bind.children.clear();
+// ─── DOM Update ──────────────────────────────────────────────────────────────
 
-	for (const fn of bind.cleanups) fn();
-	bind.cleanups.clear();
-}
+export function updateDOM(sub: Subscription, value: unknown): void {
+	const ctx = getContext();
+	if (!ctx) return;
 
-function isIterable(obj: any): obj is Iterable<unknown> {
-	return typeof obj?.[Symbol.iterator] === 'function';
-}
+	const parent = sub.owner;
 
-function updateDOM(bind: BindInternal, value: unknown): void {
-	const parent = bind._domParent;
-	if (!parent) return;
-
-	const ctx = bind._ctx || getContext();
-
-	// Check if nodes still exist
-	if (bind._anchor && !bind._anchor.parentNode) {
-		cleanupBindTree(bind);
-		return;
-	}
-	if (bind._singleNode && !bind._singleNode.deref()) {
-		cleanupBindTree(bind);
-		return;
-	}
-
-	// Record position before removing old nodes
-	let insertBefore: Node | null = null;
-	if (bind._anchor && bind._anchor.parentNode === parent) {
-		insertBefore = bind._anchor;
-	} else if (bind._domNodes && bind._domNodes.length > 0) {
-		const lastNode = bind._domNodes[bind._domNodes.length - 1];
-		if (lastNode.parentNode === parent) {
-			insertBefore = lastNode.nextSibling;
+	// 检查旧节点是否还在文档中
+	if (sub._domNodes.length > 0) {
+		const firstNode = sub._domNodes[0];
+		if (!firstNode.parentNode) {
+			return;
 		}
 	}
 
-	// Remove old nodes
-	if (bind._domNodes) {
-		for (const node of bind._domNodes) {
-			if (node.parentNode === parent) {
-				parent.removeChild(node);
-			}
+	// 删除旧节点（保留第一个节点用于 replaceWith）
+	if (sub._domNodes.length > 1) {
+		for (let i = sub._domNodes.length - 1; i >= 1; i--) {
+			sub._domNodes[i].parentNode?.removeChild(sub._domNodes[i]);
 		}
-		bind._domNodes = null;
 	}
 
-	// Handle null/undefined
-	if (value == null) {
-		bind._domNodes = null;
-		return;
-	}
-
-	// Determine value type and handle accordingly
-	const _isNode = isNode(value);
-	const isDocumentFragment = _isNode && value.nodeType === 11; // document fragment
-	const isSingleNode = _isNode && !isDocumentFragment;
-	const isIterableValue = !isSingleNode && !isDocumentFragment && isIterable(value);
-
-	// Helper: insert a single node at the recorded position
-	const insertNode = (node: Node, before?: Node | null) => {
-		const ref = before ?? insertBefore;
-		if (ref && ref.parentNode === parent) {
-			parent.insertBefore(node, ref);
+	// 处理空值 → 注释锚点占位
+	if (value === null || value === undefined) {
+		const anchor = ctx.document.createComment('knno');
+		if (sub._domNodes.length > 0) {
+			(sub._domNodes[0] as ChildNode).replaceWith(anchor);
 		} else {
-			parent.appendChild(node);
+			parent.appendChild(anchor);
 		}
-	};
+		sub._domNodes = [anchor];
+		return;
+	}
 
-	// Helper function to mount children
-	const mountNodes = (items: unknown[], beforeNode?: Node | null): Node[] => {
-		const nodes: Node[] = [];
-		for (const item of items as any[]) {
-			if (item?.nodeType === 1) {
-				nodes.push(item);
-				insertNode(item, beforeNode);
-			} else if (
-				typeof item === 'string' ||
-				typeof item === 'number' ||
-				typeof item === 'boolean'
-			) {
-				const textNode = ctx.document.createTextNode(String(item));
-				nodes.push(textNode);
-				insertNode(textNode, beforeNode);
-			} else if (isIterable(item)) {
-				const childNodes = mountNodes(Array.from(item as Iterable<unknown>), beforeNode);
-				nodes.push(...childNodes);
-			} else if (item != null) {
-				const textNode = ctx.document.createTextNode(String(item));
-				nodes.push(textNode);
-				insertNode(textNode, beforeNode);
+	// 创建新节点
+	const newNodes = valueToNodes(value, ctx);
+
+	if (newNodes.length === 0) {
+		const anchor = ctx.document.createComment('knno');
+		if (sub._domNodes.length > 0) {
+			(sub._domNodes[0] as ChildNode).replaceWith(anchor);
+		} else {
+			parent.appendChild(anchor);
+		}
+		sub._domNodes = [anchor];
+	} else if (newNodes.length === 1) {
+		if (sub._domNodes.length > 0) {
+			(sub._domNodes[0] as ChildNode).replaceWith(newNodes[0]);
+		} else {
+			parent.appendChild(newNodes[0]);
+		}
+		sub._domNodes = [newNodes[0]];
+	} else {
+		if (sub._domNodes.length > 0) {
+			(sub._domNodes[0] as ChildNode).replaceWith(newNodes[0]);
+			let refNode = newNodes[0] as ChildNode;
+			for (let i = 1; i < newNodes.length; i++) {
+				refNode.after(newNodes[i]);
+				refNode = newNodes[i] as ChildNode;
 			}
+		} else {
+			for (const node of newNodes) {
+				parent.appendChild(node);
+			}
+		}
+		sub._domNodes = newNodes;
+	}
+}
+
+function valueToNodes(value: unknown, ctx: ReturnType<typeof getContext>): Node[] {
+	if (value == null || value === undefined) {
+		return [];
+	}
+
+	if (isNode(value)) {
+		if (value.nodeType === 11) {
+			return Array.from((value as DocumentFragment).childNodes);
+		}
+		return [value as Node];
+	}
+
+	if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+		return [ctx.document.createTextNode(String(value))];
+	}
+
+	if (isIterable(value)) {
+		const nodes: Node[] = [];
+		for (const item of value as Iterable<unknown>) {
+			nodes.push(...valueToNodes(item, ctx));
 		}
 		return nodes;
-	};
+	}
 
-	// Determine if we need anchor
-	const needsAnchor = isDocumentFragment || isIterableValue;
-	const hadAnchor = bind._anchor !== null;
+	return [ctx.document.createTextNode(String(value))];
+}
 
-	// Handle anchor transition
-	if (needsAnchor && !hadAnchor) {
-		bind._anchor = ctx.document.createComment('knno-bind');
-		insertNode(bind._anchor);
-		bind._singleNode = null;
-	} else if (!needsAnchor && hadAnchor) {
-		if (bind._anchor && bind._anchor.parentNode === parent) {
-			insertBefore = bind._anchor.nextSibling;
-			parent.removeChild(bind._anchor);
+// ─── Internal: 创建并初始化订阅 ──────────────────────────────────────────────
+export function track(owner: Element, fn: () => unknown): [Subscription, unknown] {
+	const sub = subscribe(owner, fn);
+	pushOwner(owner);
+	executionStack.push(sub);
+	const result = sub.fn();
+	executionStack.pop();
+	popOwner();
+	return [sub, result];
+}
+
+// ─── effect ──────────────────────────────────────────────────────────────────
+
+export function effect<T>(fn: () => T | (() => void)): void {
+	const currentOwner = ownerStack[ownerStack.length - 1];
+	if (!currentOwner) {
+		console.warn('effect() must be called inside render()');
+		return;
+	}
+
+	const sub = track(currentOwner, () => {
+		if (sub.cleanup) {
+			sub.cleanup();
+			sub.cleanup = undefined;
 		}
-		bind._anchor = null;
-	}
-
-	// Mount based on value type
-	if (isDocumentFragment) {
-		bind._domNodes = Array.from(value.childNodes);
-		for (const node of bind._domNodes) {
-			insertNode(node, bind._anchor);
-		}
-	} else if (isSingleNode) {
-		bind._domNodes = [value as Node];
-		insertNode(value as Node);
-		bind._singleNode = new WeakRef(value as Node);
-	} else if (isIterableValue) {
-		bind._domNodes = mountNodes(Array.from(value as Iterable<unknown>), bind._anchor);
-		bind._singleNode = null;
-	} else {
-		// Primitive value
-		const textNode = ctx.document.createTextNode(String(value));
-		bind._domNodes = [textNode];
-		insertNode(textNode);
-		bind._singleNode = new WeakRef(textNode);
-	}
-}
-
-let bindCounter = 0;
-
-function createBind(render: () => unknown, bindId?: symbol): BindInternal {
-	const id = bindId ?? Symbol(`bind-${bindCounter++}`);
-	const signals = new Set<SignalGetter<any>>();
-
-	const bindInstance: BindInternal = {
-		id,
-		parent: trackingTarget,
-		children: new Set(),
-		cleanups: new Set(),
-		[_isBind]: true,
-		_domParent: null,
-		_anchor: null,
-		_singleNode: null,
-		_domNodes: null,
-		_ctx: null,
-		_signals: signals,
-		_renderFn: render,
-	};
-
-	return bindInstance;
-}
-
-function mountBind(bind: BindInternal, parent: ParentNode): void {
-	bind._domParent = parent;
-	bind._ctx = getContext();
-	if (bind.parent) {
-		bind.parent.children.add(bind);
-	}
-	executeRun(bind);
-}
-
-function isBind(value: unknown): value is Bind {
-	return typeof value === 'object' && value !== null && _isBind in value;
-}
-
-let effectCounter = 0;
-
-function effect<T>(fn: () => T | (() => void)): () => void {
-	const id = Symbol(`effect-${effectCounter++}`);
-	const bindInstance = createBind(() => {
 		const result = fn();
 		if (typeof result === 'function') {
-			bindInstance.cleanups.add(result as () => void);
+			sub.cleanup = result as () => void;
 		}
-	}, id);
-	if (trackingTarget) {
-		trackingTarget.children.add(bindInstance);
-	}
-	executeRun(bindInstance, true);
-	return () => {
-		cleanupBindTree(bindInstance);
-	};
+	})[0];
 }
 
-// --- Debug API ---
+// ─── Debug API ───────────────────────────────────────────────────────────────
 
-function getPendingCount(): number {
-	return pendingRuns.size;
+export function getPendingCount(): number {
+	return pendingQueue.size;
 }
 
-function getBindTree(bind: Bind): object {
-	return {
-		id: bind.id.description || 'anonymous',
-		cleanups: bind.cleanups.size,
-		children: [...bind.children].map(getBindTree),
-	};
-}
-
-function isScheduled(): boolean {
+export function isScheduled(): boolean {
 	return scheduled;
 }
 
-function getCurrentBind(): Bind | null {
-	return trackingTarget;
+export function getSubscriptionTree(sub: Subscription): object {
+	return {
+		owner: sub.owner.tagName,
+		signals: sub.signals.size,
+		children: [...sub.children].map(getSubscriptionTree),
+	};
 }
-
-const isSignal = isSignalGetter;
-
-export type { Bind, BindInternal, Signal, SignalGetter, SignalSetter };
-export {
-	_signalSubscribers,
-	cleanupBindTree,
-	createBind,
-	effect,
-	executeRun,
-	getBindTree,
-	getCurrentBind,
-	getPendingCount,
-	isBind,
-	isIterable,
-	isScheduled,
-	isSignal,
-	isSignalGetter,
-	mountBind,
-	popTracking,
-	pushTracking,
-	signal,
-	subscribeSignal,
-};
