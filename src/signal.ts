@@ -242,6 +242,14 @@ export function destroySubscription(sub: Subscription): void {
 	pendingQueue.delete(sub);
 }
 
+export function removeScopeElements(container: Element): void {
+	const descendants = container.getElementsByTagName('*');
+	for (let i = 0; i < descendants.length; i++) {
+		scopeMap.delete(descendants[i]);
+	}
+	scopeMap.delete(container);
+}
+
 /**
  * 收集容器及其子孙元素关联的所有订阅。
  */

@@ -7,6 +7,7 @@ import {
 	destroySubscription,
 	popOwner,
 	pushOwner,
+	removeScopeElements,
 	track,
 	updateDOM,
 } from './signal.js';
@@ -21,6 +22,10 @@ import type {
 	JSXClass,
 	ObjectProps,
 } from './types.js';
+
+export function isHTMLElement(obj: any): obj is HTMLElement {
+	return obj?.nodeType === 1;
+}
 
 export function isNode(obj: any): obj is Node {
 	return typeof obj?.nodeType === 'number' && obj.nodeName;
@@ -81,26 +86,13 @@ export function appendAll(parent: ParentNode, children: ChildType | ChildType[] 
 	}
 }
 
-const propertyKeys = [
-	'value',
-	'checked',
-	'selected',
-	'indeterminate',
-	'innerHTML',
-	'scrollTop',
-	'scrollLeft',
-	'muted',
-	'currentTime',
-	'volume',
-	'playbackRate',
-	'srcObject',
-];
 export function setAttr(element: BaseElement, key: string, value: unknown) {
-	if (propertyKeys.includes(key) && key in element) {
+	if (key.startsWith('prop:')) {
+		const propKey = key.slice(5);
 		if (value === null || value === undefined) {
-			(element as any)[key] = '';
+			(element as any)[propKey] = '';
 		} else {
-			(element as any)[key] = value;
+			(element as any)[propKey] = value;
 		}
 		return;
 	}
@@ -216,14 +208,14 @@ export function cls(cls?: string[] | string, ...extra: (string | undefined)[]): 
 /**
  * Resolve the target element from a selector string, HTMLElement, or default to body.
  */
-function resolveTarget(selectorOrElement?: string | HTMLElement): ParentNode | null {
+function resolveTarget(selectorOrElement?: string | HTMLElement): HTMLElement | null {
 	const ctx = getContext();
 	if (!ctx) {
 		throw new Error('no window found');
 	}
 	if (typeof selectorOrElement === 'string') {
 		const el = ctx.document.querySelector(selectorOrElement);
-		return el ?? ctx.document.body;
+		return isHTMLElement(el) ? el : ctx.document.body;
 	}
 	if (selectorOrElement?.nodeType === 1) {
 		return selectorOrElement;
@@ -240,8 +232,8 @@ export function render(
 ) {
 	const target = resolveTarget(selectorOrElement);
 	if (!target) return;
-	pushOwner(target as Element);
-	(target as Element).innerHTML = '';
+	pushOwner(target);
+	target.innerHTML = '';
 	appendAll(target, renderFunc());
 	popOwner();
 }
@@ -256,14 +248,13 @@ export function render(
  */
 export function destroy(selectorOrElement?: string | HTMLElement): void {
 	const container = resolveTarget(selectorOrElement);
-	if (!container || container.nodeType !== 1) return;
-
-	const subs = collectContainerSubscriptions(container as Element);
+	if (!container) return;
+	const subs = collectContainerSubscriptions(container);
 	for (const sub of subs) {
 		destroySubscription(sub);
 	}
-
-	(container as Element).innerHTML = '';
+	removeScopeElements(container);
+	container.innerHTML = '';
 }
 
 export async function renderAsync(renderFunc: () => Promise<Node | (() => unknown)>): Promise<void>;
@@ -281,8 +272,8 @@ export async function renderAsync(
 ) {
 	const target = resolveTarget(selectorOrElement);
 	if (!target) return;
-	pushOwner(target as Element);
-	(target as Element).innerHTML = '';
+	pushOwner(target);
+	target.innerHTML = '';
 	const result = await renderFunc();
 	appendAll(target, result);
 	popOwner();
