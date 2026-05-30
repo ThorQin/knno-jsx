@@ -4,15 +4,28 @@ import { isIterable, isNode } from './utils.js';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
+export type ChangeDescriptor = unknown;
+
+export type SignalSetterOptions = {
+	changed?: ChangeDescriptor;
+	force?: boolean;
+};
+
 export type SignalGetter<T = any> = () => T;
-export type SignalSetter<T = any> = (value: T) => void;
+export type SignalSetter<T = any> = (value: T, options?: SignalSetterOptions) => void;
 export type Signal<T = any> = [SignalGetter<T>, SignalSetter<T>];
+
+export type RenderCtx = {
+	changed: ChangeDescriptor | undefined;
+	owner: Element;
+	skipUpdateDOM: boolean;
+};
 
 // ─── Subscription ────────────────────────────────────────────────────────────
 
 export type Subscription = {
 	owner: Element;
-	fn: () => unknown;
+	fn: (ctx?: RenderCtx) => unknown;
 	signals: Set<SignalGetter>;
 	parent: Subscription | null;
 	children: Set<Subscription>;
@@ -21,7 +34,7 @@ export type Subscription = {
 	cleanup: (() => void) | undefined;
 };
 
-function subscribe(owner: Element, fn: () => unknown): Subscription {
+function subscribe(owner: Element, fn: (ctx?: RenderCtx) => unknown): Subscription {
 	return {
 		owner,
 		fn,
@@ -82,7 +95,20 @@ export function popTracking(): void {
 
 // ─── Signal ──────────────────────────────────────────────────────────────────
 
-export function signal<T>(initialValue: T): Signal<T> {
+// 无 options
+export function signal<T>(initialValue: T): Signal<T>;
+
+// 有 options
+export function signal<
+	T,
+	O extends Record<string, (prev: T, ...args: any[]) => [T, ChangeDescriptor]>,
+>(
+	initialValue: T,
+	options: O,
+): [SignalGetter<T>, SignalSetter<T>, { [K in keyof O]: (...args: any[]) => void }];
+
+// 实现
+export function signal<T, O extends Record<string, any>>(initialValue: T, options?: O) {
 	let value = initialValue;
 
 	const getter: SignalGetter<T> = () => {
@@ -119,41 +145,72 @@ export function signal<T>(initialValue: T): Signal<T> {
 		return value;
 	};
 
-	const setter: SignalSetter<T> = (newValue: T) => {
-		if (Object.is(value, newValue)) return;
+	const setter: SignalSetter<T> = (newValue: T, options?: SignalSetterOptions) => {
+		const { changed, force } = options ?? {};
+		if (!force && Object.is(value, newValue)) return;
 		value = newValue;
 		// 触发订阅
 		const subs = subscriptionMap.get(getter);
 		if (subs) {
 			for (const sub of subs) {
-				addToExecutionQueue(sub);
+				addToExecutionQueue(sub, changed);
 			}
 		}
 	};
+
+	if (options) {
+		const editor: Record<string, (...args: any[]) => void> = {};
+		for (const [name, fn] of Object.entries(options)) {
+			editor[name] = (...args: any[]) => {
+				const [newValue, changed] = fn(value, ...args);
+				setter(newValue, { changed, force: true });
+			};
+		}
+		return [getter, setter, editor] as const;
+	}
 
 	return [getter, setter];
 }
 
 // ─── Execution Queue ─────────────────────────────────────────────────────────
 
-const pendingQueue: Set<Subscription> = new Set();
+const pendingQueue: Map<Subscription, ChangeDescriptor[]> = new Map();
 let scheduled = false;
 
-function addToExecutionQueue(sub: Subscription): void {
-	if (pendingQueue.has(sub)) return;
-	// 去重：如果新加入的订阅是已有订阅的子订阅 → 忽略
-	for (const pending of pendingQueue) {
-		if (isAncestorOf(pending, sub)) {
+function addToExecutionQueue(sub: Subscription, changed?: ChangeDescriptor): void {
+	// 全量替换：清空历史，只保留 undefined
+	if (changed === undefined) {
+		pendingQueue.set(sub, [undefined]);
+		// 剔除子订阅
+		for (const [otherSub] of pendingQueue) {
+			if (isAncestorOf(sub, otherSub)) {
+				pendingQueue.delete(otherSub);
+			}
+		}
+		return;
+	}
+
+	// 已有全量替换 → 忽略增量变更
+	const existing = pendingQueue.get(sub);
+	if (existing) {
+		if (existing.includes(undefined)) return;
+		existing.push(changed);
+		return;
+	}
+
+	// 父子去重
+	for (const [pendingSub] of pendingQueue) {
+		if (isAncestorOf(pendingSub, sub)) {
+			// 父订阅已排队，子订阅忽略
 			return;
 		}
-	}
-	// 去重：如果新加入的订阅是已有订阅的父订阅 → 剔除子订阅
-	for (const pending of pendingQueue) {
-		if (isAncestorOf(sub, pending)) {
-			pendingQueue.delete(pending);
+		if (isAncestorOf(sub, pendingSub)) {
+			// 新订阅是父订阅，剔除子订阅
+			pendingQueue.delete(pendingSub);
 		}
 	}
-	pendingQueue.add(sub);
+
+	pendingQueue.set(sub, [changed]);
 	if (!scheduled) {
 		scheduled = true;
 		queueMicrotask(flushExecutionQueue);
@@ -169,19 +226,21 @@ function isAncestorOf(ancestor: Subscription, child: Subscription): boolean {
 	return false;
 }
 
-function flushExecutionQueue(): void {
-	const queue = [...pendingQueue];
+export function flushExecutionQueue(): void {
+	const queue = [...pendingQueue.entries()];
 	pendingQueue.clear();
 	scheduled = false;
 
-	for (const sub of queue) {
-		executeSubscription(sub);
+	for (const [sub, changes] of queue) {
+		for (const changed of changes) {
+			executeSubscription(sub, changed);
+		}
 	}
 }
 
 // ─── Subscription Execution ──────────────────────────────────────────────────
 
-function executeSubscription(sub: Subscription): void {
+function executeSubscription(sub: Subscription, changed?: ChangeDescriptor): void {
 	// 1. 递归清理子订阅
 	cleanChildren(sub);
 
@@ -191,15 +250,30 @@ function executeSubscription(sub: Subscription): void {
 	}
 	sub.signals.clear();
 
-	// 3. 重新执行 fn
+	// 3. 构造 ctx 并重新执行 fn
+	const ctx: RenderCtx = {
+		changed,
+		owner: sub.owner,
+		skipUpdateDOM: false,
+	};
+
 	pushOwner(sub.owner);
 	executionStack.push(sub);
-	const result = sub.fn();
+	const result = sub.fn(ctx);
 	executionStack.pop();
 	popOwner();
 
-	// 4. DOM 更新（仅子节点订阅有 _domNodes）
-	if (sub._domNodes.length > 0) {
+	// 4. DOM 更新
+	if (ctx.skipUpdateDOM) {
+		// fn 自己管理了 DOM，需要同步 sub._domNodes 以便后续切换回非 skipUpdateDOM 时能正确操作
+		if (Array.isArray(result)) {
+			sub._domNodes = result;
+		} else if (isNode(result)) {
+			sub._domNodes = [result];
+		} else {
+			sub._domNodes = [];
+		}
+	} else if (sub._domNodes.length > 0) {
 		updateDOM(sub, result);
 	}
 }
@@ -290,6 +364,9 @@ export function updateDOM(sub: Subscription, value: unknown): void {
 	// 检查旧节点是否还在文档中
 	if (sub._domNodes.length > 0) {
 		const firstNode = sub._domNodes[0];
+		// Defensive check: In normal flow, subscriptions are cleaned up via destroy().
+		// This guard prevents errors if DOM nodes are manually removed outside the framework lifecycle.
+		// Note: This does NOT auto-unsubscribe; it only prevents runtime crashes.
 		if (!firstNode.parentNode) {
 			return;
 		}
@@ -377,14 +454,39 @@ function valueToNodes(value: unknown, ctx: ReturnType<typeof getContext>): Node[
 }
 
 // ─── Internal: 创建并初始化订阅 ──────────────────────────────────────────────
-export function track(owner: Element, fn: () => unknown): [Subscription, unknown] {
+export function track(
+	owner: Element,
+	fn: (ctx?: RenderCtx) => unknown,
+): [Subscription, unknown, boolean] {
 	const sub = subscribe(owner, fn);
+
+	const ctx: RenderCtx = {
+		changed: undefined,
+		owner,
+		skipUpdateDOM: false,
+	};
+
 	pushOwner(owner);
 	executionStack.push(sub);
-	const result = sub.fn();
+	const result = sub.fn(ctx);
 	executionStack.pop();
 	popOwner();
-	return [sub, result];
+
+	if (typeof result === 'function') {
+		sub.cleanup = result as () => void;
+	}
+
+	if (ctx.skipUpdateDOM) {
+		if (Array.isArray(result)) {
+			sub._domNodes = result;
+		} else if (isNode(result)) {
+			sub._domNodes = [result];
+		} else {
+			sub._domNodes = [];
+		}
+	}
+
+	return [sub, result, ctx.skipUpdateDOM];
 }
 
 // ─── effect ──────────────────────────────────────────────────────────────────
@@ -396,7 +498,7 @@ export function effect<T>(fn: () => T | (() => void)): void {
 		return;
 	}
 
-	const sub = track(currentOwner, () => {
+	const sub = subscribe(currentOwner, () => {
 		if (sub.cleanup) {
 			sub.cleanup();
 			sub.cleanup = undefined;
@@ -405,7 +507,13 @@ export function effect<T>(fn: () => T | (() => void)): void {
 		if (typeof result === 'function') {
 			sub.cleanup = result as () => void;
 		}
-	})[0];
+	});
+
+	pushOwner(currentOwner);
+	executionStack.push(sub);
+	sub.fn();
+	executionStack.pop();
+	popOwner();
 }
 
 // ─── Debug API ───────────────────────────────────────────────────────────────

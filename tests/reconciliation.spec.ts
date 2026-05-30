@@ -1,459 +1,455 @@
 /** @vitest-environment jsdom */
 import { describe, expect, test } from 'vitest';
-import { signalArray, mountReactiveList } from '../src/array-signal.js';
-import { signal, effect } from '../src/signal.js';
+import { signal, pushOwner, popOwner, flushExecutionQueue, track } from '../src/signal.js';
+import { ListEditor, each } from '../src/list-manager.js';
 import { useContext } from '../src/context-node.js';
 
 const { JSDOM } = require('jsdom');
 const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', { url: 'http://localhost' });
 
-describe('Reconciliation - DOM integration', () => {
-	describe('Reference mode (no keyFn)', () => {
-		test('mountReactiveList renders initial items', () => {
+function renderEach<T>(parent: Element, getter: () => T[], renderItem: (item: T, index: number, oldNode?: Node) => Node): void {
+	pushOwner(parent);
+	const renderFn = each(getter, renderItem);
+	track(parent, renderFn);
+	popOwner();
+}
+
+describe('Reconciliation - each() DOM management', () => {
+	describe('Initial render', () => {
+		test('each renders all items on first call', () => {
 			useContext(dom.window as any, () => {
+				const [list] = signal(['a', 'b', 'c'], ListEditor);
 				const parent = document.createElement('ul');
-				const items = signalArray(['a', 'b', 'c']);
 
-				const list = items.map((item) => {
+				renderEach(parent, list, (item) => {
 					const li = document.createElement('li');
-					li.textContent = item();
+					li.textContent = item;
 					return li;
 				});
 
-				mountReactiveList(parent, list);
-
-				// Should have 3 li elements (plus comment anchors)
-				const lis = parent.querySelectorAll('li');
-				expect(lis.length).toBe(3);
-				expect(lis[0].textContent).toBe('a');
-				expect(lis[1].textContent).toBe('b');
-				expect(lis[2].textContent).toBe('c');
+				expect(parent.children.length).toBe(3);
+				expect(parent.textContent).toBe('abc');
 			});
 		});
 
-		test('push adds DOM elements', async () => {
-			await useContext(dom.window as any, async () => {
+		test('each renders empty list correctly', () => {
+			useContext(dom.window as any, () => {
+				const [list] = signal<string[]>([], ListEditor);
 				const parent = document.createElement('ul');
-				const items = signalArray(['a', 'b']);
 
-				const list = items.map((item) => {
+				renderEach(parent, list, (item) => {
 					const li = document.createElement('li');
-					li.textContent = item();
+					li.textContent = item;
 					return li;
 				});
 
-				mountReactiveList(parent, list);
-				expect(parent.querySelectorAll('li').length).toBe(2);
-
-				items.push('c');
-				await new Promise(resolve => setTimeout(resolve, 0));
-
-				const lis = parent.querySelectorAll('li');
-				expect(lis.length).toBe(3);
-				expect(lis[2].textContent).toBe('c');
-			});
-		});
-
-		test('pop removes DOM elements', async () => {
-			await useContext(dom.window as any, async () => {
-				const parent = document.createElement('ul');
-				const items = signalArray(['a', 'b', 'c']);
-
-				const list = items.map((item) => {
-					const li = document.createElement('li');
-					li.textContent = item();
-					return li;
-				});
-
-				mountReactiveList(parent, list);
-				expect(parent.querySelectorAll('li').length).toBe(3);
-
-				items.pop();
-				await new Promise(resolve => setTimeout(resolve, 0));
-
-				const lis = parent.querySelectorAll('li');
-				expect(lis.length).toBe(2);
-				expect(lis[0].textContent).toBe('a');
-				expect(lis[1].textContent).toBe('b');
-			});
-		});
-
-		test('splice removes DOM elements', async () => {
-			await useContext(dom.window as any, async () => {
-				const parent = document.createElement('ul');
-				const items = signalArray(['a', 'b', 'c', 'd']);
-
-				const list = items.map((item) => {
-					const li = document.createElement('li');
-					li.textContent = item();
-					return li;
-				});
-
-				mountReactiveList(parent, list);
-
-				items.splice(1, 2); // Remove 'b' and 'c'
-				await new Promise(resolve => setTimeout(resolve, 0));
-
-				const lis = parent.querySelectorAll('li');
-				expect(lis.length).toBe(2);
-				expect(lis[0].textContent).toBe('a');
-				expect(lis[1].textContent).toBe('d');
-			});
-		});
-
-		test('delete one item then delete another - indexGetter correctness', async () => {
-			// This is the bug we fixed: after deleting 'a', deleting 'b' failed
-			await useContext(dom.window as any, async () => {
-				const parent = document.createElement('ul');
-				const items = signalArray(['a', 'b']);
-
-				const list = items.map((item, index) => {
-					const li = document.createElement('li');
-					const btn = document.createElement('button');
-					btn.textContent = 'x';
-					btn.onclick = () => items.splice(index(), 1);
-					li.appendChild(document.createTextNode(item()));
-					li.appendChild(btn);
-					return li;
-				});
-
-				mountReactiveList(parent, list);
-				expect(parent.querySelectorAll('li').length).toBe(2);
-
-				// Delete 'a' (first item)
-				const firstBtn = parent.querySelector('button')!;
-				firstBtn.click();
-				await new Promise(resolve => setTimeout(resolve, 0));
-
-				expect(parent.querySelectorAll('li').length).toBe(1);
-				expect(items.get()).toEqual(['b']);
-
-				// Delete 'b' (now the only item)
-				const remainingBtn = parent.querySelector('button')!;
-				remainingBtn.click();
-				await new Promise(resolve => setTimeout(resolve, 0));
-
-				expect(parent.querySelectorAll('li').length).toBe(0);
-				expect(items.get()).toEqual([]);
-			});
-		});
-
-		test('duplicate values - delete works correctly', async () => {
-			await useContext(dom.window as any, async () => {
-				const parent = document.createElement('ul');
-				const items = signalArray(['a', 'a', 'b']);
-
-				const list = items.map((item, index) => {
-					const li = document.createElement('li');
-					li.textContent = item();
-					li.dataset.index = String(index());
-					return li;
-				});
-
-				mountReactiveList(parent, list);
-				expect(parent.querySelectorAll('li').length).toBe(3);
-
-				// Remove first 'a'
-				items.splice(0, 1);
-				await new Promise(resolve => setTimeout(resolve, 0));
-
-				const lis = parent.querySelectorAll('li');
-				expect(lis.length).toBe(2);
-				expect(items.get()).toEqual(['a', 'b']);
-			});
-		});
-
-		test('clear all items removes all DOM elements', async () => {
-			await useContext(dom.window as any, async () => {
-				const parent = document.createElement('ul');
-				const items = signalArray(['a', 'b', 'c']);
-
-				const list = items.map((item) => {
-					const li = document.createElement('li');
-					li.textContent = item();
-					return li;
-				});
-
-				mountReactiveList(parent, list);
-				expect(parent.querySelectorAll('li').length).toBe(3);
-
-				items.splice(0, items.length());
-				await new Promise(resolve => setTimeout(resolve, 0));
-
-				expect(parent.querySelectorAll('li').length).toBe(0);
-				expect(items.get()).toEqual([]);
+				expect(parent.children.length).toBe(0);
 			});
 		});
 	});
 
-	describe('Keyed mode (with keyFn)', () => {
-		test('mountReactiveList renders with keys', () => {
+	describe('Push reconciliation', () => {
+		test('push appends single node', () => {
 			useContext(dom.window as any, () => {
+				const [list, , editor] = signal(['a', 'b'], ListEditor);
 				const parent = document.createElement('ul');
-				const items = signalArray(
-					[{ id: 1, name: 'Alice' }, { id: 2, name: 'Bob' }],
-					(item) => item.id
+
+				renderEach(parent, list, (item) => {
+					const li = document.createElement('li');
+					li.textContent = item;
+					return li;
+				});
+
+				editor.push('c');
+				flushExecutionQueue();
+
+				expect(parent.children.length).toBe(3);
+				expect(parent.children[2].textContent).toBe('c');
+			});
+		});
+
+		test('multiple pushes append in order', () => {
+			useContext(dom.window as any, () => {
+				const [list, , editor] = signal(['a'], ListEditor);
+				const parent = document.createElement('ul');
+
+				renderEach(parent, list, (item) => {
+					const li = document.createElement('li');
+					li.textContent = item;
+					return li;
+				});
+
+				editor.push('b');
+				editor.push('c');
+				editor.push('d');
+				flushExecutionQueue();
+
+				expect(parent.children.length).toBe(4);
+				expect(parent.textContent).toBe('abcd');
+			});
+		});
+	});
+
+	describe('Pop reconciliation', () => {
+		test('pop removes last node', () => {
+			useContext(dom.window as any, () => {
+				const [list, , editor] = signal(['a', 'b', 'c'], ListEditor);
+				const parent = document.createElement('ul');
+
+				renderEach(parent, list, (item) => {
+					const li = document.createElement('li');
+					li.textContent = item;
+					return li;
+				});
+
+				editor.pop();
+				flushExecutionQueue();
+
+				expect(parent.children.length).toBe(2);
+				expect(parent.textContent).toBe('ab');
+			});
+		});
+
+		test('pop multiple removes from end', () => {
+			useContext(dom.window as any, () => {
+				const [list, , editor] = signal(['a', 'b', 'c', 'd'], ListEditor);
+				const parent = document.createElement('ul');
+
+				renderEach(parent, list, (item) => {
+					const li = document.createElement('li');
+					li.textContent = item;
+					return li;
+				});
+
+				editor.pop(2);
+				flushExecutionQueue();
+
+				expect(parent.children.length).toBe(2);
+				expect(parent.textContent).toBe('ab');
+			});
+		});
+	});
+
+	describe('Insert reconciliation', () => {
+		test('insert adds node at correct position', () => {
+			useContext(dom.window as any, () => {
+				const [list, , editor] = signal(['a', 'c'], ListEditor);
+				const parent = document.createElement('ul');
+
+				renderEach(parent, list, (item) => {
+					const li = document.createElement('li');
+					li.textContent = item;
+					return li;
+				});
+
+				editor.insert(1, 'b');
+				flushExecutionQueue();
+
+				expect(parent.children.length).toBe(3);
+				expect(parent.textContent).toBe('abc');
+			});
+		});
+
+		test('insert at beginning', () => {
+			useContext(dom.window as any, () => {
+				const [list, , editor] = signal(['b', 'c'], ListEditor);
+				const parent = document.createElement('ul');
+
+				renderEach(parent, list, (item) => {
+					const li = document.createElement('li');
+					li.textContent = item;
+					return li;
+				});
+
+				editor.insert(0, 'a');
+				flushExecutionQueue();
+
+				expect(parent.textContent).toBe('abc');
+			});
+		});
+
+		test('insert at end', () => {
+			useContext(dom.window as any, () => {
+				const [list, , editor] = signal(['a', 'b'], ListEditor);
+				const parent = document.createElement('ul');
+
+				renderEach(parent, list, (item) => {
+					const li = document.createElement('li');
+					li.textContent = item;
+					return li;
+				});
+
+				editor.insert(2, 'c');
+				flushExecutionQueue();
+
+				expect(parent.textContent).toBe('abc');
+			});
+		});
+	});
+
+	describe('Remove reconciliation', () => {
+		test('remove deletes node at index', () => {
+			useContext(dom.window as any, () => {
+				const [list, , editor] = signal(['a', 'b', 'c'], ListEditor);
+				const parent = document.createElement('ul');
+
+				renderEach(parent, list, (item) => {
+					const li = document.createElement('li');
+					li.textContent = item;
+					return li;
+				});
+
+				editor.remove(1, 1);
+				flushExecutionQueue();
+
+				expect(parent.children.length).toBe(2);
+				expect(parent.textContent).toBe('ac');
+			});
+		});
+
+		test('remove multiple consecutive nodes', () => {
+			useContext(dom.window as any, () => {
+				const [list, , editor] = signal(['a', 'b', 'c', 'd', 'e'], ListEditor);
+				const parent = document.createElement('ul');
+
+				renderEach(parent, list, (item) => {
+					const li = document.createElement('li');
+					li.textContent = item;
+					return li;
+				});
+
+				editor.remove(1, 3);
+				flushExecutionQueue();
+
+				expect(parent.children.length).toBe(2);
+				expect(parent.textContent).toBe('ae');
+			});
+		});
+
+		test('remove first node', () => {
+			useContext(dom.window as any, () => {
+				const [list, , editor] = signal(['a', 'b', 'c'], ListEditor);
+				const parent = document.createElement('ul');
+
+				renderEach(parent, list, (item) => {
+					const li = document.createElement('li');
+					li.textContent = item;
+					return li;
+				});
+
+				editor.remove(0, 1);
+				flushExecutionQueue();
+
+				expect(parent.textContent).toBe('bc');
+			});
+		});
+
+		test('remove last node', () => {
+			useContext(dom.window as any, () => {
+				const [list, , editor] = signal(['a', 'b', 'c'], ListEditor);
+				const parent = document.createElement('ul');
+
+				renderEach(parent, list, (item) => {
+					const li = document.createElement('li');
+					li.textContent = item;
+					return li;
+				});
+
+				editor.remove(2, 1);
+				flushExecutionQueue();
+
+				expect(parent.textContent).toBe('ab');
+			});
+		});
+	});
+
+	describe('Update reconciliation', () => {
+		test('update replaces node content', () => {
+			useContext(dom.window as any, () => {
+				const [list, , editor] = signal(['a', 'b', 'c'], ListEditor);
+				const parent = document.createElement('ul');
+
+				renderEach(parent, list, (item) => {
+					const li = document.createElement('li');
+					li.textContent = item;
+					return li;
+				});
+
+				editor.update(1, 'B');
+				flushExecutionQueue();
+
+				expect(parent.children.length).toBe(3);
+				expect(parent.textContent).toBe('aBc');
+			});
+		});
+
+		test('update preserves node order', () => {
+			useContext(dom.window as any, () => {
+				const [list, , editor] = signal(
+					[{ id: 1, v: 'a' }, { id: 2, v: 'b' }, { id: 3, v: 'c' }],
+					ListEditor,
 				);
-
-				const list = items.map((item) => {
-					const li = document.createElement('li');
-					li.textContent = item().name;
-					return li;
-				});
-
-				mountReactiveList(parent, list);
-
-				const lis = parent.querySelectorAll('li');
-				expect(lis.length).toBe(2);
-				expect(lis[0].textContent).toBe('Alice');
-				expect(lis[1].textContent).toBe('Bob');
-			});
-		});
-
-		test('keyed reorder preserves DOM nodes', async () => {
-			await useContext(dom.window as any, async () => {
 				const parent = document.createElement('ul');
-				const items = signalArray(
-					[{ id: 1, name: 'Alice' }, { id: 2, name: 'Bob' }, { id: 3, name: 'Charlie' }],
-					(item) => item.id
-				);
 
-				const list = items.map((item) => {
+				renderEach(parent, list, (item) => {
 					const li = document.createElement('li');
-					li.textContent = item().name;
+					li.dataset.id = String(item.id);
+					li.textContent = item.v;
 					return li;
 				});
 
-				mountReactiveList(parent, list);
+				editor.update(0, { id: 1, v: 'A' });
+				flushExecutionQueue();
 
-				const lisBefore = parent.querySelectorAll('li');
-				expect(lisBefore[0].textContent).toBe('Alice');
-				expect(lisBefore[1].textContent).toBe('Bob');
-				expect(lisBefore[2].textContent).toBe('Charlie');
-
-				// Move first item to end
-				const first = items.get()[0];
-				items.splice(0, 1);
-				items.push(first);
-				await new Promise(resolve => setTimeout(resolve, 0));
-
-				const lisAfter = parent.querySelectorAll('li');
-				expect(lisAfter.length).toBe(3);
-				expect(lisAfter[0].textContent).toBe('Bob');
-				expect(lisAfter[1].textContent).toBe('Charlie');
-				expect(lisAfter[2].textContent).toBe('Alice');
+				expect(parent.children[0].dataset.id).toBe('1');
+				expect(parent.children[0].textContent).toBe('A');
+				expect(parent.children[1].dataset.id).toBe('2');
+				expect(parent.children[2].dataset.id).toBe('3');
 			});
 		});
+	});
 
-		test('keyed delete preserves other DOM nodes', async () => {
-			await useContext(dom.window as any, async () => {
+	describe('Full replace reconciliation', () => {
+		test('full replace rebuilds all nodes', () => {
+			useContext(dom.window as any, () => {
+				const [list, setList] = signal(['a', 'b', 'c'], ListEditor);
 				const parent = document.createElement('ul');
-				const items = signalArray(
-					[{ id: 1, name: 'a' }, { id: 2, name: 'b' }, { id: 3, name: 'c' }],
-					(item) => item.id
-				);
 
-				const list = items.map((item) => {
+				renderEach(parent, list, (item) => {
 					const li = document.createElement('li');
-					li.textContent = item().name;
+					li.textContent = item;
 					return li;
 				});
 
-				mountReactiveList(parent, list);
+				setList(['x', 'y']);
+				flushExecutionQueue();
 
-				// Delete middle item
-				items.splice(1, 1);
-				await new Promise(resolve => setTimeout(resolve, 0));
-
-				const lis = parent.querySelectorAll('li');
-				expect(lis.length).toBe(2);
-				expect(lis[0].textContent).toBe('a');
-				expect(lis[1].textContent).toBe('c');
+				expect(parent.children.length).toBe(2);
+				expect(parent.textContent).toBe('xy');
 			});
 		});
-	});
-});
 
-describe('SignalArray API', () => {
-	describe('Basic operations', () => {
-		test('Create empty array', () => {
+		test('full replace from empty to items', () => {
 			useContext(dom.window as any, () => {
-				const arr = signalArray<number>([]);
-				expect(arr.get()).toEqual([]);
-				expect(arr.length()).toBe(0);
-			});
-		});
+				const [list, setList] = signal<string[]>([], ListEditor);
+				const parent = document.createElement('ul');
 
-		test('Create array with initial values', () => {
-			useContext(dom.window as any, () => {
-				const arr = signalArray([1, 2, 3]);
-				expect(arr.get()).toEqual([1, 2, 3]);
-				expect(arr.length()).toBe(3);
-			});
-		});
-
-		test('at() returns correct value', () => {
-			useContext(dom.window as any, () => {
-				const arr = signalArray(['a', 'b', 'c']);
-				expect(arr.at(0)).toBe('a');
-				expect(arr.at(1)).toBe('b');
-				expect(arr.at(2)).toBe('c');
-			});
-		});
-
-		test('set() updates value at index', () => {
-			useContext(dom.window as any, () => {
-				const arr = signalArray([1, 2, 3]);
-				arr.set(1, 20);
-				expect(arr.get()).toEqual([1, 20, 3]);
-			});
-		});
-
-		test('Iterator works', () => {
-			useContext(dom.window as any, () => {
-				const arr = signalArray([1, 2, 3]);
-				const items: number[] = [];
-				for (const item of arr) {
-					items.push(item);
-				}
-				expect(items).toEqual([1, 2, 3]);
-			});
-		});
-	});
-
-	describe('Mutation methods', () => {
-		test('push() adds items and returns new length', () => {
-			useContext(dom.window as any, () => {
-				const arr = signalArray([1, 2]);
-				const newLength = arr.push(3, 4);
-				expect(arr.get()).toEqual([1, 2, 3, 4]);
-				expect(newLength).toBe(4);
-				expect(arr.length()).toBe(4);
-			});
-		});
-
-		test('pop() removes and returns last item', () => {
-			useContext(dom.window as any, () => {
-				const arr = signalArray([1, 2, 3]);
-				const removed = arr.pop();
-				expect(removed).toBe(3);
-				expect(arr.get()).toEqual([1, 2]);
-			});
-		});
-
-		test('pop() on empty array returns undefined', () => {
-			useContext(dom.window as any, () => {
-				const arr = signalArray<number>([]);
-				expect(arr.pop()).toBeUndefined();
-			});
-		});
-
-		test('shift() removes and returns first item', () => {
-			useContext(dom.window as any, () => {
-				const arr = signalArray([1, 2, 3]);
-				const removed = arr.shift();
-				expect(removed).toBe(1);
-				expect(arr.get()).toEqual([2, 3]);
-			});
-		});
-
-		test('unshift() adds items to beginning', () => {
-			useContext(dom.window as any, () => {
-				const arr = signalArray([3, 4]);
-				const newLength = arr.unshift(1, 2);
-				expect(arr.get()).toEqual([1, 2, 3, 4]);
-				expect(newLength).toBe(4);
-			});
-		});
-
-		test('splice() removes and returns removed items', () => {
-			useContext(dom.window as any, () => {
-				const arr = signalArray([1, 2, 3, 4, 5]);
-				const removed = arr.splice(1, 2);
-				expect(removed).toEqual([2, 3]);
-				expect(arr.get()).toEqual([1, 4, 5]);
-			});
-		});
-
-		test('splice() inserts items at index', () => {
-			useContext(dom.window as any, () => {
-				const arr = signalArray([1, 5]);
-				arr.splice(1, 0, 2, 3, 4);
-				expect(arr.get()).toEqual([1, 2, 3, 4, 5]);
-			});
-		});
-
-		test('splice() replaces items', () => {
-			useContext(dom.window as any, () => {
-				const arr = signalArray([1, 2, 3]);
-				const removed = arr.splice(1, 1, 20);
-				expect(removed).toEqual([2]);
-				expect(arr.get()).toEqual([1, 20, 3]);
-			});
-		});
-	});
-
-	describe('Structure change tracking', () => {
-		test('length() tracks changes', async () => {
-			await useContext(dom.window as any, async () => {
-				const arr = signalArray([1, 2, 3]);
-				let length = 0;
-
-				const dispose = effect(() => {
-					length = arr.length();
+				renderEach(parent, list, (item) => {
+					const li = document.createElement('li');
+					li.textContent = item;
+					return li;
 				});
 
-				expect(length).toBe(3);
+				setList(['a', 'b']);
+				flushExecutionQueue();
 
-				arr.push(4);
-				await new Promise(resolve => setTimeout(resolve, 0));
-				expect(length).toBe(4);
-
-				arr.pop();
-				await new Promise(resolve => setTimeout(resolve, 0));
-				expect(length).toBe(3);
-
-				dispose();
+				expect(parent.children.length).toBe(2);
 			});
 		});
 
-		test('get() returns independent snapshot', () => {
+		test('full replace from items to empty', () => {
 			useContext(dom.window as any, () => {
-				const arr = signalArray([1, 2, 3]);
-				const snapshot = arr.get();
+				const [list, setList] = signal(['a', 'b'], ListEditor);
+				const parent = document.createElement('ul');
 
-				arr.push(4);
-				expect(snapshot).toEqual([1, 2, 3]); // Unchanged
-				expect(arr.get()).toEqual([1, 2, 3, 4]);
+				renderEach(parent, list, (item) => {
+					const li = document.createElement('li');
+					li.textContent = item;
+					return li;
+				});
+
+				setList([]);
+				flushExecutionQueue();
+
+				expect(parent.children.length).toBe(0);
 			});
 		});
 	});
 
-	describe('Key function', () => {
-		test('getKey returns index by default', () => {
+	describe('Mixed operations', () => {
+		test('push then update', () => {
 			useContext(dom.window as any, () => {
-				const arr = signalArray([10, 20, 30]);
-				expect(arr._getKey(0)).toBe(0);
-				expect(arr._getKey(1)).toBe(1);
-				expect(arr._getKey(2)).toBe(2);
+				const [list, , editor] = signal(['a'], ListEditor);
+				const parent = document.createElement('ul');
+
+				renderEach(parent, list, (item) => {
+					const li = document.createElement('li');
+					li.textContent = item;
+					return li;
+				});
+
+				editor.push('b');
+				flushExecutionQueue();
+				editor.update(0, 'A');
+				flushExecutionQueue();
+
+				expect(parent.textContent).toBe('Ab');
 			});
 		});
 
-		test('getKey returns custom key', () => {
+		test('insert then remove', () => {
 			useContext(dom.window as any, () => {
-				const arr = signalArray(
-					[{ id: 1, name: 'a' }, { id: 2, name: 'b' }],
-					(item) => item.id
-				);
-				expect(arr._getKey(0)).toBe(1);
-				expect(arr._getKey(1)).toBe(2);
+				const [list, , editor] = signal(['a', 'c'], ListEditor);
+				const parent = document.createElement('ul');
+
+				renderEach(parent, list, (item) => {
+					const li = document.createElement('li');
+					li.textContent = item;
+					return li;
+				});
+
+				editor.insert(1, 'b');
+				flushExecutionQueue();
+				editor.remove(0, 1);
+				flushExecutionQueue();
+
+				expect(parent.textContent).toBe('bc');
 			});
 		});
 
-		test('hasKeyFn returns correct value', () => {
+		test('pop then push', () => {
 			useContext(dom.window as any, () => {
-				expect(signalArray([1, 2, 3]).hasKeyFn()).toBe(false);
-				expect(signalArray([1, 2, 3], (x) => x).hasKeyFn()).toBe(true);
+				const [list, , editor] = signal(['a', 'b', 'c'], ListEditor);
+				const parent = document.createElement('ul');
+
+				renderEach(parent, list, (item) => {
+					const li = document.createElement('li');
+					li.textContent = item;
+					return li;
+				});
+
+				editor.pop();
+				flushExecutionQueue();
+				editor.push('d');
+				flushExecutionQueue();
+
+				expect(parent.textContent).toBe('abd');
+			});
+		});
+
+		test('complex sequence: push, update, remove, insert', () => {
+			useContext(dom.window as any, () => {
+				const [list, , editor] = signal(['a'], ListEditor);
+				const parent = document.createElement('ul');
+
+				renderEach(parent, list, (item) => {
+					const li = document.createElement('li');
+					li.textContent = item;
+					return li;
+				});
+
+				editor.push('b');
+				flushExecutionQueue();
+				editor.push('c');
+				flushExecutionQueue();
+				editor.update(1, 'B');
+				flushExecutionQueue();
+				editor.remove(0, 1);
+				flushExecutionQueue();
+				editor.insert(1, 'X');
+				flushExecutionQueue();
+
+				expect(parent.textContent).toBe('BXc');
 			});
 		});
 	});

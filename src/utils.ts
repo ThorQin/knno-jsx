@@ -10,6 +10,7 @@ import {
 	removeScopeElements,
 	track,
 	updateDOM,
+	type RenderCtx,
 } from './signal.js';
 
 import type {
@@ -73,8 +74,13 @@ export function setCSS(element: BaseElement, object: CSSStyle | string) {
 export function appendAll(parent: ParentNode, children: ChildType | ChildType[] | undefined) {
 	if (children === undefined || children === null || typeof children === 'boolean') return;
 	if (typeof children === 'function') {
-		// 追踪函数：创建响应式订阅并挂载子节点
-		updateDOM(...track(parent as Element, children as () => unknown));
+		const [sub, result, skipUpdateDOM] = track(
+			parent as Element,
+			children as (ctx?: RenderCtx) => unknown,
+		);
+		if (!skipUpdateDOM) {
+			updateDOM(sub, result);
+		}
 	} else if (typeof children === 'string' || isNode(children)) {
 		parent.append(children as string | Node);
 	} else if (isIterable(children)) {

@@ -1,25 +1,31 @@
 /** @vitest-environment jsdom */
 import { describe, expect, test } from 'vitest';
-import { signalArray } from '../src/array-signal.js';
-import { signal, effect } from '../src/signal.js';
+import { signal, pushOwner, popOwner, flushExecutionQueue, track } from '../src/signal.js';
+import { ListEditor, each } from '../src/list-manager.js';
 import { useContext } from '../src/context-node.js';
 
 const { JSDOM } = require('jsdom');
 const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', { url: 'http://localhost' });
 
-describe('Integration Tests', () => {
-	describe('Reactive list rendering', () => {
-		test('Render list from signal array', () => {
+function renderEach<T>(parent: Element, getter: () => T[], renderItem: (item: T, index: number, oldNode?: Node) => Node): void {
+	pushOwner(parent);
+	const renderFn = each(getter, renderItem);
+	track(parent, renderFn);
+	popOwner();
+}
+
+describe('Integration - signal + ListEditor + each', () => {
+	describe('Basic list rendering', () => {
+		test('Render list from signal with ListEditor', () => {
 			useContext(dom.window as any, () => {
-				const items = signalArray(['Apple', 'Banana', 'Cherry']);
+				const [list, , editor] = signal(['Apple', 'Banana', 'Cherry'], ListEditor);
 				const ul = document.createElement('ul');
 
-				// Simulate rendering
-				for (let i = 0; i < items.length(); i++) {
+				renderEach(ul, list, (item) => {
 					const li = document.createElement('li');
-					li.textContent = items.at(i);
-					ul.appendChild(li);
-				}
+					li.textContent = item;
+					return li;
+				});
 
 				expect(ul.children.length).toBe(3);
 				expect(ul.children[0].textContent).toBe('Apple');
@@ -28,341 +34,234 @@ describe('Integration Tests', () => {
 			});
 		});
 
-		test('Add item to list', () => {
+		test('Push adds element to DOM', () => {
 			useContext(dom.window as any, () => {
-				const items = signalArray(['Apple', 'Banana']);
+				const [list, , editor] = signal(['Apple', 'Banana'], ListEditor);
 				const ul = document.createElement('ul');
 
-				// Initial render
-				for (let i = 0; i < items.length(); i++) {
+				renderEach(ul, list, (item) => {
 					const li = document.createElement('li');
-					li.textContent = items.at(i);
-					ul.appendChild(li);
-				}
+					li.textContent = item;
+					return li;
+				});
 
-				expect(ul.children.length).toBe(2);
-
-				// Add item
-				items.push('Cherry');
-
-				// Re-render (simulated)
-				ul.innerHTML = '';
-				for (let i = 0; i < items.length(); i++) {
-					const li = document.createElement('li');
-					li.textContent = items.at(i);
-					ul.appendChild(li);
-				}
+				editor.push('Cherry');
+				flushExecutionQueue();
 
 				expect(ul.children.length).toBe(3);
 				expect(ul.children[2].textContent).toBe('Cherry');
 			});
 		});
 
-		test('Remove item from list', () => {
+		test('Remove removes element from DOM', () => {
 			useContext(dom.window as any, () => {
-				const items = signalArray(['Apple', 'Banana', 'Cherry']);
+				const [list, , editor] = signal(['Apple', 'Banana', 'Cherry'], ListEditor);
 				const ul = document.createElement('ul');
 
-				// Initial render
-				for (let i = 0; i < items.length(); i++) {
+				renderEach(ul, list, (item) => {
 					const li = document.createElement('li');
-					li.textContent = items.at(i);
-					ul.appendChild(li);
-				}
+					li.textContent = item;
+					return li;
+				});
 
-				// Remove middle item
-				items.splice(1, 1);
-
-				// Re-render (simulated)
-				ul.innerHTML = '';
-				for (let i = 0; i < items.length(); i++) {
-					const li = document.createElement('li');
-					li.textContent = items.at(i);
-					ul.appendChild(li);
-				}
+				editor.remove(1, 1);
+				flushExecutionQueue();
 
 				expect(ul.children.length).toBe(2);
 				expect(ul.children[0].textContent).toBe('Apple');
 				expect(ul.children[1].textContent).toBe('Cherry');
 			});
 		});
-	});
 
-	describe('Signal-driven DOM updates', () => {
-		test('Text content updates with signal', async () => {
-			await useContext(dom.window as any, async () => {
-				const [text, setText] = signal('Hello');
-				const div = document.createElement('div');
+		test('Update replaces element in DOM', () => {
+			useContext(dom.window as any, () => {
+				const [list, , editor] = signal(['Apple', 'Banana', 'Cherry'], ListEditor);
+				const ul = document.createElement('ul');
 
-				// Simulate reactive binding
-				effect(() => {
-					div.textContent = text();
+				renderEach(ul, list, (item) => {
+					const li = document.createElement('li');
+					li.textContent = item;
+					return li;
 				});
 
-				expect(div.textContent).toBe('Hello');
+				editor.update(1, 'Blueberry');
+				flushExecutionQueue();
 
-				setText('World');
-				await new Promise(resolve => setTimeout(resolve, 0));
-
-				expect(div.textContent).toBe('World');
+				expect(ul.children.length).toBe(3);
+				expect(ul.children[1].textContent).toBe('Blueberry');
 			});
 		});
 
-		test('Class name updates with signal', async () => {
-			await useContext(dom.window as any, async () => {
-				const [isActive, setIsActive] = signal(false);
-				const div = document.createElement('div');
+		test('Pop removes last element from DOM', () => {
+			useContext(dom.window as any, () => {
+				const [list, , editor] = signal(['Apple', 'Banana', 'Cherry'], ListEditor);
+				const ul = document.createElement('ul');
 
-				effect(() => {
-					div.className = isActive() ? 'active' : 'inactive';
+				renderEach(ul, list, (item) => {
+					const li = document.createElement('li');
+					li.textContent = item;
+					return li;
 				});
 
-				expect(div.className).toBe('inactive');
+				editor.pop();
+				flushExecutionQueue();
 
-				setIsActive(true);
-				await new Promise(resolve => setTimeout(resolve, 0));
-
-				expect(div.className).toBe('active');
+				expect(ul.children.length).toBe(2);
+				expect(ul.children[1].textContent).toBe('Banana');
 			});
 		});
 
-		test('Style updates with signal', async () => {
-			await useContext(dom.window as any, async () => {
-				const [color, setColor] = signal('red');
-				const div = document.createElement('div');
+		test('Insert adds element at specific index', () => {
+			useContext(dom.window as any, () => {
+				const [list, , editor] = signal(['Apple', 'Cherry'], ListEditor);
+				const ul = document.createElement('ul');
 
-				effect(() => {
-					div.style.color = color();
+				renderEach(ul, list, (item) => {
+					const li = document.createElement('li');
+					li.textContent = item;
+					return li;
 				});
 
-				expect(div.style.color).toBe('red');
+				editor.insert(1, 'Banana');
+				flushExecutionQueue();
 
-				setColor('blue');
-				await new Promise(resolve => setTimeout(resolve, 0));
-
-				expect(div.style.color).toBe('blue');
-			});
-		});
-
-		test('Attribute updates with signal', async () => {
-			await useContext(dom.window as any, async () => {
-				const [href, setHref] = signal('/home');
-				const a = document.createElement('a');
-
-				effect(() => {
-					a.setAttribute('href', href());
-				});
-
-				expect(a.getAttribute('href')).toBe('/home');
-
-				setHref('/about');
-				await new Promise(resolve => setTimeout(resolve, 0));
-
-				expect(a.getAttribute('href')).toBe('/about');
+				expect(ul.children.length).toBe(3);
+				expect(ul.children[0].textContent).toBe('Apple');
+				expect(ul.children[1].textContent).toBe('Banana');
+				expect(ul.children[2].textContent).toBe('Cherry');
 			});
 		});
 	});
 
-	describe('Conditional rendering', () => {
-		test('Show/hide element based on signal', async () => {
-			await useContext(dom.window as any, async () => {
-				const [isVisible, setIsVisible] = signal(true);
-				const container = document.createElement('div');
+	describe('Multiple operations', () => {
+		test('Push then remove maintains correct DOM', () => {
+			useContext(dom.window as any, () => {
+				const [list, , editor] = signal(['A', 'B'], ListEditor);
+				const ul = document.createElement('ul');
 
-				effect(() => {
-					container.innerHTML = '';
-					if (isVisible()) {
-						const span = document.createElement('span');
-						span.textContent = 'Visible';
-						container.appendChild(span);
-					}
+				renderEach(ul, list, (item) => {
+					const li = document.createElement('li');
+					li.textContent = item;
+					return li;
 				});
 
-				expect(container.children.length).toBe(1);
-				expect(container.textContent).toBe('Visible');
+				editor.push('C');
+				flushExecutionQueue();
+				expect(ul.children.length).toBe(3);
 
-				setIsVisible(false);
-				await new Promise(resolve => setTimeout(resolve, 0));
-
-				expect(container.children.length).toBe(0);
-				expect(container.textContent).toBe('');
+				editor.remove(0, 1);
+				flushExecutionQueue();
+				expect(ul.children.length).toBe(2);
+				expect(ul.children[0].textContent).toBe('B');
+				expect(ul.children[1].textContent).toBe('C');
 			});
 		});
 
-		test('Toggle between elements', async () => {
-			await useContext(dom.window as any, async () => {
-				const [mode, setMode] = signal<'a' | 'b'>('a');
-				const container = document.createElement('div');
+		test('Multiple pushes batch correctly', () => {
+			useContext(dom.window as any, () => {
+				const [list, , editor] = signal(['A'], ListEditor);
+				const ul = document.createElement('ul');
 
-				effect(() => {
-					container.innerHTML = '';
-					const div = document.createElement('div');
-					div.textContent = mode() === 'a' ? 'Mode A' : 'Mode B';
-					container.appendChild(div);
+				renderEach(ul, list, (item) => {
+					const li = document.createElement('li');
+					li.textContent = item;
+					return li;
 				});
 
-				expect(container.textContent).toBe('Mode A');
+				editor.push('B');
+				editor.push('C');
+				editor.push('D');
+				flushExecutionQueue();
 
-				setMode('b');
-				await new Promise(resolve => setTimeout(resolve, 0));
+				expect(ul.children.length).toBe(4);
+				expect(ul.children[0].textContent).toBe('A');
+				expect(ul.children[1].textContent).toBe('B');
+				expect(ul.children[2].textContent).toBe('C');
+				expect(ul.children[3].textContent).toBe('D');
+			});
+		});
 
-				expect(container.textContent).toBe('Mode B');
+		test('Full replace via setter triggers rebuild', () => {
+			useContext(dom.window as any, () => {
+				const [list, setList] = signal(['A', 'B', 'C'], ListEditor);
+				const ul = document.createElement('ul');
+
+				renderEach(ul, list, (item) => {
+					const li = document.createElement('li');
+					li.textContent = item;
+					return li;
+				});
+
+				setList(['X', 'Y']);
+				flushExecutionQueue();
+
+				expect(ul.children.length).toBe(2);
+				expect(ul.children[0].textContent).toBe('X');
+				expect(ul.children[1].textContent).toBe('Y');
 			});
 		});
 	});
 
-	describe('List operations with delete simulation', () => {
-		test('Delete items sequentially', () => {
+	describe('Complex items', () => {
+		test('List of objects with update', () => {
 			useContext(dom.window as any, () => {
-				const items = signalArray(['a', 'b', 'c', 'd', 'e']);
+				type Item = { id: number; name: string };
+				const [list, , editor] = signal<Item>(
+					[{ id: 1, name: 'Alice' }, { id: 2, name: 'Bob' }],
+					ListEditor,
+				);
+				const ul = document.createElement('ul');
 
-				// Delete from end
-				while (items.length() > 0) {
-					items.pop();
-				}
-
-				expect(items.get()).toEqual([]);
-				expect(items.length()).toBe(0);
-			});
-		});
-
-		test('Delete items by index', () => {
-			useContext(dom.window as any, () => {
-				const items = signalArray(['a', 'b', 'c', 'd', 'e']);
-
-				// Delete 'c' (index 2)
-				items.splice(2, 1);
-				expect(items.get()).toEqual(['a', 'b', 'd', 'e']);
-
-				// Delete 'a' (index 0)
-				items.splice(0, 1);
-				expect(items.get()).toEqual(['b', 'd', 'e']);
-			});
-		});
-
-		test('Delete duplicate items', () => {
-			useContext(dom.window as any, () => {
-				const items = signalArray(['a', 'a', 'b', 'b', 'c']);
-
-				// Remove one 'a'
-				const idx = items.get().indexOf('a');
-				items.splice(idx, 1);
-				expect(items.get()).toEqual(['a', 'b', 'b', 'c']);
-
-				// Remove one 'b'
-				const idx2 = items.get().indexOf('b');
-				items.splice(idx2, 1);
-				expect(items.get()).toEqual(['a', 'b', 'c']);
-			});
-		});
-
-		test('Delete and add items', () => {
-			useContext(dom.window as any, () => {
-				const items = signalArray(['a', 'b']);
-
-				// Delete 'a'
-				items.splice(0, 1);
-				expect(items.get()).toEqual(['b']);
-
-				// Add 'c'
-				items.push('c');
-				expect(items.get()).toEqual(['b', 'c']);
-
-				// Delete 'b'
-				items.splice(0, 1);
-				expect(items.get()).toEqual(['c']);
-
-				// Add 'a' again
-				items.push('a');
-				expect(items.get()).toEqual(['c', 'a']);
-			});
-		});
-
-		test('Clear and repopulate', () => {
-			useContext(dom.window as any, () => {
-				const items = signalArray([1, 2, 3, 4, 5]);
-
-				// Clear
-				items.splice(0, items.length());
-				expect(items.get()).toEqual([]);
-
-				// Repopulate
-				items.push(10, 20, 30);
-				expect(items.get()).toEqual([10, 20, 30]);
-			});
-		});
-	});
-
-	describe('Complex scenarios', () => {
-		test('Todo list simulation', () => {
-			useContext(dom.window as any, () => {
-				interface Todo {
-					id: number;
-					text: string;
-					done: boolean;
-				}
-
-				const todos = signalArray<Todo>([], (t) => t.id);
-				let nextId = 1;
-
-				// Add todos
-				todos.push({ id: nextId++, text: 'Buy groceries', done: false });
-				todos.push({ id: nextId++, text: 'Clean house', done: false });
-				todos.push({ id: nextId++, text: 'Write code', done: true });
-
-				expect(todos.length()).toBe(3);
-
-				// Mark first as done
-				todos.set(0, { ...todos.at(0), done: true });
-				expect(todos.at(0).done).toBe(true);
-
-				// Remove completed
-				const remaining = todos.get().filter(t => !t.done);
-				todos.splice(0, todos.length(), ...remaining);
-				expect(todos.length()).toBe(1);
-				expect(todos.at(0).text).toBe('Clean house');
-			});
-		});
-
-		test('Counter with reactive display', async () => {
-			await useContext(dom.window as any, async () => {
-				const [count, setCount] = signal(0);
-				const display = document.createElement('span');
-
-				effect(() => {
-					display.textContent = String(count());
+				renderEach(ul, list, (item) => {
+					const li = document.createElement('li');
+					li.textContent = `${item.id}: ${item.name}`;
+					return li;
 				});
 
-				expect(display.textContent).toBe('0');
+				editor.update(1, { id: 2, name: 'Bobby' });
+				flushExecutionQueue();
 
-				// Increment
-				for (let i = 0; i < 5; i++) {
-					setCount(count() + 1);
-					await new Promise(resolve => setTimeout(resolve, 0));
-				}
-
-				expect(display.textContent).toBe('5');
+				expect(ul.children[1].textContent).toBe('2: Bobby');
 			});
 		});
 
-		test('Dynamic list with filtering', () => {
+		test('Pop multiple items', () => {
 			useContext(dom.window as any, () => {
-				const items = signalArray(['apple', 'banana', 'cherry', 'avocado', 'blueberry']);
-				const [filter, setFilter] = signal('a');
+				const [list, , editor] = signal(['A', 'B', 'C', 'D'], ListEditor);
+				const ul = document.createElement('ul');
 
-				// Simulate filtered rendering
-				const renderFiltered = () => {
-					const f = filter();
-					return items.get().filter(item => item.startsWith(f));
-				};
+				renderEach(ul, list, (item) => {
+					const li = document.createElement('li');
+					li.textContent = item;
+					return li;
+				});
 
-				expect(renderFiltered()).toEqual(['apple', 'avocado']);
+				editor.pop(2);
+				flushExecutionQueue();
 
-				setFilter('b');
-				expect(renderFiltered()).toEqual(['banana', 'blueberry']);
+				expect(ul.children.length).toBe(2);
+				expect(ul.children[0].textContent).toBe('A');
+				expect(ul.children[1].textContent).toBe('B');
+			});
+		});
 
-				setFilter('c');
-				expect(renderFiltered()).toEqual(['cherry']);
+		test('Remove multiple items', () => {
+			useContext(dom.window as any, () => {
+				const [list, , editor] = signal(['A', 'B', 'C', 'D', 'E'], ListEditor);
+				const ul = document.createElement('ul');
+
+				renderEach(ul, list, (item) => {
+					const li = document.createElement('li');
+					li.textContent = item;
+					return li;
+				});
+
+				editor.remove(1, 3);
+				flushExecutionQueue();
+
+				expect(ul.children.length).toBe(2);
+				expect(ul.children[0].textContent).toBe('A');
+				expect(ul.children[1].textContent).toBe('E');
 			});
 		});
 	});

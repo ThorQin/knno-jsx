@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { describe, expect, test } from 'vitest';
-import { signal, effect, createBind, executeRun, mountBind, cleanupBindTree, isSignalGetter, subscribeSignal } from '../src/signal.js';
+import { signal, effect, track, updateDOM, destroySubscription, getPendingCount, isScheduled, pushOwner, popOwner, flushExecutionQueue } from '../src/signal.js';
 import { useContext } from '../src/context-node.js';
 
 const { JSDOM } = require('jsdom');
@@ -29,52 +29,87 @@ describe('Signal', () => {
 		});
 	});
 
-	test('Signal notifies subscribers on value change', () => {
+	test('Signal notifies subscribers on value change', async () => {
 		useContext(dom.window as any, () => {
+			const parent = document.createElement('div');
 			const [getter, setter] = signal(5);
 			let notified = false;
-			const unsub = subscribeSignal(getter, () => { notified = true; });
+
+			pushOwner(parent);
+			effect(() => {
+				getter();
+				notified = true;
+			});
+			popOwner();
+
+			expect(notified).toBe(true);
+			notified = false;
 
 			setter(10);
+			flushExecutionQueue();
+
 			expect(notified).toBe(true);
-			unsub();
 		});
 	});
 
-	test('Signal does NOT notify subscribers when setting same value', () => {
+	test('Signal does NOT notify subscribers when setting same value', async () => {
 		useContext(dom.window as any, () => {
+			const parent = document.createElement('div');
 			const [getter, setter] = signal(5);
 			let notifyCount = 0;
-			const unsub = subscribeSignal(getter, () => { notifyCount++; });
+
+			pushOwner(parent);
+			effect(() => {
+				getter();
+				notifyCount++;
+			});
+			popOwner();
+
+			expect(notifyCount).toBe(1);
 
 			setter(5); // Same value
-			expect(notifyCount).toBe(0);
+			flushExecutionQueue();
+
+			expect(notifyCount).toBe(1);
 
 			setter(10); // Different value
-			expect(notifyCount).toBe(1);
+			flushExecutionQueue();
+
+			expect(notifyCount).toBe(2);
 
 			setter(10); // Same again
-			expect(notifyCount).toBe(1);
+			flushExecutionQueue();
 
-			unsub();
+			expect(notifyCount).toBe(2);
 		});
 	});
 
-	test('Signal with object uses reference equality', () => {
+	test('Signal with object uses reference equality', async () => {
 		useContext(dom.window as any, () => {
+			const parent = document.createElement('div');
 			const obj = { a: 1 };
 			const [getter, setter] = signal(obj);
 			let notifyCount = 0;
-			const unsub = subscribeSignal(getter, () => { notifyCount++; });
+
+			pushOwner(parent);
+			effect(() => {
+				getter();
+				notifyCount++;
+			});
+			popOwner();
+
+			expect(notifyCount).toBe(1);
 
 			setter(obj); // Same reference
-			expect(notifyCount).toBe(0);
+			flushExecutionQueue();
+
+			expect(notifyCount).toBe(1);
 
 			const newObj = { a: 1 }; // Different reference, same content
 			setter(newObj);
-			expect(notifyCount).toBe(1);
+			flushExecutionQueue();
 
-			unsub();
+			expect(notifyCount).toBe(2);
 		});
 	});
 
@@ -90,32 +125,20 @@ describe('Signal', () => {
 		});
 	});
 
-	test('Unsubscribe stops notifications', () => {
+	test('Signal with options returns editor', () => {
 		useContext(dom.window as any, () => {
-			const [getter, setter] = signal(5);
-			let count = 0;
-			const unsub = subscribeSignal(getter, () => { count++; });
+			const [getter, setter, editor] = signal(
+				[1, 2, 3],
+				{
+					push: (prev: number[], item: number): [number[], { type: 'push'; items: number[] }] => {
+						return [[...prev, item], { type: 'push', items: [item] }];
+					},
+				},
+			);
 
-			setter(10);
-			expect(count).toBe(1);
-
-			unsub();
-			setter(20);
-			expect(count).toBe(1); // Should not increase
-		});
-	});
-
-	test('isSignalGetter returns true for signal getters', () => {
-		useContext(dom.window as any, () => {
-			const [getter] = signal(5);
-			expect(isSignalGetter(getter)).toBe(true);
-		});
-	});
-
-	test('isSignalGetter returns false for non-signal functions', () => {
-		useContext(dom.window as any, () => {
-			const fn = () => 5;
-			expect(isSignalGetter(fn)).toBe(false);
+			expect(getter()).toEqual([1, 2, 3]);
+			editor.push(4);
+			expect(getter()).toEqual([1, 2, 3, 4]);
 		});
 	});
 });
@@ -123,226 +146,185 @@ describe('Signal', () => {
 describe('Effect', () => {
 	test('Effect runs immediately', () => {
 		useContext(dom.window as any, () => {
+			const parent = document.createElement('div');
 			const [getter] = signal(5);
 			let result = 0;
 
-			const dispose = effect(() => {
+			pushOwner(parent);
+			effect(() => {
 				result = getter();
 			});
+			popOwner();
 
 			expect(result).toBe(5);
-			dispose();
 		});
 	});
 
 	test('Effect re-runs on signal change', async () => {
-		await useContext(dom.window as any, async () => {
+		useContext(dom.window as any, () => {
+			const parent = document.createElement('div');
 			const [getter, setter] = signal(5);
 			let result = 0;
 
-			const dispose = effect(() => {
+			pushOwner(parent);
+			effect(() => {
 				result = getter();
 			});
+			popOwner();
 
 			expect(result).toBe(5);
 
 			setter(10);
-			await new Promise(resolve => setTimeout(resolve, 0));
+			flushExecutionQueue();
 
 			expect(result).toBe(10);
-			dispose();
 		});
 	});
 
 	test('Effect does NOT re-run when setting same value', async () => {
-		await useContext(dom.window as any, async () => {
+		useContext(dom.window as any, () => {
+			const parent = document.createElement('div');
 			const [getter, setter] = signal(5);
 			let runCount = 0;
 
-			const dispose = effect(() => {
+			pushOwner(parent);
+			effect(() => {
 				getter();
 				runCount++;
 			});
+			popOwner();
 
 			expect(runCount).toBe(1);
 
 			setter(5); // Same value
-			await new Promise(resolve => setTimeout(resolve, 0));
+			flushExecutionQueue();
 
 			expect(runCount).toBe(1); // Should NOT re-run
 
 			setter(10); // Different value
-			await new Promise(resolve => setTimeout(resolve, 0));
+			flushExecutionQueue();
 
 			expect(runCount).toBe(2); // Should re-run
-
-			dispose();
 		});
 	});
 
 	test('Effect cleanup runs before re-execute', async () => {
-		await useContext(dom.window as any, async () => {
+		useContext(dom.window as any, () => {
+			const parent = document.createElement('div');
 			const [getter, setter] = signal(5);
 			const order: string[] = [];
 
-			const dispose = effect(() => {
+			pushOwner(parent);
+			effect(() => {
 				getter();
 				order.push('execute');
 				return () => {
 					order.push('cleanup');
 				};
 			});
+			popOwner();
 
 			expect(order).toEqual(['execute']);
 
 			setter(10);
-			await new Promise(resolve => setTimeout(resolve, 0));
+			flushExecutionQueue();
 
 			expect(order).toEqual(['execute', 'cleanup', 'execute']);
-			dispose();
 		});
 	});
 
-	test('Effect cleanup runs on dispose', () => {
+	test('Effect cleanup runs on subscription destroy', async () => {
 		useContext(dom.window as any, () => {
+			const parent = document.createElement('div');
 			let cleaned = false;
 
-			const dispose = effect(() => {
+			const [sub] = track(parent, () => {
 				return () => { cleaned = true; };
 			});
 
 			expect(cleaned).toBe(false);
-			dispose();
+			destroySubscription(sub);
 			expect(cleaned).toBe(true);
 		});
 	});
 
-	test('Effect dispose stops tracking', async () => {
-		await useContext(dom.window as any, async () => {
-			const [getter, setter] = signal(5);
-			let result = 0;
-
-			const dispose = effect(() => {
-				result = getter();
-			});
-
-			expect(result).toBe(5);
-			dispose();
-
-			setter(10);
-			await new Promise(resolve => setTimeout(resolve, 0));
-
-			expect(result).toBe(5); // Should still be 5
-		});
-	});
-
 	test('Multiple signals in one effect', async () => {
-		await useContext(dom.window as any, async () => {
+		useContext(dom.window as any, () => {
+			const parent = document.createElement('div');
 			const [a, setA] = signal(1);
 			const [b, setB] = signal(2);
 			let sum = 0;
 
-			const dispose = effect(() => {
+			pushOwner(parent);
+			effect(() => {
 				sum = a() + b();
 			});
+			popOwner();
 
 			expect(sum).toBe(3);
 
 			setA(10);
-			await new Promise(resolve => setTimeout(resolve, 0));
+			flushExecutionQueue();
 			expect(sum).toBe(12);
 
 			setB(20);
-			await new Promise(resolve => setTimeout(resolve, 0));
+			flushExecutionQueue();
 			expect(sum).toBe(30);
-
-			dispose();
 		});
 	});
 
 	test('Conditional signal tracking - unused signal does not trigger', async () => {
-		await useContext(dom.window as any, async () => {
+		useContext(dom.window as any, () => {
+			const parent = document.createElement('div');
 			const [condition, setCondition] = signal(true);
 			const [a, setA] = signal(1);
 			const [b, setB] = signal(2);
 			let result = 0;
 
-			const dispose = effect(() => {
+			pushOwner(parent);
+			effect(() => {
 				result = condition() ? a() : b();
 			});
+			popOwner();
 
 			expect(result).toBe(1);
 
 			// Changing b should NOT trigger when condition is true
 			setB(20);
-			await new Promise(resolve => setTimeout(resolve, 0));
+			flushExecutionQueue();
 			expect(result).toBe(1); // Still 1, not 20
 
 			// Change condition to false - now effect reads b()
 			setCondition(false);
-			await new Promise(resolve => setTimeout(resolve, 0));
+			flushExecutionQueue();
 			expect(result).toBe(20); // Now reads b() which is 20
 
 			// Now changing a should NOT trigger
 			setA(100);
-			await new Promise(resolve => setTimeout(resolve, 0));
+			flushExecutionQueue();
 			expect(result).toBe(20); // Still 20
 
 			// But changing b should trigger
 			setB(30);
-			await new Promise(resolve => setTimeout(resolve, 0));
+			flushExecutionQueue();
 			expect(result).toBe(30);
-
-			dispose();
 		});
 	});
 
-	test('Nested effects', async () => {
-		await useContext(dom.window as any, async () => {
-			const [outer, setOuter] = signal('outer');
-			const [inner, setInner] = signal('inner');
-			const log: string[] = [];
-
-			const disposeOuter = effect(() => {
-				log.push('outer:' + outer());
-
-				const disposeInner = effect(() => {
-					log.push('inner:' + inner());
-				});
-
-				// Return cleanup that disposes inner
-				return () => {
-					disposeInner();
-					log.push('outer-cleanup');
-				};
-			});
-
-			expect(log).toEqual(['outer:outer', 'inner:inner']);
-
-			setInner('inner2');
-			await new Promise(resolve => setTimeout(resolve, 0));
-			expect(log).toEqual(['outer:outer', 'inner:inner', 'inner:inner2']);
-
-			setOuter('outer2');
-			await new Promise(resolve => setTimeout(resolve, 0));
-			// Outer changes -> cleanup runs -> inner disposed -> outer re-runs -> new inner created
-			expect(log).toContain('outer-cleanup');
-
-			disposeOuter();
-		});
-	});
-
-	test('Batching - multiple signal updates in one effect trigger single re-run', async () => {
-		await useContext(dom.window as any, async () => {
+	test('Batching - multiple signal updates in one microtask trigger single re-run', async () => {
+		useContext(dom.window as any, () => {
+			const parent = document.createElement('div');
 			const [a, setA] = signal(0);
 			const [b, setB] = signal(0);
 			let runCount = 0;
 			let lastSum = 0;
 
-			const dispose = effect(() => {
+			pushOwner(parent);
+			effect(() => {
 				runCount++;
 				lastSum = a() + b();
 			});
+			popOwner();
 
 			runCount = 0;
 
@@ -350,209 +332,200 @@ describe('Effect', () => {
 			setA(1);
 			setB(2);
 
-			await new Promise(resolve => setTimeout(resolve, 0));
+			flushExecutionQueue();
 
 			// Should batch and only run once
 			expect(runCount).toBe(1);
 			expect(lastSum).toBe(3);
-
-			dispose();
 		});
 	});
 
 	test('Multiple effects run independently', async () => {
-		await useContext(dom.window as any, async () => {
+		useContext(dom.window as any, () => {
+			const parentA = document.createElement('div');
+			const parentB = document.createElement('div');
 			const [value, setValue] = signal(1);
 			let resultA = 0;
 			let resultB = 0;
 
-			const disposeA = effect(() => {
+			pushOwner(parentA);
+			effect(() => {
 				resultA = value() * 2;
 			});
+			popOwner();
 
-			const disposeB = effect(() => {
+			pushOwner(parentB);
+			effect(() => {
 				resultB = value() * 3;
 			});
+			popOwner();
 
 			expect(resultA).toBe(2);
 			expect(resultB).toBe(3);
 
 			setValue(5);
-			await new Promise(resolve => setTimeout(resolve, 0));
+			flushExecutionQueue();
 
 			expect(resultA).toBe(10);
 			expect(resultB).toBe(15);
-
-			disposeA();
-			disposeB();
 		});
 	});
 });
 
-describe('Bind (DOM updates)', () => {
-	test('Bind renders text content', () => {
+describe('Track + updateDOM', () => {
+	test('Track creates subscription and returns result', () => {
 		useContext(dom.window as any, () => {
 			const parent = document.createElement('div');
+			const [sub, result, skipUpdateDOM] = track(parent, () => 'Hello');
 
-			const bind = createBind(() => 'Hello');
-			bind._domParent = parent;
-			bind._ctx = dom.window as any;
-			executeRun(bind);
+			expect(result).toBe('Hello');
+			expect(skipUpdateDOM).toBe(false);
+			expect(sub.owner).toBe(parent);
+		});
+	});
+
+	test('Track with skipUpdateDOM skips DOM update', () => {
+		useContext(dom.window as any, () => {
+			const parent = document.createElement('div');
+			const [sub, result, skipUpdateDOM] = track(parent, (ctx) => {
+				ctx!.skipUpdateDOM = true;
+				return ['A', 'B'];
+			});
+
+			expect(result).toEqual(['A', 'B']);
+			expect(skipUpdateDOM).toBe(true);
+			expect(sub._domNodes).toEqual(['A', 'B']);
+		});
+	});
+
+	test('updateDOM creates text nodes', () => {
+		useContext(dom.window as any, () => {
+			const parent = document.createElement('div');
+			const [sub] = track(parent, () => 'Hello');
+
+			updateDOM(sub, 'Hello');
 
 			expect(parent.textContent).toBe('Hello');
 		});
 	});
 
-	test('Bind renders number as text', () => {
+	test('updateDOM replaces old nodes on update', async () => {
 		useContext(dom.window as any, () => {
 			const parent = document.createElement('div');
+			const [getter, setter] = signal('first');
 
-			const bind = createBind(() => 42);
-			bind._domParent = parent;
-			bind._ctx = dom.window as any;
-			executeRun(bind);
+			pushOwner(parent);
+			const [sub] = track(parent, () => getter());
+			popOwner();
+			updateDOM(sub, 'first');
 
-			expect(parent.textContent).toBe('42');
+			expect(parent.textContent).toBe('first');
+
+			setter('second');
+			flushExecutionQueue();
+
+			expect(parent.textContent).toBe('second');
 		});
 	});
 
-	test('Bind updates on signal change', async () => {
-		await useContext(dom.window as any, async () => {
-			const parent = document.createElement('div');
-			const [getter, setter] = signal('Hello');
-
-			const bind = createBind(() => getter());
-			bind._domParent = parent;
-			bind._ctx = dom.window as any;
-			executeRun(bind);
-
-			expect(parent.textContent).toBe('Hello');
-
-			setter('World');
-			await new Promise(resolve => setTimeout(resolve, 0));
-
-			expect(parent.textContent).toBe('World');
-		});
-	});
-
-	test('Bind renders element node', () => {
+	test('updateDOM handles null value with comment anchor', () => {
 		useContext(dom.window as any, () => {
 			const parent = document.createElement('div');
-			const span = document.createElement('span');
-			span.textContent = 'Test';
+			const [sub] = track(parent, () => 'Hello');
 
-			const bind = createBind(() => span);
-			bind._domParent = parent;
-			bind._ctx = dom.window as any;
-			executeRun(bind);
+			updateDOM(sub, 'Hello');
+			updateDOM(sub, null);
 
-			expect(parent.children.length).toBe(1);
-			expect(parent.children[0].tagName).toBe('SPAN');
-			expect(parent.children[0].textContent).toBe('Test');
+			expect(parent.childNodes.length).toBe(1);
+			expect(parent.childNodes[0].nodeType).toBe(8); // Comment node
 		});
 	});
 
-	test('Bind handles null value - removes previous content', async () => {
-		await useContext(dom.window as any, async () => {
-			const parent = document.createElement('div');
-			const [getter, setter] = signal<string | null>('Hello');
-
-			const bind = createBind(() => getter());
-			bind._domParent = parent;
-			bind._ctx = dom.window as any;
-			executeRun(bind);
-
-			expect(parent.textContent).toBe('Hello');
-
-			setter(null);
-			await new Promise(resolve => setTimeout(resolve, 0));
-
-			expect(parent.textContent).toBe('');
-			expect(parent.childNodes.length).toBe(0);
-		});
-	});
-
-	test('Bind handles undefined value', () => {
+	test('updateDOM handles array value', () => {
 		useContext(dom.window as any, () => {
 			const parent = document.createElement('div');
+			const [sub] = track(parent, () => ['Hello', ' ', 'World']);
 
-			const bind = createBind(() => undefined);
-			bind._domParent = parent;
-			bind._ctx = dom.window as any;
-			executeRun(bind);
-
-			expect(parent.childNodes.length).toBe(0);
-		});
-	});
-
-	test('Bind handles array value', () => {
-		useContext(dom.window as any, () => {
-			const parent = document.createElement('div');
-
-			const bind = createBind(() => ['Hello', ' ', 'World']);
-			bind._domParent = parent;
-			bind._ctx = dom.window as any;
-			executeRun(bind);
+			updateDOM(sub, ['Hello', ' ', 'World']);
 
 			expect(parent.textContent).toBe('Hello World');
 		});
 	});
 
-	test('Bind replaces old nodes on update', async () => {
-		await useContext(dom.window as any, async () => {
+	test('updateDOM handles element node', () => {
+		useContext(dom.window as any, () => {
 			const parent = document.createElement('div');
-			const [getter, setter] = signal('first');
+			const span = document.createElement('span');
+			span.textContent = 'Test';
 
-			const bind = createBind(() => {
-				const span = document.createElement('span');
-				span.textContent = getter();
-				return span;
+			const [sub] = track(parent, () => span);
+			updateDOM(sub, span);
+
+			expect(parent.children.length).toBe(1);
+			expect(parent.children[0].tagName).toBe('SPAN');
+		});
+	});
+});
+
+describe('Pending queue', () => {
+	test('getPendingCount returns 0 when idle', async () => {
+		flushExecutionQueue();
+		expect(getPendingCount()).toBe(0);
+	});
+
+	test('isScheduled returns false when idle', async () => {
+		flushExecutionQueue();
+		expect(isScheduled()).toBe(false);
+	});
+});
+
+describe('RenderCtx', () => {
+	test('ctx.changed is undefined for initial render', () => {
+		useContext(dom.window as any, () => {
+			const parent = document.createElement('div');
+			let receivedChanged: unknown = 'not-set';
+
+			track(parent, (ctx) => {
+				receivedChanged = ctx?.changed;
+				return null;
 			});
-			bind._domParent = parent;
-			bind._ctx = dom.window as any;
-			executeRun(bind);
 
-			expect(parent.children.length).toBe(1);
-			expect(parent.textContent).toBe('first');
-
-			setter('second');
-			await new Promise(resolve => setTimeout(resolve, 0));
-
-			expect(parent.children.length).toBe(1);
-			expect(parent.textContent).toBe('second');
+			expect(receivedChanged).toBeUndefined();
 		});
 	});
 
-	test('Nested binds - inner updates independently', async () => {
-		await useContext(dom.window as any, async () => {
+	test('ctx.changed carries descriptor from setter', async () => {
+		useContext(dom.window as any, () => {
 			const parent = document.createElement('div');
-			const [innerSignal, setInnerSignal] = signal('inner');
+			const [getter, setter] = signal(0);
+			const receivedChanges: unknown[] = [];
 
-			const outerBind = createBind(() => {
-				const wrapper = document.createElement('div');
-				wrapper.className = 'wrapper';
-
-				const innerBind = createBind(() => {
-					const span = document.createElement('span');
-					span.textContent = innerSignal();
-					return span;
-				});
-				innerBind._domParent = wrapper;
-				innerBind._ctx = dom.window as any;
-				mountBind(innerBind, wrapper);
-
-				return wrapper;
+			track(parent, (ctx) => {
+				getter();
+				receivedChanges.push(ctx?.changed);
+				return null;
 			});
-			outerBind._domParent = parent;
-			outerBind._ctx = dom.window as any;
-			executeRun(outerBind);
 
-			expect(parent.querySelector('.wrapper')?.textContent).toBe('inner');
+			expect(receivedChanges[0]).toBeUndefined();
 
-			setInnerSignal('updated');
-			await new Promise(resolve => setTimeout(resolve, 0));
+			setter(1, { changed: { type: 'custom', detail: 'test' } });
+			flushExecutionQueue();
 
-			expect(parent.querySelector('.wrapper')?.textContent).toBe('updated');
+			expect(receivedChanges[1]).toEqual({ type: 'custom', detail: 'test' });
+		});
+	});
+
+	test('ctx.owner points to the container element', () => {
+		useContext(dom.window as any, () => {
+			const parent = document.createElement('div');
+			let receivedOwner: Element | undefined;
+
+			track(parent, (ctx) => {
+				receivedOwner = ctx?.owner;
+				return null;
+			});
+
+			expect(receivedOwner).toBe(parent);
 		});
 	});
 });

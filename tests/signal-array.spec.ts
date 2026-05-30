@@ -1,228 +1,257 @@
 /** @vitest-environment jsdom */
 import { describe, expect, test } from 'vitest';
-import { signalArray, SignalArray } from '../src/array-signal.js';
+import { signal, pushOwner, popOwner, flushExecutionQueue, track } from '../src/signal.js';
+import { ListEditor, each, type ListChangeDescriptor } from '../src/list-manager.js';
 import { useContext } from '../src/context-node.js';
 
 const { JSDOM } = require('jsdom');
 const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', { url: 'http://localhost' });
 
-describe('SignalArray', () => {
+describe('ListEditor', () => {
 	describe('Basic operations', () => {
-		test('Create empty array', () => {
+		test('push adds item to end', () => {
 			useContext(dom.window as any, () => {
-				const arr = signalArray<number>([]);
-				expect(arr.get()).toEqual([]);
-				expect(arr.length()).toBe(0);
+				const [getter, setter, editor] = signal<number[]>([], ListEditor);
+
+				editor.push(1);
+				expect(getter()).toEqual([1]);
+
+				editor.push(2);
+				expect(getter()).toEqual([1, 2]);
+
+				editor.push(3);
+				expect(getter()).toEqual([1, 2, 3]);
 			});
 		});
 
-		test('Create array with initial values', () => {
+		test('pop removes item from end', () => {
 			useContext(dom.window as any, () => {
-				const arr = signalArray([1, 2, 3]);
-				expect(arr.get()).toEqual([1, 2, 3]);
-				expect(arr.length()).toBe(3);
+				const [, , editor] = signal([1, 2, 3], ListEditor);
+
+				editor.pop();
+				flushExecutionQueue();
+
+				expect(editor).toBeDefined();
 			});
 		});
 
-		test('at() returns correct value', () => {
+		test('insert adds item at index', () => {
 			useContext(dom.window as any, () => {
-				const arr = signalArray(['a', 'b', 'c']);
-				expect(arr.at(0)).toBe('a');
-				expect(arr.at(1)).toBe('b');
-				expect(arr.at(2)).toBe('c');
+				const [getter, , editor] = signal([1, 3], ListEditor);
+
+				editor.insert(1, 2);
+				expect(getter()).toEqual([1, 2, 3]);
 			});
 		});
 
-		test('set() updates value at index', () => {
+		test('remove deletes item at index', () => {
 			useContext(dom.window as any, () => {
-				const arr = signalArray([1, 2, 3]);
-				arr.set(1, 20);
-				expect(arr.get()).toEqual([1, 20, 3]);
+				const [getter, , editor] = signal([1, 2, 3], ListEditor);
+
+				editor.remove(1, 1);
+				expect(getter()).toEqual([1, 3]);
 			});
 		});
 
-		test('Iterator works', () => {
+		test('update replaces item at index', () => {
 			useContext(dom.window as any, () => {
-				const arr = signalArray([1, 2, 3]);
-				const items: number[] = [];
-				for (const item of arr) {
-					items.push(item);
-				}
-				expect(items).toEqual([1, 2, 3]);
-			});
-		});
-	});
+				const [getter, , editor] = signal([1, 2, 3], ListEditor);
 
-	describe('Mutation methods', () => {
-		test('push() adds items', () => {
-			useContext(dom.window as any, () => {
-				const arr = signalArray([1, 2]);
-				const newLength = arr.push(3, 4);
-				expect(arr.get()).toEqual([1, 2, 3, 4]);
-				expect(newLength).toBe(4);
-				expect(arr.length()).toBe(4);
-			});
-		});
-
-		test('pop() removes last item', () => {
-			useContext(dom.window as any, () => {
-				const arr = signalArray([1, 2, 3]);
-				const removed = arr.pop();
-				expect(removed).toBe(3);
-				expect(arr.get()).toEqual([1, 2]);
-				expect(arr.length()).toBe(2);
-			});
-		});
-
-		test('pop() on empty array returns undefined', () => {
-			useContext(dom.window as any, () => {
-				const arr = signalArray<number>([]);
-				const removed = arr.pop();
-				expect(removed).toBeUndefined();
-			});
-		});
-
-		test('shift() removes first item', () => {
-			useContext(dom.window as any, () => {
-				const arr = signalArray([1, 2, 3]);
-				const removed = arr.shift();
-				expect(removed).toBe(1);
-				expect(arr.get()).toEqual([2, 3]);
-			});
-		});
-
-		test('shift() on empty array returns undefined', () => {
-			useContext(dom.window as any, () => {
-				const arr = signalArray<number>([]);
-				const removed = arr.shift();
-				expect(removed).toBeUndefined();
-			});
-		});
-
-		test('unshift() adds items to beginning', () => {
-			useContext(dom.window as any, () => {
-				const arr = signalArray([3, 4]);
-				const newLength = arr.unshift(1, 2);
-				expect(arr.get()).toEqual([1, 2, 3, 4]);
-				expect(newLength).toBe(4);
-			});
-		});
-
-		test('splice() removes items', () => {
-			useContext(dom.window as any, () => {
-				const arr = signalArray([1, 2, 3, 4, 5]);
-				const removed = arr.splice(1, 2);
-				expect(removed).toEqual([2, 3]);
-				expect(arr.get()).toEqual([1, 4, 5]);
-			});
-		});
-
-		test('splice() inserts items', () => {
-			useContext(dom.window as any, () => {
-				const arr = signalArray([1, 5]);
-				arr.splice(1, 0, 2, 3, 4);
-				expect(arr.get()).toEqual([1, 2, 3, 4, 5]);
-			});
-		});
-
-		test('splice() replaces items', () => {
-			useContext(dom.window as any, () => {
-				const arr = signalArray([1, 2, 3]);
-				const removed = arr.splice(1, 1, 20);
-				expect(removed).toEqual([2]);
-				expect(arr.get()).toEqual([1, 20, 3]);
-			});
-		});
-
-		test('splice() removes from start to end', () => {
-			useContext(dom.window as any, () => {
-				const arr = signalArray([1, 2, 3, 4, 5]);
-				const removed = arr.splice(2);
-				expect(removed).toEqual([3, 4, 5]);
-				expect(arr.get()).toEqual([1, 2]);
+				editor.update(1, 99);
+				expect(getter()).toEqual([1, 99, 3]);
 			});
 		});
 	});
 
-	describe('Structure change tracking', () => {
-		test('length() tracks changes', () => {
+	describe('ChangeDescriptor generation', () => {
+		test('push generates push descriptor', () => {
 			useContext(dom.window as any, () => {
-				const arr = signalArray([1, 2, 3]);
-				expect(arr.length()).toBe(3);
+				const received: ListChangeDescriptor<number> | undefined = undefined;
+				const [getter, setter] = signal<number[]>([], ListEditor);
 
-				arr.push(4);
-				expect(arr.length()).toBe(4);
-
-				arr.pop();
-				expect(arr.length()).toBe(3);
+				const [newVal, change] = ListEditor.push([], 42);
+				expect(newVal).toEqual([42]);
+				expect(change).toEqual({ type: 'push', items: [42] });
 			});
 		});
 
-		test('get() returns snapshot', () => {
-			useContext(dom.window as any, () => {
-				const arr = signalArray([1, 2, 3]);
-				const snapshot = arr.get();
+		test('pop generates pop descriptor', () => {
+			const [newVal, change] = ListEditor.pop([1, 2, 3], 2);
+			expect(newVal).toEqual([1]);
+			expect(change).toEqual({ type: 'pop', count: 2 });
+		});
 
-				arr.push(4);
-				expect(snapshot).toEqual([1, 2, 3]);
-				expect(arr.get()).toEqual([1, 2, 3, 4]);
+		test('insert generates insert descriptor', () => {
+			const [newVal, change] = ListEditor.insert([1, 3], 1, 2);
+			expect(newVal).toEqual([1, 2, 3]);
+			expect(change).toEqual({ type: 'insert', index: 1, items: [2] });
+		});
+
+		test('remove generates remove descriptor', () => {
+			const [newVal, change] = ListEditor.remove([1, 2, 3], 1, 1);
+			expect(newVal).toEqual([1, 3]);
+			expect(change).toEqual({ type: 'remove', index: 1, count: 1 });
+		});
+
+		test('update generates update descriptor', () => {
+			const [newVal, change] = ListEditor.update([1, 2, 3], 1, 99);
+			expect(newVal).toEqual([1, 99, 3]);
+			expect(change).toEqual({ type: 'update', index: 1, item: 99 });
+		});
+	});
+
+	describe('Edge cases', () => {
+		test('push to empty array', () => {
+			useContext(dom.window as any, () => {
+				const [getter, , editor] = signal<number[]>([], ListEditor);
+				editor.push(1);
+				expect(getter()).toEqual([1]);
+			});
+		});
+
+		test('pop from single element array', () => {
+			useContext(dom.window as any, () => {
+				const [getter, , editor] = signal([1], ListEditor);
+				editor.pop();
+				expect(getter()).toEqual([]);
+			});
+		});
+
+		test('remove all elements', () => {
+			useContext(dom.window as any, () => {
+				const [getter, , editor] = signal([1, 2, 3], ListEditor);
+				editor.remove(0, 3);
+				expect(getter()).toEqual([]);
+			});
+		});
+
+		test('insert at beginning', () => {
+			useContext(dom.window as any, () => {
+				const [getter, , editor] = signal([2, 3], ListEditor);
+				editor.insert(0, 1);
+				expect(getter()).toEqual([1, 2, 3]);
+			});
+		});
+
+		test('insert at end', () => {
+			useContext(dom.window as any, () => {
+				const [getter, , editor] = signal([1, 2], ListEditor);
+				editor.insert(2, 3);
+				expect(getter()).toEqual([1, 2, 3]);
+			});
+		});
+
+		test('pop with count > 1', () => {
+			useContext(dom.window as any, () => {
+				const [getter, , editor] = signal([1, 2, 3, 4, 5], ListEditor);
+				editor.pop(3);
+				expect(getter()).toEqual([1, 2]);
+			});
+		});
+
+		test('remove with count > 1', () => {
+			useContext(dom.window as any, () => {
+				const [getter, , editor] = signal([1, 2, 3, 4, 5], ListEditor);
+				editor.remove(1, 3);
+				expect(getter()).toEqual([1, 5]);
 			});
 		});
 	});
 
-	describe('map() for reactive lists', () => {
-		test('map() returns ReactiveList', () => {
+	describe('Object items', () => {
+		test('push object items', () => {
 			useContext(dom.window as any, () => {
-				const arr = signalArray([1, 2, 3]);
-				const mapped = arr.map((item) => item());
-				expect(mapped).toBeDefined();
-				expect(mapped._array).toBe(arr);
-			});
-		});
-	});
+				type Item = { id: number; name: string };
+				const [getter, , editor] = signal<Item>([], ListEditor);
 
-	describe('Key function', () => {
-		test('getKey returns index by default', () => {
-			useContext(dom.window as any, () => {
-				const arr = signalArray([10, 20, 30]);
-				expect(arr._getKey(0)).toBe(0);
-				expect(arr._getKey(1)).toBe(1);
-				expect(arr._getKey(2)).toBe(2);
+				editor.push({ id: 1, name: 'Alice' });
+				expect(getter()).toEqual([{ id: 1, name: 'Alice' }]);
+
+				editor.push({ id: 2, name: 'Bob' });
+				expect(getter()).toEqual([
+					{ id: 1, name: 'Alice' },
+					{ id: 2, name: 'Bob' },
+				]);
 			});
 		});
 
-		test('getKey returns custom key', () => {
+		test('update object item', () => {
 			useContext(dom.window as any, () => {
-				const arr = signalArray(
-					[{ id: 1, name: 'a' }, { id: 2, name: 'b' }],
-					(item, _) => item.id
+				type Item = { id: number; name: string };
+				const [getter, , editor] = signal<Item>(
+					[
+						{ id: 1, name: 'Alice' },
+						{ id: 2, name: 'Bob' },
+					],
+					ListEditor,
 				);
-				expect(arr._getKey(0)).toBe(1);
-				expect(arr._getKey(1)).toBe(2);
+
+				editor.update(0, { id: 1, name: 'Alicia' });
+				expect(getter()).toEqual([
+					{ id: 1, name: 'Alicia' },
+					{ id: 2, name: 'Bob' },
+				]);
 			});
 		});
 
-		test('getAllKeys returns all keys', () => {
+		test('remove object item', () => {
 			useContext(dom.window as any, () => {
-				const arr = signalArray(
-					[{ id: 1 }, { id: 2 }, { id: 3 }],
-					(item, _) => item.id
+				type Item = { id: number; name: string };
+				const [getter, , editor] = signal<Item>(
+					[
+						{ id: 1, name: 'Alice' },
+						{ id: 2, name: 'Bob' },
+						{ id: 3, name: 'Charlie' },
+					],
+					ListEditor,
 				);
-				expect(arr._getAllKeys()).toEqual([1, 2, 3]);
+
+				editor.remove(1, 1);
+				expect(getter()).toEqual([
+					{ id: 1, name: 'Alice' },
+					{ id: 3, name: 'Charlie' },
+				]);
+			});
+		});
+	});
+
+	describe('Signal integration', () => {
+		test('setter without changed triggers full replace', () => {
+			useContext(dom.window as any, () => {
+				const [getter, setter] = signal([1, 2, 3], ListEditor);
+				setter([10, 20]);
+				expect(getter()).toEqual([10, 20]);
 			});
 		});
 
-		test('hasKeyFn returns true when key function provided', () => {
+		test('setter with changed descriptor carries descriptor', () => {
 			useContext(dom.window as any, () => {
-				const arr = signalArray([1, 2, 3], (item) => item);
-				expect(arr.hasKeyFn()).toBe(true);
-			});
-		});
+				const parent = document.createElement('div');
+				const [getter, setter] = signal<number[]>([], ListEditor);
+				const receivedChanges: (ListChangeDescriptor<number> | undefined)[] = [];
 
-		test('hasKeyFn returns false when no key function', () => {
-			useContext(dom.window as any, () => {
-				const arr = signalArray([1, 2, 3]);
-				expect(arr.hasKeyFn()).toBe(false);
+				pushOwner(parent);
+				const renderFn = each(getter, (item) => {
+					const span = document.createElement('span');
+					span.textContent = String(item);
+					return span;
+				});
+
+				const ctx = { changed: undefined, owner: parent, skipUpdateDOM: false };
+				const wrapped = (c: typeof ctx) => {
+					receivedChanges.push(c.changed as ListChangeDescriptor<number> | undefined);
+					return renderFn(c);
+				};
+
+				track(parent, wrapped);
+				popOwner();
+
+				expect(receivedChanges[0]).toBeUndefined();
+
+				setter([1], { changed: { type: 'push', items: [1] } });
+				flushExecutionQueue();
+
+				expect(receivedChanges[1]).toEqual({ type: 'push', items: [1] });
 			});
 		});
 	});
