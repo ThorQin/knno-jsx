@@ -11,7 +11,7 @@ export type ArrayChangeDescriptor<T> =
 	| { type: 'update'; index: number; item: T }
 	| { type: 'updateField'; item: T; key: string };
 
-export type FieldHelper = (key: string, getter: () => any) => () => any;
+export type FieldAccessor = (key: string, getter: () => any) => () => any;
 
 // ─── ArrayEditor Factory ──────────────────────────────────────────────────────
 
@@ -61,13 +61,15 @@ export function arraySignal<T>(initialValue: T[]) {
 
 // ─── each ────────────────────────────────────────────────────────────────────
 
+export type IndexAccessor = () => number;
+
 export function each<T>(
 	getter: SignalGetter<T[]>,
-	renderItem: (item: T, field: FieldHelper, index: () => number) => Node,
+	renderItem: (item: T, field: FieldAccessor, index: IndexAccessor) => Node,
 ): (ctx: RenderCtx) => Node[] {
 	const nodes: Node[] = [];
 
-	function createFieldHelper(item: T): FieldHelper {
+	function createFieldHelper(item: T): FieldAccessor {
 		return (key: string, innerGetter: () => any) => {
 			return () => {
 				getter({ itemRef: item as object, key });

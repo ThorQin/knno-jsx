@@ -11,11 +11,6 @@ export type SignalSetterOptions = {
 	force?: boolean;
 };
 
-export type SubscriptionPool = {
-	standard: Set<Subscription>;
-	keyed: Map<string, Set<Subscription>>;
-};
-
 export type GetterOptions =
 	| { itemRef: object; key: string }
 	| { filter: (changed: ChangeDescriptor) => boolean };
@@ -87,7 +82,7 @@ const ownerSubscriptionMap: WeakMap<Element, Set<Subscription>> = new WeakMap();
  * 以信号 getter 为键，值是该信号触发的订阅对象集合池
  * WeakMap 使得信号被 GC 后条目自动清除
  */
-const subscriptionMap: WeakMap<SignalGetter, SubscriptionPool> = new WeakMap();
+const subscriptionMap: WeakMap<SignalGetter, Set<Subscription>> = new WeakMap();
 
 /**
  * 以对象引用为键，存储字段级订阅
@@ -151,7 +146,7 @@ export function signal<T, O extends EditorFactory<T>>(initialValue: T, editorFac
 			currentSub.signals.add(getter);
 			let subs = subscriptionMap.get(getter);
 			if (!subs) {
-				subs = { standard: new Set(), keyed: new Map() };
+				subs = new Set();
 				subscriptionMap.set(getter, subs);
 			}
 
@@ -182,7 +177,7 @@ export function signal<T, O extends EditorFactory<T>>(initialValue: T, editorFac
 			} else if (options && 'filter' in options) {
 				// 过滤订阅：注册到 standard 池，建立父子关系
 				currentSub.filter = options.filter;
-				subs.standard.add(currentSub);
+				subs.add(currentSub);
 				const parentSub = executionStack[executionStack.length - 2];
 				if (parentSub && currentSub.parent === null) {
 					currentSub.parent = parentSub;
@@ -190,7 +185,7 @@ export function signal<T, O extends EditorFactory<T>>(initialValue: T, editorFac
 				}
 			} else {
 				// 标准广播订阅
-				subs.standard.add(currentSub);
+				subs.add(currentSub);
 
 				// 建立父子关系（仅对 standard 订阅）
 				const parentSub = executionStack[executionStack.length - 2];
@@ -223,7 +218,7 @@ export function signal<T, O extends EditorFactory<T>>(initialValue: T, editorFac
 		const subs = subscriptionMap.get(getter);
 		if (subs) {
 			// 1. 广播触发 standard 订阅（处理 replace / push / pop / update 等）
-			for (const sub of subs.standard) {
+			for (const sub of subs) {
 				addToExecutionQueue(sub, changed);
 			}
 		}
@@ -349,7 +344,7 @@ function executeSubscription(sub: Subscription, changed?: ChangeDescriptor): voi
 	for (const sig of sub.signals) {
 		const subs = subscriptionMap.get(sig);
 		if (subs) {
-			subs.standard.delete(sub);
+			subs.delete(sub);
 		}
 	}
 	sub.signals.clear();
@@ -402,23 +397,23 @@ function cleanChildren(sub: Subscription): void {
 		for (const sig of child.signals) {
 			const subs = subscriptionMap.get(sig);
 			if (subs) {
-				subs.standard.delete(child);
+				subs.delete(child);
 			}
 		}
 		child.signals.clear();
 
-	// 清理 filter
-	child.filter = undefined;
+		// 清理 filter
+		child.filter = undefined;
 
-	// 清理 itemRef 关联
-	if (child.itemRef && typeof child.itemRef === 'object') {
-		const fieldMap = itemRefKeyedMap.get(child.itemRef);
-		if (fieldMap) {
-			fieldMap.get(child.fieldKey!)?.delete(child);
+		// 清理 itemRef 关联
+		if (child.itemRef && typeof child.itemRef === 'object') {
+			const fieldMap = itemRefKeyedMap.get(child.itemRef);
+			if (fieldMap) {
+				fieldMap.get(child.fieldKey!)?.delete(child);
+			}
 		}
-	}
 
-	cleanChildren(child);
+		cleanChildren(child);
 		child.parent = null;
 	}
 	sub.children.clear();
@@ -434,7 +429,7 @@ export function destroySubscription(sub: Subscription): void {
 	for (const sig of sub.signals) {
 		const subs = subscriptionMap.get(sig);
 		if (subs) {
-			subs.standard.delete(sub);
+			subs.delete(sub);
 		}
 	}
 	sub.signals.clear();
@@ -503,7 +498,7 @@ export function collectContainerSubscriptions(container: Element): Set<Subscript
 	for (const sig of allSignals) {
 		const subs = subscriptionMap.get(sig);
 		if (!subs) continue;
-		for (const sub of subs.standard) {
+		for (const sub of subs) {
 			if (sub.owner === container || container.contains(sub.owner)) {
 				result.add(sub);
 			}
