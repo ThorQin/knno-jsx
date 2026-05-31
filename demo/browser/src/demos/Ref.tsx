@@ -1,4 +1,4 @@
-import { signal, bind, Component, ObjectProps, BaseProps } from '@knno/jsx';
+import { signal, Component, type ObjectProps, type BaseProps } from '@knno/jsx';
 
 type GreetingProps = ObjectProps<GreetingComp> & {
 	name: string;

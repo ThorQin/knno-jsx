@@ -1,35 +1,36 @@
-import { signal, signalArray, BaseProps } from '@knno/jsx';
+import { arraySignal, each, signal, type BaseProps } from '@knno/jsx';
 
 export function ReactiveList(_props: BaseProps) {
-	const items = signalArray<string>(['Apple', 'Banana', 'Cherry']);
+	const [items, setItems, editor] = arraySignal(['Apple', 'Banana', 'Cherry']);
 	const [newItem, setNewItem] = signal('');
 	let inputRef: HTMLInputElement | null = null;
 
 	const addItem = () => {
 		const name = newItem().trim();
 		if (!name) return;
-		items.push(name);
+		editor.push(name);
 		setNewItem('');
 		inputRef?.focus();
 	};
 
 	const removeItem = (index: number) => {
-		items.splice(index, 1);
+		editor.remove(index);
 	};
 
 	const updateFirst = () => {
-		if (items.length() > 0) {
-			items.set(0, items.at(0) + ' (updated)');
+		const list = items();
+		if (list.length > 0) {
+			editor.update(0, list[0] + ' (updated)');
 		}
 	};
 
 	return (
 		<>
 			<h3>Fine-Grained Dynamic List</h3>
-			<p>Items count: {() => items.length()}</p>
+			<p>Items count: {() => items().length}</p>
 
 			<ul>
-				{items.map((item, index) => (
+				{each(items, (item, _field, index) => (
 					<li>
 						<span style={{ fontWeight: 'bold' }}>{item}</span>
 						{' '}
@@ -44,7 +45,7 @@ export function ReactiveList(_props: BaseProps) {
 			<input
 				ref={(el) => { inputRef = el; }}
 				type="text"
-				value={newItem}
+				prop:value={newItem}
 				onInput={(e) => setNewItem((e.target as HTMLInputElement).value)}
 				onKeyDown={(e) => { if (e.key === 'Enter') addItem(); }}
 				placeholder="Type item name and click Add"
@@ -58,7 +59,7 @@ export function ReactiveList(_props: BaseProps) {
 			</span>
 
 			<h3>Clear</h3>
-			<button onClick={() => items.splice(0, items.length())}>Clear</button>
+			<button onClick={() => setItems([])}>Clear</button>
 		</>
 	);
 }

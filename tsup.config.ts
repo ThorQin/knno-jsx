@@ -47,6 +47,6 @@ export default defineConfig([
 		external: ['csstype'],
 		clean: true,
 		sourcemap: false,
-		minify: true,
+		minify: false,
 	},
 ]);

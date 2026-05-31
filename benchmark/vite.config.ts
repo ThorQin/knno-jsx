@@ -1,5 +1,5 @@
-import { defineConfig } from 'vite';
 import { resolve } from 'path';
+import { defineConfig } from 'vite';
 
 export default defineConfig({
 	root: '.',
@@ -15,7 +15,7 @@ export default defineConfig({
 		},
 	},
 	server: {
-		port: 8081,
+		port: 3000,
 		open: false,
 	},
 });

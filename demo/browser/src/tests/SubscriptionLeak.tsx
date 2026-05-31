@@ -1,4 +1,4 @@
-import { signal, subscribeSignal, BaseProps } from '@knno/jsx';
+import { signal, type BaseProps } from '@knno/jsx';
 
 /**
  * 订阅泄露测试
@@ -88,7 +88,7 @@ export function SubscriptionLeak(_props: BaseProps) {
 			<h4>Items List</h4>
 			<div style={{ border: '1px solid #ddd', padding: '8px', borderRadius: '4px', minHeight: '60px', maxHeight: '150px', overflow: 'auto', marginBottom: '16px' }}>
 				{() => items().map((item, i) => (
-					<div key={i} style={{ fontSize: '12px', padding: '2px 0' }}>
+					<div key={`item-${i}`} style={{ fontSize: '12px', padding: '2px 0' }}>
 						{item} - testValue: {() => {
 							const ts = new Date().toLocaleTimeString();
 							leakLog.push(`[${ts}] Item ${i} callback, testValue=${testValue()}`);
@@ -103,7 +103,7 @@ export function SubscriptionLeak(_props: BaseProps) {
 				{() => logEntries().length === 0 
 					? <span style={{ fontSize: '12px', color: '#999' }}>No log entries yet. Click "Test Leak" after creating/clearing items.</span>
 					: logEntries().map((entry, i) => (
-						<div key={i} style={{ fontSize: '11px', color: '#c00' }}>{entry}</div>
+						<div key={`log-${i}`} style={{ fontSize: '11px', color: '#c00' }}>{entry}</div>
 					))
 				}
 			</div>

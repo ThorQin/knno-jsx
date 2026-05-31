@@ -13,7 +13,7 @@
 		"preview": "vite preview"
 	},
 	"dependencies": {
-		"@knno/jsx": "link:../../v3"
+		"@knno/jsx": "link:.."
 	},
 	"devDependencies": {
 		"vite": "^8.0.13"

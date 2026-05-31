@@ -1,6 +1,4 @@
-import { h, fragment } from '../../..';
-import { render, Component, ObjectProps, CSSStyle, WebComponents, useContext } from '../../..';
-// import jsdom from 'jsdom';
+import { Fragment, render, Component, type ObjectProps, type CSSStyle, WebComponents, useContext } from '@knno/jsx';
 import { parseHTML } from 'linkedom';
 
 const window = parseHTML('<html><body></body></html>');
@@ -39,7 +37,7 @@ useContext(window, () => {
 
 	render(() => {
 		return (
-			<>
+			<Fragment>
 				<div>
 					<h2>SSR test</h2>
 				</div>
@@ -48,7 +46,7 @@ useContext(window, () => {
 					{[1, 2, 3, 4].map((i) => `text${i}`).join(',')}
 				</ComponentWrapper>
 				<my-web-component style="font-size: 40pt">{[1, 2, 3, 4].map((i) => `text${i}`).join(',')}</my-web-component>
-			</>
+			</Fragment>
 		);
 	});
 });

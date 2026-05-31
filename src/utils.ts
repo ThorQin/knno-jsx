@@ -158,8 +158,8 @@ export function jsxGen<T extends BaseElement>(elem: T, props: ElementProps<T>) {
 			}
 		} else if (rawKey === 'ref' || rawKey === 'children') {
 			//
-		} else if (typeof v === 'function') {
-			track(elem, () => setAttr(elem, rawKey, v()));
+	} else if (typeof v === 'function') {
+		track(elem, () => setAttr(elem, rawKey, (v as () => unknown)()));
 		} else if (v !== undefined) {
 			setAttr(elem, rawKey, v);
 		}

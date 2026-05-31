@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { describe, expect, test } from 'vitest';
 import { signal, pushOwner, popOwner, flushExecutionQueue, track } from '../src/signal.js';
-import { ListEditor, each } from '../src/list-manager.js';
+import { arrayEditor, each } from '../src/array-signal.js';
 import { useContext } from '../src/context-node.js';
 
 const { JSDOM } = require('jsdom');
@@ -18,7 +18,7 @@ describe('Reconciliation - each() DOM management', () => {
 	describe('Initial render', () => {
 		test('each renders all items on first call', () => {
 			useContext(dom.window as any, () => {
-				const [list] = signal(['a', 'b', 'c'], ListEditor);
+				const [list] = signal(['a', 'b', 'c'], arrayEditor());
 				const parent = document.createElement('ul');
 
 				renderEach(parent, list, (item) => {
@@ -34,7 +34,7 @@ describe('Reconciliation - each() DOM management', () => {
 
 		test('each renders empty list correctly', () => {
 			useContext(dom.window as any, () => {
-				const [list] = signal<string[]>([], ListEditor);
+				const [list] = signal<string[]>([], arrayEditor());
 				const parent = document.createElement('ul');
 
 				renderEach(parent, list, (item) => {
@@ -51,7 +51,7 @@ describe('Reconciliation - each() DOM management', () => {
 	describe('Push reconciliation', () => {
 		test('push appends single node', () => {
 			useContext(dom.window as any, () => {
-				const [list, , editor] = signal(['a', 'b'], ListEditor);
+				const [list, , editor] = signal(['a', 'b'], arrayEditor());
 				const parent = document.createElement('ul');
 
 				renderEach(parent, list, (item) => {
@@ -70,7 +70,7 @@ describe('Reconciliation - each() DOM management', () => {
 
 		test('multiple pushes append in order', () => {
 			useContext(dom.window as any, () => {
-				const [list, , editor] = signal(['a'], ListEditor);
+				const [list, , editor] = signal(['a'], arrayEditor());
 				const parent = document.createElement('ul');
 
 				renderEach(parent, list, (item) => {
@@ -93,7 +93,7 @@ describe('Reconciliation - each() DOM management', () => {
 	describe('Pop reconciliation', () => {
 		test('pop removes last node', () => {
 			useContext(dom.window as any, () => {
-				const [list, , editor] = signal(['a', 'b', 'c'], ListEditor);
+				const [list, , editor] = signal(['a', 'b', 'c'], arrayEditor());
 				const parent = document.createElement('ul');
 
 				renderEach(parent, list, (item) => {
@@ -112,7 +112,7 @@ describe('Reconciliation - each() DOM management', () => {
 
 		test('pop multiple removes from end', () => {
 			useContext(dom.window as any, () => {
-				const [list, , editor] = signal(['a', 'b', 'c', 'd'], ListEditor);
+				const [list, , editor] = signal(['a', 'b', 'c', 'd'], arrayEditor());
 				const parent = document.createElement('ul');
 
 				renderEach(parent, list, (item) => {
@@ -133,7 +133,7 @@ describe('Reconciliation - each() DOM management', () => {
 	describe('Insert reconciliation', () => {
 		test('insert adds node at correct position', () => {
 			useContext(dom.window as any, () => {
-				const [list, , editor] = signal(['a', 'c'], ListEditor);
+				const [list, , editor] = signal(['a', 'c'], arrayEditor());
 				const parent = document.createElement('ul');
 
 				renderEach(parent, list, (item) => {
@@ -152,7 +152,7 @@ describe('Reconciliation - each() DOM management', () => {
 
 		test('insert at beginning', () => {
 			useContext(dom.window as any, () => {
-				const [list, , editor] = signal(['b', 'c'], ListEditor);
+				const [list, , editor] = signal(['b', 'c'], arrayEditor());
 				const parent = document.createElement('ul');
 
 				renderEach(parent, list, (item) => {
@@ -170,7 +170,7 @@ describe('Reconciliation - each() DOM management', () => {
 
 		test('insert at end', () => {
 			useContext(dom.window as any, () => {
-				const [list, , editor] = signal(['a', 'b'], ListEditor);
+				const [list, , editor] = signal(['a', 'b'], arrayEditor());
 				const parent = document.createElement('ul');
 
 				renderEach(parent, list, (item) => {
@@ -190,7 +190,7 @@ describe('Reconciliation - each() DOM management', () => {
 	describe('Remove reconciliation', () => {
 		test('remove deletes node at index', () => {
 			useContext(dom.window as any, () => {
-				const [list, , editor] = signal(['a', 'b', 'c'], ListEditor);
+				const [list, , editor] = signal(['a', 'b', 'c'], arrayEditor());
 				const parent = document.createElement('ul');
 
 				renderEach(parent, list, (item) => {
@@ -209,7 +209,7 @@ describe('Reconciliation - each() DOM management', () => {
 
 		test('remove multiple consecutive nodes', () => {
 			useContext(dom.window as any, () => {
-				const [list, , editor] = signal(['a', 'b', 'c', 'd', 'e'], ListEditor);
+				const [list, , editor] = signal(['a', 'b', 'c', 'd', 'e'], arrayEditor());
 				const parent = document.createElement('ul');
 
 				renderEach(parent, list, (item) => {
@@ -228,7 +228,7 @@ describe('Reconciliation - each() DOM management', () => {
 
 		test('remove first node', () => {
 			useContext(dom.window as any, () => {
-				const [list, , editor] = signal(['a', 'b', 'c'], ListEditor);
+				const [list, , editor] = signal(['a', 'b', 'c'], arrayEditor());
 				const parent = document.createElement('ul');
 
 				renderEach(parent, list, (item) => {
@@ -246,7 +246,7 @@ describe('Reconciliation - each() DOM management', () => {
 
 		test('remove last node', () => {
 			useContext(dom.window as any, () => {
-				const [list, , editor] = signal(['a', 'b', 'c'], ListEditor);
+				const [list, , editor] = signal(['a', 'b', 'c'], arrayEditor());
 				const parent = document.createElement('ul');
 
 				renderEach(parent, list, (item) => {
@@ -266,7 +266,7 @@ describe('Reconciliation - each() DOM management', () => {
 	describe('Update reconciliation', () => {
 		test('update replaces node content', () => {
 			useContext(dom.window as any, () => {
-				const [list, , editor] = signal(['a', 'b', 'c'], ListEditor);
+				const [list, , editor] = signal(['a', 'b', 'c'], arrayEditor());
 				const parent = document.createElement('ul');
 
 				renderEach(parent, list, (item) => {
@@ -287,7 +287,7 @@ describe('Reconciliation - each() DOM management', () => {
 			useContext(dom.window as any, () => {
 				const [list, , editor] = signal(
 					[{ id: 1, v: 'a' }, { id: 2, v: 'b' }, { id: 3, v: 'c' }],
-					ListEditor,
+					arrayEditor(),
 				);
 				const parent = document.createElement('ul');
 
@@ -312,7 +312,7 @@ describe('Reconciliation - each() DOM management', () => {
 	describe('Full replace reconciliation', () => {
 		test('full replace rebuilds all nodes', () => {
 			useContext(dom.window as any, () => {
-				const [list, setList] = signal(['a', 'b', 'c'], ListEditor);
+				const [list, setList] = signal(['a', 'b', 'c'], arrayEditor());
 				const parent = document.createElement('ul');
 
 				renderEach(parent, list, (item) => {
@@ -331,7 +331,7 @@ describe('Reconciliation - each() DOM management', () => {
 
 		test('full replace from empty to items', () => {
 			useContext(dom.window as any, () => {
-				const [list, setList] = signal<string[]>([], ListEditor);
+				const [list, setList] = signal<string[]>([], arrayEditor());
 				const parent = document.createElement('ul');
 
 				renderEach(parent, list, (item) => {
@@ -349,7 +349,7 @@ describe('Reconciliation - each() DOM management', () => {
 
 		test('full replace from items to empty', () => {
 			useContext(dom.window as any, () => {
-				const [list, setList] = signal(['a', 'b'], ListEditor);
+				const [list, setList] = signal(['a', 'b'], arrayEditor());
 				const parent = document.createElement('ul');
 
 				renderEach(parent, list, (item) => {
@@ -369,7 +369,7 @@ describe('Reconciliation - each() DOM management', () => {
 	describe('Mixed operations', () => {
 		test('push then update', () => {
 			useContext(dom.window as any, () => {
-				const [list, , editor] = signal(['a'], ListEditor);
+				const [list, , editor] = signal(['a'], arrayEditor());
 				const parent = document.createElement('ul');
 
 				renderEach(parent, list, (item) => {
@@ -389,7 +389,7 @@ describe('Reconciliation - each() DOM management', () => {
 
 		test('insert then remove', () => {
 			useContext(dom.window as any, () => {
-				const [list, , editor] = signal(['a', 'c'], ListEditor);
+				const [list, , editor] = signal(['a', 'c'], arrayEditor());
 				const parent = document.createElement('ul');
 
 				renderEach(parent, list, (item) => {
@@ -409,7 +409,7 @@ describe('Reconciliation - each() DOM management', () => {
 
 		test('pop then push', () => {
 			useContext(dom.window as any, () => {
-				const [list, , editor] = signal(['a', 'b', 'c'], ListEditor);
+				const [list, , editor] = signal(['a', 'b', 'c'], arrayEditor());
 				const parent = document.createElement('ul');
 
 				renderEach(parent, list, (item) => {
@@ -429,7 +429,7 @@ describe('Reconciliation - each() DOM management', () => {
 
 		test('complex sequence: push, update, remove, insert', () => {
 			useContext(dom.window as any, () => {
-				const [list, , editor] = signal(['a'], ListEditor);
+				const [list, , editor] = signal(['a'], arrayEditor());
 				const parent = document.createElement('ul');
 
 				renderEach(parent, list, (item) => {

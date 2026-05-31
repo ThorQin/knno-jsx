@@ -52,7 +52,7 @@ importers:
   benchmark:
     dependencies:
       '@knno/jsx':
-        specifier: link:../../v3
+        specifier: link:..
         version: link:..
     devDependencies:
       vite:
@@ -69,7 +69,11 @@ importers:
         specifier: ^8.0.13
         version: 8.0.14(@types/node@25.9.1)(esbuild@0.28.0)
 
-  demo/server: {}
+  demo/server:
+    dependencies:
+      '@knno/jsx':
+        specifier: link:../..
+        version: link:../..
 
 packages:
 

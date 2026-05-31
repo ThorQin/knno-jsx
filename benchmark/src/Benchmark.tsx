@@ -1,4 +1,4 @@
-import { signal, signalArray, BaseProps } from '@knno/jsx';
+import { arraySignal, each, signal, type BaseProps } from '@knno/jsx';
 
 interface RowData {
 	id: number;
@@ -26,48 +26,47 @@ function buildRows(count: number): RowData[] {
 }
 
 export function Benchmark(_props: BaseProps) {
-	const rows = signalArray<RowData>([], (r) => r.id);
+	const [rows, setRows, editor] = arraySignal<RowData>([]);
 	const [selectedId, setSelectedId] = signal<number | null>(null);
 
 	const run = () => {
-		// Replace all rows atomically
 		const newRows = buildRows(1000);
-		// splice all existing, then push new
-		rows.splice(0, rows.length(), ...newRows);
+		setRows(newRows);
 		setSelectedId(null);
 	};
 
 	const runLots = () => {
 		const newRows = buildRows(10000);
-		rows.splice(0, rows.length(), ...newRows);
+		setRows(newRows);
 		setSelectedId(null);
 	};
 
 	const add = () => {
-		const newRows = buildRows(1000);
-		rows.push(...newRows);
+		for (const row of buildRows(1000)) {
+			editor.push(row);
+		}
 	};
 
 	const update = () => {
-		// Fine-grained: update every 10th row via `set`.
-		// This only triggers re-render for those specific rows.
-		const len = rows.length();
+		const len = rows().length;
 		for (let i = 0; i < len; i += 10) {
-			const row = rows.at(i);
-			rows.set(i, { ...row, label: row.label + ' !!!' });
+			editor.setField(i, 'label', (item) => {
+				item.label += ' !!!';
+			});
 		}
 	};
 
 	const swapRows = () => {
-		if (rows.length() < 1000) return;
-		const a = rows.at(1);
-		const b = rows.at(998);
-		rows.set(1, b);
-		rows.set(998, a);
+		const list = rows();
+		if (list.length < 1000) return;
+		const a = list[1];
+		const b = list[998];
+		editor.update(1, b);
+		editor.update(998, a);
 	};
 
 	const clear = () => {
-		rows.splice(0, rows.length());
+		setRows([]);
 		setSelectedId(null);
 	};
 
@@ -76,11 +75,10 @@ export function Benchmark(_props: BaseProps) {
 	};
 
 	const deleteRow = (id: number) => {
-		// Find the index of the row to delete via array snapshot
-		const all = rows.get();
-		const idx = all.findIndex((r) => r.id === id);
+		const list = rows();
+		const idx = list.findIndex((r) => r.id === id);
 		if (idx >= 0) {
-			rows.splice(idx, 1);
+			editor.remove(idx);
 		}
 		if (selectedId() === id) {
 			setSelectedId(null);
@@ -131,12 +129,12 @@ export function Benchmark(_props: BaseProps) {
 					</tr>
 				</thead>
 				<tbody>
-					{rows.map((row) => (
-						<tr class={() => selectedId() === row().id ? 'selected' : ''}>
-							<td class="label-cell" onClick={() => select(row().id)}>
-								{() => row().label}
+					{each(rows, (row, field) => (
+						<tr class={() => selectedId() === row.id ? 'selected' : ''}>
+							<td class="label-cell" onClick={() => select(row.id)}>
+								{field('label', () => row.label)}
 							</td>
-							<td class="delete-cell" onClick={() => deleteRow(row().id)}>
+							<td class="delete-cell" onClick={() => deleteRow(row.id)}>
 								<span class="glyphicon-remove">&#x2715;</span>
 							</td>
 						</tr>

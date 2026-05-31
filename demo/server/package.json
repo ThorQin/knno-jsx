@@ -14,8 +14,11 @@
 	"scripts": {
 		"clean": "shx rm -rf ./dist",
 		"prebuild": "npm run clean",
-		"build": "esbuild src/index.tsx --platform=node --external:jsdom --bundle --format=cjs --minify --outfile=dist/index.js",
+		"build": "esbuild src/index.tsx --platform=node --external:jsdom --external:@knno/jsx --bundle --format=cjs --minify --outfile=dist/index.js",
 		"prewatch": "npm run clean",
-		"watch": "esbuild src/index.tsx --platform=node --external:jsdom --bundle --format=cjs --sourcemap --outfile=dist/index.js --watch"
+		"watch": "esbuild src/index.tsx --platform=node --external:jsdom --external:@knno/jsx --bundle --format=cjs --sourcemap --outfile=dist/index.js --watch"
+	},
+	"dependencies": {
+		"@knno/jsx": "link:../.."
 	}
 }
