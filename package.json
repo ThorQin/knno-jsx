@@ -1,80 +1,99 @@
 {
 	"name": "@knno/jsx",
 	"version": "2.0.0",
-	"description": "A lightweight fine-grained reactive JSX runtime",
-	"main": "./dist/browser/esm/index.mjs",
-	"module": "./dist/browser/esm/index.mjs",
+	"description": "A lightweight fine-grained reactive JSX runtime — no virtual DOM",
+	"type": "module",
+	"main": "./dist/node/cjs/index.cjs",
+	"module": "./dist/node/esm/index.js",
+	"types": "./dist/node/cjs/index.d.cts",
+	"sideEffects": false,
 	"engines": {
 		"node": ">=20.9.0"
 	},
-	"typings": "./dist/browser/esm/index.d.mts",
 	"exports": {
 		".": {
 			"node": {
 				"import": {
-					"types": "./dist/node/esm/index.d.mts",
-					"default": "./dist/node/esm/index.mjs"
+					"types": "./dist/node/esm/index.d.ts",
+					"default": "./dist/node/esm/index.js"
 				},
 				"require": {
-					"types": "./dist/node/cjs/index.d.ts",
-					"default": "./dist/node/cjs/index.js"
+					"types": "./dist/node/cjs/index.d.cts",
+					"default": "./dist/node/cjs/index.cjs"
 				}
 			},
 			"browser": {
-				"types": "./dist/browser/esm/index.d.mts",
-				"default": "./dist/browser/esm/index.mjs"
+				"types": "./dist/browser/esm/index.d.ts",
+				"default": "./dist/browser/esm/index.js"
 			},
-			"types": "./dist/browser/esm/index.d.mts",
-			"default": "./dist/browser/esm/index.mjs"
+			"types": "./dist/browser/esm/index.d.ts",
+			"default": "./dist/browser/esm/index.js"
 		},
 		"./jsx-runtime": {
 			"node": {
 				"import": {
-					"types": "./dist/node/esm/index.d.mts",
-					"default": "./dist/node/esm/index.mjs"
+					"types": "./dist/node/esm/index.d.ts",
+					"default": "./dist/node/esm/index.js"
 				},
 				"require": {
-					"types": "./dist/node/cjs/index.d.ts",
-					"default": "./dist/node/cjs/index.js"
+					"types": "./dist/node/cjs/index.d.cts",
+					"default": "./dist/node/cjs/index.cjs"
 				}
 			},
 			"browser": {
-				"types": "./dist/browser/esm/index.d.mts",
-				"default": "./dist/browser/esm/index.mjs"
+				"types": "./dist/browser/esm/index.d.ts",
+				"default": "./dist/browser/esm/index.js"
 			},
-			"types": "./dist/browser/esm/index.d.mts",
-			"default": "./dist/browser/esm/index.mjs"
+			"types": "./dist/browser/esm/index.d.ts",
+			"default": "./dist/browser/esm/index.js"
 		},
 		"./jsx-dev-runtime": {
 			"node": {
 				"import": {
-					"types": "./dist/node/esm/index.d.mts",
-					"default": "./dist/node/esm/index.mjs"
+					"types": "./dist/node/esm/index.d.ts",
+					"default": "./dist/node/esm/index.js"
 				},
 				"require": {
-					"types": "./dist/node/cjs/index.d.ts",
-					"default": "./dist/node/cjs/index.js"
+					"types": "./dist/node/cjs/index.d.cts",
+					"default": "./dist/node/cjs/index.cjs"
 				}
 			},
 			"browser": {
-				"types": "./dist/browser/esm/index.d.mts",
-				"default": "./dist/browser/esm/index.mjs"
+				"types": "./dist/browser/esm/index.d.ts",
+				"default": "./dist/browser/esm/index.js"
 			},
-			"types": "./dist/browser/esm/index.d.mts",
-			"default": "./dist/browser/esm/index.mjs"
+			"types": "./dist/browser/esm/index.d.ts",
+			"default": "./dist/browser/esm/index.js"
 		}
 	},
 	"repository": {
 		"type": "git",
-		"url": "https://gitee.com/thor.qin/knno-jsx.git"
+		"url": "git+https://gitee.com/thor.qin/knno-jsx.git"
 	},
 	"keywords": [
-		"DOM",
-		"UI",
-		"JSX"
+		"jsx",
+		"reactive",
+		"signals",
+		"fine-grained",
+		"virtual-dom",
+		"dom",
+		"ui",
+		"component",
+		"webcomponent",
+		"ssr",
+		"typescript"
 	],
+	"homepage": "https://gitee.com/thor.qin/knno-jsx#readme",
+	"bugs": {
+		"url": "https://gitee.com/thor.qin/knno-jsx/issues"
+	},
 	"author": "Thor Qin",
 	"license": "MIT",
+	"files": [
+		"dist",
+		"README.md",
+		"LICENSE"
+	],
 	"scripts": {
 		"clean": "shx rm -rf ./dist/*",
 		"build": "pnpm run clean && pnpm exec tsup",

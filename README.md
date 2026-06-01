@@ -1,39 +1,39 @@
 # @knno/jsx
 
-> 一个轻量级的 JSX 运行时库，用于简化 DOM 操作，没有虚拟 DOM
-
 [![npm version](https://img.shields.io/npm/v/@knno/jsx)](https://www.npmjs.com/package/@knno/jsx)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
 [![Node.js Version](https://img.shields.io/node/v/@knno/jsx)](https://nodejs.org)
+[![Bundle Size](https://img.shields.io/bundlephobia/minzip/@knno/jsx)](https://bundlephobia.com/package/@knno/jsx)
 
-## 简介
+**A lightweight JSX runtime with fine-grained reactivity — no virtual DOM.**
 
-`@knno/jsx` 是一个轻量级的 JSX 运行时库，设计用于简化 DOM 操作。与传统的 React 不同，这个库没有虚拟 DOM，直接操作真实的 DOM 元素，提供了一种更轻量、更直接的 UI 构建方式。
+`@knno/jsx` compiles JSX to direct DOM operations and provides a signal-based reactive system for surgical UI updates. Ideal for applications that need precise control over rendering without the overhead of a virtual DOM.
 
-**体积：2.4 KB gzipped**（包含完整的 HTML/SVG/MathML 类型系统、WebComponent 支持和 SSR 异步安全）
+## Features
 
-### 主要特性
+- **No Virtual DOM** — JSX compiles directly to `document.createElement` calls
+- **Fine-Grained Reactivity** — Signal-based system updates only what changes
+- **Array Optimization** — Incremental list updates without re-rendering unchanged items
+- **Multiple Component Models** — Class components, function components, and WebComponents
+- **SSR Support** — Works with jsdom and linkedom for server-side rendering
+- **Full TypeScript** — Complete type definitions for HTML, SVG, and MathML elements
+- **Tiny Bundle** — ~4.6 KB gzipped
 
-- **无虚拟 DOM**：直接操作 DOM，性能开销更小
-- **TypeScript 支持**：完整的类型定义，包括 HTML、SVG 和 MathML 元素
-- **多种组件模式**：支持类组件、函数组件和 WebComponent
-- **SSR 支持**：可用于服务端渲染（如配合 jsdom），Node.js 端使用 AsyncLocalStorage 保证异步安全
-- **命名空间支持**：处理 SVG 和 MathML 标签冲突
-- **事件处理**：完整的事件映射和处理机制，支持事件捕获
-- **双模块输出**：同时支持 ESM 和 CJS 格式
-
-### 技术要求
-
-- **Node.js**: >= 20.9.0
-- **TypeScript**: 5.7+
-
-## 安装
+## Installation
 
 ```bash
 npm install @knno/jsx
+# or
+pnpm add @knno/jsx
+# or
+yarn add @knno/jsx
 ```
 
-## 配置 tsconfig.json
+## Setup
+
+### tsconfig.json
+
+Using the modern `react-jsx` transform (recommended):
 
 ```json
 {
@@ -44,7 +44,7 @@ npm install @knno/jsx
 }
 ```
 
-或使用旧的 jsx factory 方式：
+Or using the classic JSX factory:
 
 ```json
 {
@@ -56,160 +56,289 @@ npm install @knno/jsx
 }
 ```
 
-## 渲染
+## Quick Start
 
 ```tsx
-import { render } from '@knno/jsx';
+import { render, signal } from '@knno/jsx';
 
-// 默认渲染到 body 里
-render(() => <div>Hello world!</div>);
+function Counter() {
+  const [count, setCount] = signal(0);
 
-// 或指定容器
-render(() => <div>Hello world!</div>, '#app');
-
-// 异步渲染
-import { renderAsync } from '@knno/jsx';
-await renderAsync(async () => {
-  const data = await fetchData();
-  return <div>{data}</div>;
-});
-```
-
-## 自定义组件
-
-自定义组件需要继承 `Component` 类，并实现 `render` 方法。以下是一个示例：
-
-```tsx
-import { render, ObjectProps, CSSStyle, Component } from '@knno/jsx';
-
-type MyProps = ObjectProps<MyComponent> & {
-  style?: CSSStyle;
-};
-
-class MyComponent extends Component<MyProps> {
-  render() {
-    return (
-      <div style={this.props.style}>
-        <h2>MyComponent {new Date()}</h2>
-        <button onClick={() => this.update()}>
-          Update Completely
-        </button>
-      </div>
-    );
-  }
+  return (
+    <div>
+      <p>Count: {() => count()}</p>
+      <button onClick={() => setCount(count() + 1)}>Increment</button>
+    </div>
+  );
 }
 
-render(() => (
-  <MyComponent
-    style={{ fontSize: '20pt', color: 'red' }}
-    ref={(m) => console.log('jsx component:', m)}
-  />
-));
+render(() => <Counter />);
 ```
 
-> **注意**：`update()` 会全量替换 DOM 元素。对于简单组件这没问题，但对于复杂组件，建议提供自定义的局部更新方法（如 `updateTitle()`），而不是无脑调用 `update()`。
+## Core Concepts
 
-## 函数组件
+### Signals
+
+Signals are reactive state primitives. Calling the getter inside a reactive context automatically tracks the dependency.
+
+```tsx
+import { signal } from '@knno/jsx';
+
+const [name, setName] = signal('World');
+
+// Read value
+console.log(name()); // "World"
+
+// Update value
+setName('TypeScript');
+```
+
+### Reactive Expressions
+
+Wrap expressions in a function to make them reactive:
+
+```tsx
+const [count, setCount] = signal(0);
+
+// Text content
+<span>{() => `Count: ${count()}`}</span>
+
+// Attributes
+<input value={() => count()} />
+
+// Styles
+<div style={() => ({ color: count() > 5 ? 'red' : 'black' })} />
+
+// CSS classes
+<div class={() => count() > 5 ? 'highlight' : ''} />
+```
+
+### Effects
+
+Run side effects when signals change:
+
+```tsx
+import { signal, effect } from '@knno/jsx';
+
+function Logger() {
+  const [count, setCount] = signal(0);
+
+  effect(() => {
+    console.log('Count changed:', count());
+    return () => console.log('Cleanup previous effect');
+  });
+
+  return <button onClick={() => setCount(count() + 1)}>+1</button>;
+}
+```
+
+## Components
+
+### Function Components
 
 ```tsx
 import { render, BaseProps, CSSStyle } from '@knno/jsx';
 
-type Prop = BaseProps & {
-  name?: string;
-  style?: string | CSSStyle;
+type GreetingProps = BaseProps & {
+  name: string;
+  style?: CSSStyle;
 };
 
-function MyFunction(props: Prop) {
+function Greeting(props: GreetingProps) {
   return (
-    <div name={props.name} style={props.style}>
-      <h2>MyFunction</h2>
-      Children: {props.children}
+    <div style={props.style}>
+      <h2>Hello, {props.name}!</h2>
+      <p>{props.children}</p>
     </div>
   );
 }
 
 render(() => (
-  <MyFunction
-    name="MyFunction"
-    style={{ fontSize: '18pt' }}
-  >
-    {[1, 2, 3, 4].map((i) => (
-      <button>button{i}</button>
-    ))}
-  </MyFunction>
+  <Greeting name="World" style={{ color: 'blue' }}>
+    Welcome to @knno/jsx
+  </Greeting>
 ));
 ```
 
-## WebComponent 组件
-
-### 方式一：注册自定义元素类
+### Class Components
 
 ```tsx
-import { render, WebComponents } from '@knno/jsx';
+import { render, Component, ObjectProps } from '@knno/jsx';
 
-class MyWebComponent extends HTMLElement {
-  constructor() {
-    super();
-    this.attachShadow({ mode: 'open' });
-    this.shadowRoot?.append(<h2>MyWebComponent</h2>);
-  }
-  connectedCallback() {
-    console.log('connectedCallback');
+type TimerProps = ObjectProps<Timer> & {
+  interval?: number;
+};
+
+class Timer extends Component<TimerProps> {
+  private seconds = 0;
+  private timerId?: number;
+
+  render() {
+    const interval = this.props.interval ?? 1000;
+
+    this.timerId = window.setInterval(() => {
+      this.seconds++;
+      this.update();
+    }, interval);
+
+    return (
+      <div>
+        <p>Elapsed: {this.seconds}s</p>
+        <button onClick={() => clearInterval(this.timerId)}>Stop</button>
+      </div>
+    );
   }
 }
 
-// 注册并获得 WebComponent 组件的包装器类型
-const MyComponentWrapper = WebComponents.register(MyWebComponent, 'my-component');
-
-render(() => (
-  <>
-    使用包装器类型：
-    <MyComponentWrapper ref={(el) => console.log(el)} />
-    使用 webcomponent 标签：
-    <my-component />
-  </>
-));
+render(() => <Timer interval={1000} ref={(t) => console.log(t)} />);
 ```
 
-### 方式二：仅传入标签名（简化方式）
+### WebComponents
 
-只需传入标签名，自动生成 `connected` / `disconnected` 生命周期事件：
+Three ways to create WebComponents:
+
+**1. Register a custom element class:**
 
 ```tsx
-import { render, WebComponents } from '@knno/jsx';
+import { WebComponents } from '@knno/jsx';
 
-const MyWC = WebComponents.register('my-element');
+class MyElement extends HTMLElement {
+  constructor() {
+    super();
+    this.attachShadow({ mode: 'open' });
+    this.shadowRoot!.innerHTML = '<slot></slot>';
+  }
+}
 
-render(() => (
-  <MyWC
-    onConnected={() => console.log('connected!')}
-    onDisconnected={() => console.log('disconnected!')}
-  >
-    Content
-  </MyWC>
-));
+const MyComponent = WebComponents.register(MyElement, 'my-element');
+
+render(() => <MyComponent>Content</MyComponent>);
 ```
 
-### 方式三：包装内置元素
-
-为内置元素（如 `div`、`button`）添加生命周期事件：
+**2. Simple tag registration (auto lifecycle events):**
 
 ```tsx
-import { render, WebComponents } from '@knno/jsx';
-
-const LifecycleDiv = WebComponents.wrapElementWithLifecycle('div', 'lifecycle-div');
+const LifecycleDiv = WebComponents.register('my-container');
 
 render(() => (
   <LifecycleDiv
-    onConnected={() => console.log('div mounted!')}
-    style={{ padding: '10px' }}
+    onConnected={() => console.log('mounted')}
+    onDisconnected={() => console.log('unmounted')}
   >
-    I have lifecycle events!
+    Content
   </LifecycleDiv>
 ));
 ```
 
-## SSR 用 Linkedom 渲染（推荐）
+**3. Wrap built-in elements with lifecycle:**
+
+```tsx
+const LifecycleButton = WebComponents.wrapElementWithLifecycle('button', 'my-button');
+
+render(() => (
+  <LifecycleButton
+    onConnected={() => console.log('button mounted')}
+    onClick={() => console.log('clicked')}
+  >
+    Click me
+  </LifecycleButton>
+));
+```
+
+## Array Rendering
+
+Use `arraySignal` and `each` for efficient list updates:
+
+```tsx
+import { render, arraySignal, each, signal } from '@knno/jsx';
+
+function TodoList() {
+  const [items, setItems, editor] = arraySignal<string>([]);
+  const [text, setText] = signal('');
+
+  const addItem = () => {
+    const value = text().trim();
+    if (value) {
+      editor.push(value);
+      setText('');
+    }
+  };
+
+  const removeItem = (index: number) => {
+    editor.remove(index);
+  };
+
+  return (
+    <div>
+      <input
+        value={() => text()}
+        onInput={(e) => setText((e.target as HTMLInputElement).value)}
+        onKeyDown={(e) => e.key === 'Enter' && addItem()}
+      />
+      <button onClick={addItem}>Add</button>
+
+      <ul>
+        {each(items, (item, _field, index) => (
+          <li>
+            {item}
+            <button onClick={() => removeItem(index())}>✕</button>
+          </li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+```
+
+### Array Editor Methods
+
+| Method | Description | DOM Operation |
+|--------|-------------|---------------|
+| `editor.push(item)` | Append item(s) to end | `appendChild` |
+| `editor.pop(count)` | Remove from end | `remove` |
+| `editor.insert(index, item)` | Insert at position | `insertBefore` |
+| `editor.remove(index, count)` | Remove at position | `remove` |
+| `editor.update(index, item)` | Replace item at index | `replaceWith` |
+| `editor.setField(index, key, mutator)` | Update single field | Targeted update |
+
+### Field-Level Updates
+
+For granular updates within list items:
+
+```tsx
+import { arraySignal, each } from '@knno/jsx';
+
+type User = { name: string; age: number };
+
+function UserList() {
+  const [users, setUsers, editor] = arraySignal<User>([
+    { name: 'Alice', age: 25 },
+    { name: 'Bob', age: 30 },
+  ]);
+
+  const updateAge = (index: number) => {
+    editor.setField(index, 'age', (user) => {
+      user.age++;
+    });
+  };
+
+  return (
+    <ul>
+      {each(users, (user, field, index) => (
+        <li>
+          <span>{field('name', () => user.name)}</span>
+          <span>{field('age', () => user.age)}</span>
+          <button onClick={() => updateAge(index())}>Birthday +1</button>
+        </li>
+      ))}
+    </ul>
+  );
+}
+```
+
+## Server-Side Rendering
+
+### With linkedom (recommended)
 
 ```tsx
 import { parseHTML } from 'linkedom';
@@ -218,11 +347,7 @@ import { render, useContext } from '@knno/jsx';
 const window = parseHTML('<html><body></body></html>');
 
 function App() {
-  return (
-    <div>
-      <h1>Hello, SSR!</h1>
-    </div>
-  );
+  return <h1>Hello from SSR!</h1>;
 }
 
 useContext(window, () => {
@@ -230,23 +355,18 @@ useContext(window, () => {
 });
 
 const html = window.document.documentElement.outerHTML;
-console.log(html);
 ```
 
-## SSR 用 JSDOM 渲染
+### With jsdom
 
 ```tsx
 import { JSDOM } from 'jsdom';
 import { render, useContext } from '@knno/jsx';
 
-const dom = new JSDOM();
+const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>');
 
 function App() {
-  return (
-    <div>
-      <h1>Hello, SSR!</h1>
-    </div>
-  );
+  return <h1>Hello from SSR!</h1>;
 }
 
 useContext(dom.window, () => {
@@ -254,214 +374,262 @@ useContext(dom.window, () => {
 });
 
 const html = dom.serialize();
-console.log(html);
 ```
 
-## 避免 SVG 或 MathML 标签冲突
+## Namespaces
 
-如 `title`、`script` 等标签，既是 SVG 标签同时也是 HTML 标签，此时需要使用命名空间来区分。
+Handle SVG and MathML tag conflicts using namespace prefixes or the `useNS` helper:
 
 ```tsx
-import { render, NS } from '@knno/jsx';
+import { render, useNS } from '@knno/jsx';
 
-// 使用命名空间前缀
+// Namespace prefix
 render(() => (
   <svg>
-    <svg:title>SVG title 标签</svg:title>
-    <circle cx="50" cy="50" r="40" stroke="black" stroke-width="3" fill="red" />
+    <svg:title>My SVG</svg:title>
+    <circle cx="50" cy="50" r="40" fill="red" />
   </svg>
 ));
 
-// 或使用 NS 指定命名空间
+// useNS helper
 render(() =>
-  NS.svg(() => (
+  useNS('svg', () => (
     <svg>
-      <title>SVG title 标签</title>
-      <circle cx="50" cy="50" r="40" stroke="black" stroke-width="3" fill="red" />
+      <title>My SVG</title>
+      <circle cx="50" cy="50" r="40" fill="red" />
     </svg>
-  ))
-);
-
-// MathML 示例
-render(() =>
-  NS.math(() => (
-    <math>
-      <mrow>
-        <mi>x</mi>
-        <mo>+</mo>
-        <mn>1</mn>
-      </mrow>
-    </math>
   ))
 );
 ```
 
-## 事件处理
+## Event Handling
 
-`@knno/jsx` 支持完整的事件处理，包括事件捕获：
+Full event support including capture phase:
+
+```tsx
+render(() => (
+  <div>
+    {/* Basic events */}
+    <button onClick={() => console.log('clicked')}>Click</button>
+    <input onInput={(e) => console.log(e.target.value)} />
+
+    {/* Event capture (fires during capture phase) */}
+    <div onClickCapture={() => console.log('capture')}>
+      <button onClick={() => console.log('bubble')}>Click</button>
+    </div>
+  </div>
+));
+```
+
+## Utility Functions
+
+### `cls()` — CSS Class Helper
+
+```tsx
+import { cls } from '@knno/jsx';
+
+const isActive = true;
+const isError = false;
+
+<div class={cls('btn', isActive && 'active', isError ? 'error' : 'normal')} />
+// Result: class="btn active normal"
+```
+
+### `unsafe()` — Raw HTML Injection
+
+```tsx
+import { unsafe } from '@knno/jsx';
+
+const html = '<strong>Bold text</strong>';
+
+<div>{unsafe(html)}</div>
+// or
+<div innerHTML={html} />
+```
+
+> ⚠️ **Warning**: Using `unsafe` with user input can lead to XSS vulnerabilities.
+
+### `destroy()` — Cleanup
+
+```tsx
+import { destroy } from '@knno/jsx';
+
+// Destroy by selector
+destroy('#app');
+
+// Destroy by element
+destroy(document.getElementById('app')!);
+```
+
+## Rendering
 
 ```tsx
 import { render } from '@knno/jsx';
 
-render(() => (
-  <div>
-    <button onClick={() => console.log('clicked')}>
-      点击我
-    </button>
-    <input onInput={(e) => console.log(e.target.value)} />
-    <div onMouseEnter={() => console.log('mouse enter')}>
-      鼠标悬停
+// Render to body
+render(() => <App />);
+
+// Render to selector
+render(() => <App />, '#app');
+
+// Render to element
+render(() => <App />, document.getElementById('app')!);
+```
+
+## Complete Example
+
+```tsx
+import { render, signal, effect, arraySignal, each, cls } from '@knno/jsx';
+
+function App() {
+  const [todos, setTodos, editor] = arraySignal<string>([]);
+  const [input, setInput] = signal('');
+  const [filter, setFilter] = signal<'all' | 'active'>('all');
+
+  const addTodo = () => {
+    const text = input().trim();
+    if (text) {
+      editor.push(text);
+      setInput('');
+    }
+  };
+
+  effect(() => {
+    console.log(`Total todos: ${todos().length}`);
+  });
+
+  return (
+    <div style={{ maxWidth: '400px', margin: '0 auto' }}>
+      <h1>Todo App</h1>
+
+      <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
+        <input
+          value={() => input()}
+          onInput={(e) => setInput((e.target as HTMLInputElement).value)}
+          onKeyDown={(e) => e.key === 'Enter' && addTodo()}
+          placeholder="Add a todo..."
+          style={{ flex: 1 }}
+        />
+        <button onClick={addTodo}>Add</button>
+      </div>
+
+      <div style={{ marginBottom: '16px' }}>
+        <button
+          class={() => cls('filter-btn', filter() === 'all' && 'active')}
+          onClick={() => setFilter('all')}
+        >
+          All
+        </button>
+        <button
+          class={() => cls('filter-btn', filter() === 'active' && 'active')}
+          onClick={() => setFilter('active')}
+        >
+          Active
+        </button>
+      </div>
+
+      <ul>
+        {each(todos, (item, _field, index) => (
+          <li style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0' }}>
+            <span>{item}</span>
+            <button onClick={() => editor.remove(index())}>✕</button>
+          </li>
+        ))}
+      </ul>
+
+      <p style={{ color: '#666', fontSize: '14px' }}>
+        {() => `${todos().length} item(s)`}
+      </p>
     </div>
-  </div>
-));
-```
-
-支持事件捕获（使用 `Capture` 后缀）：
-
-```tsx
-render(() => (
-  <div onClick={() => console.log('parent')} onClickCapture={() => console.log('capture parent')}>
-    <button onClick={() => console.log('child')} onClickCapture={() => console.log('capture child')}>
-      点击
-    </button>
-  </div>
-));
-```
-
-## Ref 使用
-
-可以通过 `ref` 属性获取元素或组件的引用：
-
-```tsx
-import { render, Component, ObjectProps } from '@knno/jsx';
-
-// 获取 DOM 元素引用
-render(() => (
-  <div ref={(el) => console.log('div element:', el)}>
-    Hello
-  </div>
-));
-
-// 获取组件引用
-class MyComponent extends Component<ObjectProps<MyComponent>> {
-  render() {
-    return <div>My Component</div>;
-  }
+  );
 }
 
-render(() => (
-  <MyComponent ref={(comp) => console.log('component:', comp)} />
-));
+render(() => <App />, '#app');
 ```
 
-## 样式处理
+## API Reference
 
-支持对象样式和字符串样式：
+### Core
+
+| Function | Description |
+|----------|-------------|
+| `signal(initial)` | Create a reactive `[getter, setter]` tuple |
+| `signal(initial, editorFactory)` | Create a signal with custom editor methods |
+| `effect(fn)` | Run side effects when dependencies change |
+| `track(owner, fn)` | Create a manual subscription |
+| `render(fn, target?)` | Render JSX to the DOM |
+| `destroy(target?)` | Remove rendered content and cleanup subscriptions |
+
+### Arrays
+
+| Function | Description |
+|----------|-------------|
+| `arraySignal(initial)` | Create an array signal with editor methods |
+| `each(getter, renderFn)` | Render array items with incremental updates |
+
+### Components
+
+| Class/Function | Description |
+|----------------|-------------|
+| `Component<P>` | Base class for class components |
+| `WebComponents.register(...)` | Register custom elements |
+| `WebComponents.wrapElementWithLifecycle(...)` | Add lifecycle to built-in elements |
+
+### SSR
+
+| Function | Description |
+|----------|-------------|
+| `useContext(window, fn)` | Run code with a specific window context |
+| `useContextAsync(window, fn)` | Async version for Node.js |
+
+### Utilities
+
+| Function | Description |
+|----------|-------------|
+| `cls(...classes)` | Merge CSS class names |
+| `unsafe(html)` | Create a DocumentFragment from raw HTML |
+| `useNS(namespace, fn)` | Run JSX in a specific namespace |
+
+## TypeScript Support
+
+Full type definitions included. Key types:
 
 ```tsx
-import { render, CSSStyle } from '@knno/jsx';
-
-const myStyle: CSSStyle = {
-  fontSize: '20px',
-  color: 'red',
-  backgroundColor: 'blue',
-};
-
-render(() => (
-  <div style={myStyle}>
-    对象样式
-  </div>
-));
-
-render(() => (
-  <div style="font-size: 20px; color: red;">
-    字符串样式
-  </div>
-));
+import type {
+  BaseProps,           // { children?: ChildType }
+  ObjectProps<T>,      // BaseProps & { key?, ref? }
+  CSSStyle,            // CSS properties object
+  ComponentProps<T>,   // Props for class components
+  Signal<T>,           // [SignalGetter<T>, SignalSetter<T>]
+  SignalGetter<T>,     // () => T
+  SignalSetter<T>,     // (value: T) => void
+} from '@knno/jsx';
 ```
 
-## 不安全内容
+## Requirements
 
-使用 `unsafe()` 注入原始 HTML（注意 XSS 风险）：
+- **Node.js**: >= 20.9.0
+- **TypeScript**: >= 5.7
 
-```tsx
-import { render, unsafe } from '@knno/jsx';
-
-render(() => (
-  <div>
-    <div innerHTML="<span style='color: red'>unsafe text</span>">
-      {unsafe('<style>.red { color: red; }</style>')}
-    </div>
-  </div>
-));
-```
-
-## 更多示例
-
-项目包含完整的示例代码，可以在 `demo/` 目录中找到：
-
-- **browser/**: 浏览器端示例
-- **server/**: 服务端渲染示例
-
-运行示例：
+## Development
 
 ```bash
-# 构建示例
-npm run build:demo
+# Install dependencies
+pnpm install
 
-# 启动浏览器示例
-npm run start
+# Build
+pnpm run build
+
+# Run tests
+pnpm run test
+
+# Build demos
+pnpm run build:demo
+
+# Development mode (watch + dev server)
+pnpm run dev
 ```
 
-## 开发
+## License
 
-### 克隆仓库
-
-```bash
-git clone https://gitee.com/thor.qin/knno-jsx.git
-cd knno-jsx
-```
-
-### 安装依赖
-
-```bash
-npm install
-```
-
-### 构建
-
-```bash
-# 构建所有版本
-npm run build
-
-# 仅构建 ESM
-npm run build:esm
-
-# 仅构建 CJS
-npm run build:cjs
-```
-
-### 调试
-
-```bash
-# 启动调试模式（带热重载）
-npm run debug
-```
-
-## 相关资源
-
-- **仓库**: https://gitee.com/thor.qin/knno-jsx.git
-- **NPM**: https://www.npmjs.com/package/@knno/jsx
-- **许可证**: MIT
-
-## 贡献
-
-欢迎提交 Issue 和 Pull Request！
-
-## 作者
-
-Thor Qin
-
-## 许可证
-
-MIT
+MIT © Thor Qin

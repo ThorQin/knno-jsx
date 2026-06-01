@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { WindowContext } from './window-context';
+import type { WindowContext } from './window-context.js';
 
 const defaultContext: WindowContext =
 	typeof window !== 'undefined' ? window : (globalThis as unknown as WindowContext);
