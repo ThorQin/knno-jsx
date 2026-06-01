@@ -7,3 +7,4 @@ package-lock.json
 .npmrc
 .playwright-cli
 benchmark/dist
+scripts/result

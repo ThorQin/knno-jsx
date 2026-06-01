@@ -8,8 +8,7 @@ export type ArrayChangeDescriptor<T> =
 	| { type: 'pop'; count: number }
 	| { type: 'insert'; index: number; items: T[] }
 	| { type: 'remove'; index: number; count: number }
-	| { type: 'update'; index: number; item: T }
-	| { type: 'updateField'; item: T; key: string };
+	| { type: 'update'; index: number; item: T };
 
 export type FieldAccessor = (key: string, getter: () => any) => () => any;
 
@@ -47,10 +46,10 @@ export function arrayEditor<A extends unknown[], T = A[number]>() {
 			index: number,
 			key: string,
 			mutator: (item: T) => void,
-		): [A, ArrayChangeDescriptor<unknown>] {
+		): [A, ChangeDescriptor, { itemRef: object; key: string }] {
 			const item = prev[index];
 			mutator(item as T);
-			return [prev, { type: 'updateField', item, key }];
+			return [prev, undefined, { itemRef: item as object, key }];
 		},
 	};
 }
@@ -161,10 +160,6 @@ export function each<T>(
 				nodes[idx] = nodeRef.current;
 				break;
 			}
-
-			case 'updateField':
-				// 字段级更新由 field 内部的 track 根据 ctx.changed 过滤处理，each 无需操作 DOM
-				break;
 
 			default: // case 'replace'
 				for (const node of nodes) {

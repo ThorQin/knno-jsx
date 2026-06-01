@@ -9,6 +9,8 @@ export type ChangeDescriptor = unknown;
 export type SignalSetterOptions = {
 	changed?: ChangeDescriptor;
 	force?: boolean;
+	itemRef?: object;
+	key?: string;
 };
 
 export type GetterOptions =
@@ -118,7 +120,7 @@ export function popTracking(): void {
 // ─── Signal ──────────────────────────────────────────────────────────────────
 
 type EditorFactory<T> = {
-	[key in string]: (value: T, ...args: any[]) => [T, ChangeDescriptor];
+	[key in string]: (value: T, ...args: any[]) => [T, ChangeDescriptor, ...any[]];
 };
 type Tail<T extends any[]> = T extends [any, ...infer U] ? U : [];
 
@@ -211,36 +213,27 @@ export function signal<T, O extends EditorFactory<T>>(initialValue: T, editorFac
 	};
 
 	const setter: SignalSetter<T> = (newValue: T, options?: SignalSetterOptions) => {
-		const { changed, force } = options ?? {};
+		const { changed, force, itemRef, key } = options ?? {};
 		if (!force && Object.is(value, newValue)) return;
 		value = newValue;
-		// 触发订阅
-		const subs = subscriptionMap.get(getter);
-		if (subs) {
-			// 1. 广播触发 standard 订阅（处理 replace / push / pop / update 等）
-			for (const sub of subs) {
-				addToExecutionQueue(sub, changed);
-			}
-		}
 
-		// 2. 字段级精准触发（仅当 updateField 携带 item 对象）
-		if (
-			changed &&
-			typeof changed === 'object' &&
-			'type' in changed &&
-			changed.type === 'updateField'
-		) {
-			const { item, key } = changed as unknown as { item: unknown; key: string };
-			// 仅处理对象引用（原始值无法作为 WeakMap 键）
-			if (item && typeof item === 'object') {
-				const fieldMap = itemRefKeyedMap.get(item);
-				if (fieldMap) {
-					const keyedSubs = fieldMap.get(key);
-					if (keyedSubs) {
-						for (const sub of keyedSubs) {
-							addToExecutionQueue(sub, changed);
-						}
+		if (itemRef !== undefined && key !== undefined) {
+			// 字段级精准触发：只触发 itemRefKeyedMap，不触发 standard 订阅
+			const fieldMap = itemRefKeyedMap.get(itemRef);
+			if (fieldMap) {
+				const keyedSubs = fieldMap.get(key);
+				if (keyedSubs) {
+					for (const sub of keyedSubs) {
+						addToExecutionQueue(sub, changed);
 					}
+				}
+			}
+		} else {
+			// 结构性变更：触发 standard 订阅
+			const subs = subscriptionMap.get(getter);
+			if (subs) {
+				for (const sub of subs) {
+					addToExecutionQueue(sub, changed);
 				}
 			}
 		}
@@ -250,8 +243,8 @@ export function signal<T, O extends EditorFactory<T>>(initialValue: T, editorFac
 		const editor: Record<string, (...args: any[]) => void> = {};
 		for (const [name, fn] of Object.entries(editorFactory)) {
 			editor[name] = (...args: any[]) => {
-				const [newValue, changed] = fn(value, ...args);
-				setter(newValue, { changed, force: true });
+				const [newValue, changed, extraOptions] = fn(value, ...args);
+				setter(newValue, { changed, force: true, ...(extraOptions || {}) });
 			};
 		}
 		return [getter, setter, editor] as const;
@@ -265,6 +258,25 @@ export function signal<T, O extends EditorFactory<T>>(initialValue: T, editorFac
 const pendingQueue: Map<Subscription, ChangeDescriptor[]> = new Map();
 let scheduled = false;
 
+function hasAncestorInQueue(sub: Subscription): boolean {
+	let p = sub.parent;
+	while (p) {
+		if (pendingQueue.has(p)) return true;
+		p = p.parent;
+	}
+	return false;
+}
+
+function dedupQueue(sub: Subscription): boolean {
+	if (sub.parent !== null && hasAncestorInQueue(sub)) return false;
+	if (sub.children.size > 0) {
+		for (const [pendingSub] of pendingQueue) {
+			if (isAncestorOf(sub, pendingSub)) pendingQueue.delete(pendingSub);
+		}
+	}
+	return true;
+}
+
 function addToExecutionQueue(sub: Subscription, changed?: ChangeDescriptor): void {
 	// 过滤订阅检查：不通过 filter 的变更不入执行队列
 	if (sub.filter && changed !== undefined) {
@@ -272,33 +284,21 @@ function addToExecutionQueue(sub: Subscription, changed?: ChangeDescriptor): voi
 	}
 
 	// 防止自循环：如果订阅正在执行中（在 executionStack 中），跳过重新入队
-	// 这处理了 setCount(count() + 1) 这类在回调内读取并写入同一 signal 的场景
 	if (executionStack.includes(sub)) return;
 
-	// 全量替换：清空历史，只保留 undefined
 	if (changed === undefined) {
+		// 全量替换：清空历史，只保留 undefined，同时剔除子订阅
 		pendingQueue.set(sub, [undefined]);
-		// 剔除子订阅（父订阅全量执行会重建子订阅）
-		for (const [otherSub] of pendingQueue) {
-			if (isAncestorOf(sub, otherSub)) {
-				pendingQueue.delete(otherSub);
-			}
-		}
+		dedupQueue(sub);
 	} else {
 		// 增量更新：检查已有队列
 		const existing = pendingQueue.get(sub);
 		if (existing) {
-			if (existing.includes(undefined)) return; // 已有全量替换，忽略增量
+			if (existing.includes(undefined)) return;
 			existing.push(changed);
-			return; // 已在队列，之前已调度
+			return;
 		}
-
-		// 父子去重
-		for (const [pendingSub] of pendingQueue) {
-			if (isAncestorOf(pendingSub, sub)) return; // 父订阅已排队
-			if (isAncestorOf(sub, pendingSub)) pendingQueue.delete(pendingSub); // 剔除子订阅
-		}
-
+		if (!dedupQueue(sub)) return;
 		pendingQueue.set(sub, [changed]);
 	}
 
