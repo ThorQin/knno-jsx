@@ -1,7 +1,7 @@
 {
 	"name": "@knno/jsx",
 	"version": "2.0.0",
-	"description": "A small toolkit for simplifying DOM operations",
+	"description": "A lightweight fine-grained reactive JSX runtime",
 	"main": "./dist/browser/esm/index.mjs",
 	"module": "./dist/browser/esm/index.mjs",
 	"engines": {
@@ -85,12 +85,14 @@
 		"build:demo": "concurrently --kill-others-on-fail -n browser,server 'pnpm --filter @knno/jsx-demo run build' 'pnpm --filter @knno/jsx-ssr-demo run build'",
 		"dev": "concurrently --kill-others-on-fail -n framework,demo 'pnpm exec tsup --watch' 'pnpm --filter @knno/jsx-demo run dev'",
 		"dev:benchmark": "concurrently --kill-others-on-fail -n framework,benchmark 'pnpm exec tsup --watch' 'pnpm --filter @knno/jsx-benchmark run dev'",
+		"test": "vitest run",
+		"test:watch": "vitest",
 		"prepublishOnly": "pnpm run build"
 	},
 	"devDependencies": {
 		"@biomejs/biome": "^2.3.10",
 		"@types/node": "^25.6.0",
-		"concurrently": "^9.1.2",
+		"concurrently": "^9.2.1",
 		"esbuild": "0.28.0",
 		"glob": "^13.0.6",
 		"jsdom": "^29.0.2",
