@@ -1,4 +1,4 @@
-import type { WindowContext } from './window-context.js';
+import type { WindowContext } from './context-type.js';
 
 /**
  * Get the current WindowContext. In browser returns global `window`, in SSR returns the context set by `useContext`.
