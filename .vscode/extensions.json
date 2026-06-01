@@ -1,7 +1,7 @@
 {
 	"recommendations": [
-			"fill-labs.dependi",
-			"EditorConfig.EditorConfig",
-			"dbaeumer.vscode-eslint"
+		"fill-labs.dependi",
+		"EditorConfig.EditorConfig",
+		"biomejs.biome"
 	]
 }
