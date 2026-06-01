@@ -71,7 +71,7 @@ export function Benchmark(_props: BaseProps) {
 	};
 
 	const select = (id: number) => {
-		setSelectedId(id);
+		setSelectedId(id, { changed: id });
 	};
 
 	const deleteRow = (id: number) => {
@@ -130,7 +130,10 @@ export function Benchmark(_props: BaseProps) {
 				</thead>
 				<tbody>
 					{each(rows, (row, field) => (
-						<tr class={() => selectedId() === row.id ? 'selected' : ''}>
+						<tr class={() => {
+							selectedId({ key: String(row.id) });
+							return selectedId() === row.id ? 'selected' : '';
+						}}>
 							<td class="label-cell" onClick={() => select(row.id)}>
 								{field('label', () => row.label)}
 							</td>

@@ -15,6 +15,7 @@ export type SignalSetterOptions = {
 
 export type GetterOptions =
 	| { itemRef: object; key: string }
+	| { key: string } // 新增：普通 keyed 订阅
 	| { filter: (changed: ChangeDescriptor) => boolean };
 
 export type SignalGetter<T = any> = (options?: GetterOptions) => T;
@@ -92,6 +93,12 @@ const subscriptionMap: WeakMap<SignalGetter, Set<Subscription>> = new WeakMap();
  */
 const itemRefKeyedMap: WeakMap<object, Map<string, Set<Subscription>>> = new WeakMap();
 
+/**
+ * 以信号 getter 为键，值是按 key 分组的订阅对象集合池
+ * 用于普通信号的 keyed 订阅（无 itemRef），实现 O(1) 查找
+ */
+const keyedSubscriptionMap: WeakMap<SignalGetter, Map<string, Set<Subscription>>> = new WeakMap();
+
 // ─── Stack Helpers ───────────────────────────────────────────────────────────
 
 export function pushOwner(owner: Element): void {
@@ -114,6 +121,81 @@ export function pushTracking(sub: Subscription | null): void {
 export function popTracking(): void {
 	if (executionStack.length > 0) {
 		executionStack.pop();
+	}
+}
+
+// ─── Collection Helpers ──────────────────────────────────────────────────────
+
+/** 确保 WeakMap<K, Set<V>> 中的 Set 存在并添加值，返回该 Set */
+function ensureSet<K extends object, V>(map: WeakMap<K, Set<V>>, key: K, value: V): Set<V> {
+	let set = map.get(key);
+	if (!set) {
+		set = new Set();
+		map.set(key, set);
+	}
+	set.add(value);
+	return set;
+}
+
+/** 确保 WeakMap<K1, Map<K2, Set<V>>> 中的 Map 和 Set 存在并添加值，返回该 Set */
+function ensureMapSet<K1 extends object, K2, V>(
+	map: WeakMap<K1, Map<K2, Set<V>>>,
+	externalKey: K1,
+	internalKey: K2,
+	value: V,
+): Set<V> {
+	let innerMap = map.get(externalKey);
+	if (!innerMap) {
+		innerMap = new Map();
+		map.set(externalKey, innerMap);
+	}
+	let set = innerMap.get(internalKey);
+	if (!set) {
+		set = new Set();
+		innerMap.set(internalKey, set);
+	}
+	set.add(value);
+	return set;
+}
+
+/** 建立当前订阅与执行栈中父订阅的父子关系 */
+function linkParent(sub: Subscription): void {
+	const parentSub = executionStack[executionStack.length - 2];
+	if (parentSub && sub.parent === null) {
+		sub.parent = parentSub;
+		parentSub.children.add(sub);
+	}
+}
+
+/** 触发 WeakMap<K, Set<Subscription>> 中的所有订阅 */
+function triggerSubs<K extends object>(
+	map: WeakMap<K, Set<Subscription>>,
+	key: K,
+	changed?: ChangeDescriptor,
+): void {
+	const subs = map.get(key);
+	if (subs) {
+		for (const sub of subs) {
+			addToExecutionQueue(sub, changed);
+		}
+	}
+}
+
+/** 触发 WeakMap<K1, Map<K2, Set<Subscription>>> 中指定 key 的订阅 */
+function triggerKeyedSubs<K1 extends object, K2>(
+	map: WeakMap<K1, Map<K2, Set<Subscription>>>,
+	externalKey: K1,
+	internalKey: K2,
+	changed?: ChangeDescriptor,
+): void {
+	const innerMap = map.get(externalKey);
+	if (innerMap) {
+		const subs = innerMap.get(internalKey);
+		if (subs) {
+			for (const sub of subs) {
+				addToExecutionQueue(sub, changed);
+			}
+		}
 	}
 }
 
@@ -146,55 +228,24 @@ export function signal<T, O extends EditorFactory<T>>(initialValue: T, editorFac
 		const currentSub = executionStack[executionStack.length - 1];
 		if (currentSub) {
 			currentSub.signals.add(getter);
-			let subs = subscriptionMap.get(getter);
-			if (!subs) {
-				subs = new Set();
-				subscriptionMap.set(getter, subs);
-			}
-
 			if (options && 'itemRef' in options) {
 				// itemRef 绑定的字段级订阅（精准分发）
 				currentSub.itemRef = options.itemRef;
 				currentSub.fieldKey = options.key;
-				let fieldMap = itemRefKeyedMap.get(options.itemRef);
-				if (!fieldMap) {
-					fieldMap = new Map();
-					itemRefKeyedMap.set(options.itemRef, fieldMap);
-				}
-				let keyedSet = fieldMap.get(options.key);
-				if (!keyedSet) {
-					keyedSet = new Set();
-					fieldMap.set(options.key, keyedSet);
-				}
-				keyedSet.add(currentSub);
-
+				ensureMapSet(itemRefKeyedMap, options.itemRef, options.key, currentSub);
 				// 字段级订阅不建立父子关系，避免 cleanChildren 清理
 				// 但需要独立注册到 ownerSubscriptionMap 以便 destroy 时清理
-				let ownerSubs = ownerSubscriptionMap.get(currentSub.owner);
-				if (!ownerSubs) {
-					ownerSubs = new Set();
-					ownerSubscriptionMap.set(currentSub.owner, ownerSubs);
-				}
-				ownerSubs.add(currentSub);
-			} else if (options && 'filter' in options) {
-				// 过滤订阅：注册到 standard 池，建立父子关系
-				currentSub.filter = options.filter;
-				subs.add(currentSub);
-				const parentSub = executionStack[executionStack.length - 2];
-				if (parentSub && currentSub.parent === null) {
-					currentSub.parent = parentSub;
-					parentSub.children.add(currentSub);
-				}
+				ensureSet(ownerSubscriptionMap, currentSub.owner, currentSub);
+			} else if (options && 'key' in options) {
+				// Keyed 订阅：存入 keyedSubscriptionMap，实现 O(1) 查找
+				currentSub.fieldKey = options.key;
+				ensureMapSet(keyedSubscriptionMap, getter, options.key, currentSub);
+				linkParent(currentSub);
 			} else {
 				// 标准广播订阅
-				subs.add(currentSub);
-
-				// 建立父子关系（仅对 standard 订阅）
-				const parentSub = executionStack[executionStack.length - 2];
-				if (parentSub && currentSub.parent === null) {
-					currentSub.parent = parentSub;
-					parentSub.children.add(currentSub);
-				}
+				currentSub.filter = options?.filter;
+				ensureSet(subscriptionMap, getter, currentSub);
+				linkParent(currentSub);
 			}
 		}
 
@@ -219,22 +270,13 @@ export function signal<T, O extends EditorFactory<T>>(initialValue: T, editorFac
 
 		if (itemRef !== undefined && key !== undefined) {
 			// 字段级精准触发：只触发 itemRefKeyedMap，不触发 standard 订阅
-			const fieldMap = itemRefKeyedMap.get(itemRef);
-			if (fieldMap) {
-				const keyedSubs = fieldMap.get(key);
-				if (keyedSubs) {
-					for (const sub of keyedSubs) {
-						addToExecutionQueue(sub, changed);
-					}
-				}
-			}
+			triggerKeyedSubs(itemRefKeyedMap, itemRef, key, changed);
 		} else {
-			// 结构性变更：触发 standard 订阅
-			const subs = subscriptionMap.get(getter);
-			if (subs) {
-				for (const sub of subs) {
-					addToExecutionQueue(sub, changed);
-				}
+			if (key) {
+				// Keyed 触发：O(1) 查找
+				triggerKeyedSubs(keyedSubscriptionMap, getter, key, changed);
+			} else {
+				triggerSubs(subscriptionMap, getter, changed);
 			}
 		}
 	};
@@ -279,8 +321,9 @@ function dedupQueue(sub: Subscription): boolean {
 
 function addToExecutionQueue(sub: Subscription, changed?: ChangeDescriptor): void {
 	// 过滤订阅检查：不通过 filter 的变更不入执行队列
-	if (sub.filter && changed !== undefined) {
-		if (!sub.filter(changed)) return;
+	if (sub.filter) {
+		// 传入 changed，如果是 undefined 则传 null 给 filter（表示全量更新）
+		if (!sub.filter(changed ?? null)) return;
 	}
 
 	// 防止自循环：如果订阅正在执行中（在 executionStack 中），跳过重新入队
@@ -340,27 +383,10 @@ function executeSubscription(sub: Subscription, changed?: ChangeDescriptor): voi
 	// 1. 递归清理子订阅
 	cleanChildren(sub);
 
-	// 2. 清理旧信号关联
-	for (const sig of sub.signals) {
-		const subs = subscriptionMap.get(sig);
-		if (subs) {
-			subs.delete(sub);
-		}
-	}
-	sub.signals.clear();
+	// 2. 清理自身关联
+	cleanupSubscription(sub);
 
-	// 3. 清理 filter
-	sub.filter = undefined;
-
-	// 4. 清理 itemRef 关联（字段级订阅）
-	if (sub.itemRef && typeof sub.itemRef === 'object') {
-		const fieldMap = itemRefKeyedMap.get(sub.itemRef);
-		if (fieldMap) {
-			fieldMap.get(sub.fieldKey!)?.delete(sub);
-		}
-	}
-
-	// 5. 构造 ctx 并重新执行 fn
+	// 3. 构造 ctx 并重新执行 fn
 	const ctx: RenderCtx = {
 		changed,
 		owner: sub.owner,
@@ -392,40 +418,22 @@ function executeSubscription(sub: Subscription, changed?: ChangeDescriptor): voi
 	}
 }
 
-function cleanChildren(sub: Subscription): void {
-	for (const child of sub.children) {
-		for (const sig of child.signals) {
-			const subs = subscriptionMap.get(sig);
-			if (subs) {
-				subs.delete(child);
-			}
-		}
-		child.signals.clear();
-
-		// 清理 filter
-		child.filter = undefined;
-
-		// 清理 itemRef 关联
-		if (child.itemRef && typeof child.itemRef === 'object') {
-			const fieldMap = itemRefKeyedMap.get(child.itemRef);
-			if (fieldMap) {
-				fieldMap.get(child.fieldKey!)?.delete(child);
-			}
-		}
-
-		cleanChildren(child);
-		child.parent = null;
-	}
-	sub.children.clear();
-}
-
 /**
- * 销毁单个订阅：清理子订阅、断开信号关联、执行 cleanup、从执行队列移除。
- * 用于 destroy 函数递归清理容器下的所有订阅。
+ * 清理单个订阅的信号关联（subscriptionMap、itemRefKeyedMap、keyedSubscriptionMap）。
+ * 注意：清理 keyedSubscriptionMap 需要在 signals.clear() 之前调用。
  */
-export function destroySubscription(sub: Subscription): void {
-	cleanChildren(sub);
+function cleanupSubscription(sub: Subscription): void {
+	// 清理 keyedSubscriptionMap 关联（需要在 signals.clear() 之前）
+	if (sub.fieldKey && !sub.itemRef) {
+		for (const sig of sub.signals) {
+			const keyedMap = keyedSubscriptionMap.get(sig);
+			if (keyedMap) {
+				keyedMap.get(sub.fieldKey)?.delete(sub);
+			}
+		}
+	}
 
+	// 清理 subscriptionMap 关联
 	for (const sig of sub.signals) {
 		const subs = subscriptionMap.get(sig);
 		if (subs) {
@@ -444,6 +452,24 @@ export function destroySubscription(sub: Subscription): void {
 			fieldMap.get(sub.fieldKey!)?.delete(sub);
 		}
 	}
+}
+
+function cleanChildren(sub: Subscription): void {
+	for (const child of sub.children) {
+		cleanupSubscription(child);
+		cleanChildren(child);
+		child.parent = null;
+	}
+	sub.children.clear();
+}
+
+/**
+ * 销毁单个订阅：清理子订阅、断开信号关联、执行 cleanup、从执行队列移除。
+ * 用于 destroy 函数递归清理容器下的所有订阅。
+ */
+export function destroySubscription(sub: Subscription): void {
+	cleanChildren(sub);
+	cleanupSubscription(sub);
 
 	// 清理 ownerSubscriptionMap（字段级订阅）
 	if (sub.itemRef) {
@@ -494,13 +520,25 @@ export function collectContainerSubscriptions(container: Element): Set<Subscript
 	}
 
 	const result = new Set<Subscription>();
-	// 收集 standard 订阅
 	for (const sig of allSignals) {
+		// 收集 standard 订阅
 		const subs = subscriptionMap.get(sig);
-		if (!subs) continue;
-		for (const sub of subs) {
-			if (sub.owner === container || container.contains(sub.owner)) {
-				result.add(sub);
+		if (subs) {
+			for (const sub of subs) {
+				if (sub.owner === container || container.contains(sub.owner)) {
+					result.add(sub);
+				}
+			}
+		}
+		// 收集 keyed 订阅
+		const keyedMap = keyedSubscriptionMap.get(sig);
+		if (keyedMap) {
+			for (const keyedSubs of keyedMap.values()) {
+				for (const sub of keyedSubs) {
+					if (sub.owner === container || container.contains(sub.owner)) {
+						result.add(sub);
+					}
+				}
 			}
 		}
 	}

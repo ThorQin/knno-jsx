@@ -1,4 +1,4 @@
-import { type ChangeDescriptor, type RenderCtx, type SignalGetter, signal } from './signal.js';
+import { type ChangeDescriptor, type RenderCtx, type SignalGetter, collectContainerSubscriptions, destroySubscription, signal } from './signal.js';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -115,7 +115,11 @@ export function each<T>(
 				const change = ctx.changed as Extract<ArrayChangeDescriptor<T>, { type: 'pop' }>;
 				for (let i = 0; i < change.count; i++) {
 					const node = nodes.pop();
-					(node as ChildNode | undefined)?.remove();
+					if (node) {
+						const subs = collectContainerSubscriptions(node as Element);
+						for (const sub of subs) destroySubscription(sub);
+						(node as ChildNode).remove();
+					}
 				}
 				break;
 			}
@@ -145,6 +149,9 @@ export function each<T>(
 				const change = ctx.changed as Extract<ArrayChangeDescriptor<T>, { type: 'remove' }>;
 				const removed = nodes.splice(change.index, change.count);
 				for (const node of removed) {
+					// 清理节点关联的订阅
+					const subs = collectContainerSubscriptions(node as Element);
+					for (const sub of subs) destroySubscription(sub);
 					(node as ChildNode).remove();
 				}
 				break;
@@ -154,6 +161,11 @@ export function each<T>(
 				const change = ctx.changed as Extract<ArrayChangeDescriptor<T>, { type: 'update' }>;
 				const idx = change.index;
 				const oldNode = nodes[idx] as ChildNode | undefined;
+				// 清理旧节点关联的订阅
+				if (oldNode) {
+					const subs = collectContainerSubscriptions(oldNode as Element);
+					for (const sub of subs) destroySubscription(sub);
+				}
 				const { indexFn, nodeRef } = createIndexFn();
 				nodeRef.current = renderItem(change.item, createFieldHelper(change.item), indexFn);
 				oldNode?.replaceWith(nodeRef.current);
@@ -163,6 +175,8 @@ export function each<T>(
 
 			default: // case 'replace'
 				for (const node of nodes) {
+					const subs = collectContainerSubscriptions(node as Element);
+					for (const sub of subs) destroySubscription(sub);
 					(node as ChildNode).remove();
 				}
 				nodes.length = 0;
