@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { describe, expect, test } from 'vitest';
-import { signal, pushOwner, popOwner, flushExecutionQueue, track } from '../src/signal.js';
+import { signal, flushExecutionQueue, track } from '../src/signal.js';
 import { arrayEditor, each } from '../src/array-signal.js';
 import { useContext } from '../src/context-node.js';
 
@@ -8,10 +8,8 @@ const { JSDOM } = require('jsdom');
 const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', { url: 'http://localhost' });
 
 function renderEach<T>(parent: Element, getter: () => T[], renderItem: (item: T, index: number, oldNode?: Node) => Node): void {
-	pushOwner(parent);
 	const renderFn = each(getter, renderItem);
 	track(parent, renderFn);
-	popOwner();
 }
 
 describe('Reconciliation - each() DOM management', () => {

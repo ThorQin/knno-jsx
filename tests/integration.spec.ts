@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { describe, expect, test } from 'vitest';
-import { signal, pushOwner, popOwner, flushExecutionQueue, track } from '../src/signal.js';
+import { signal, flushExecutionQueue, track } from '../src/signal.js';
 import { arrayEditor, each, type FieldHelper } from '../src/array-signal.js';
 import { useContext } from '../src/context-node.js';
 import { appendAll } from '../src/utils.js';
@@ -9,10 +9,8 @@ const { JSDOM } = require('jsdom');
 const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', { url: 'http://localhost' });
 
 function renderEach<T>(parent: Element, getter: () => T[], renderItem: (item: T, field: FieldHelper) => Node): void {
-	pushOwner(parent);
 	const renderFn = each(getter, renderItem);
 	track(parent, renderFn);
-	popOwner();
 }
 
 describe('Integration - signal + arrayEditor + each', () => {

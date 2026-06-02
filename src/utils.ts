@@ -3,12 +3,10 @@
 import { getContext, noWindowFound } from '@context';
 import { Component } from './component.js';
 import {
-	collectContainerSubscriptions,
-	destroySubscription,
-	popOwner,
-	pushOwner,
+	destroySubscriptions,
 	type RenderCtx,
-	removeScopeElements,
+	startRootCollection,
+	stopRootCollection,
 	track,
 	updateDOM,
 } from './signal.js';
@@ -237,58 +235,55 @@ function resolveTarget(selectorOrElement?: string | HTMLElement): HTMLElement | 
 	return ctx.document.body;
 }
 
-export function render(renderFunc: () => Node | (() => unknown)): void;
-export function render(renderFunc: () => Node | (() => unknown), selector: string): void;
-export function render(renderFunc: () => Node | (() => unknown), parentElement: HTMLElement): void;
+export function render(renderFunc: () => Node | (() => unknown)): () => void;
+export function render(renderFunc: () => Node | (() => unknown), selector: string): () => void;
+export function render(renderFunc: () => Node | (() => unknown), parentElement: HTMLElement): () => void;
 export function render(
 	renderFunc: () => Node | (() => unknown),
 	selectorOrElement?: string | HTMLElement,
 ) {
 	const target = resolveTarget(selectorOrElement);
-	if (!target) return;
-	pushOwner(target);
+	if (!target) return () => {};
+
+	const rootSubs = startRootCollection();
 	target.innerHTML = '';
 	appendAll(target, renderFunc());
-	popOwner();
+	stopRootCollection();
+
+	const destroyFn = () => {
+		destroySubscriptions(rootSubs);
+		target.innerHTML = '';
+	};
+
+	return destroyFn;
 }
 
-/**
- * 销毁由 render 创建的响应式渲染，释放所有关联的订阅和资源。
- *
- * 当你需要卸载 render 承载的容器时，应该调用此函数而非手动删除 DOM。
- * 它会递归清理容器下所有订阅：断开信号关联、执行 effect 的 cleanup。
- *
- * @param selectorOrElement - 与 render 相同的选择器或元素，用于定位容器
- */
-export function destroy(selectorOrElement?: string | HTMLElement): void {
-	const container = resolveTarget(selectorOrElement);
-	if (!container) return;
-	const subs = collectContainerSubscriptions(container);
-	for (const sub of subs) {
-		destroySubscription(sub);
-	}
-	removeScopeElements(container);
-	container.innerHTML = '';
-}
-
-export async function renderAsync(renderFunc: () => Promise<Node | (() => unknown)>): Promise<void>;
+export async function renderAsync(renderFunc: () => Promise<Node | (() => unknown)>): Promise<() => void>;
 export async function renderAsync(
 	renderFunc: () => Promise<Node | (() => unknown)>,
 	selector: string,
-): Promise<void>;
+): Promise<() => void>;
 export async function renderAsync(
 	renderFunc: () => Promise<Node | (() => unknown)>,
 	parentElement: HTMLElement,
-): Promise<void>;
+): Promise<() => void>;
 export async function renderAsync(
 	renderFunc: () => Promise<Node | (() => unknown)>,
 	selectorOrElement?: string | HTMLElement,
 ) {
 	const target = resolveTarget(selectorOrElement);
-	if (!target) return;
-	pushOwner(target);
+	if (!target) return () => {};
+
+	const rootSubs = startRootCollection();
 	target.innerHTML = '';
 	const result = await renderFunc();
 	appendAll(target, result);
-	popOwner();
+	stopRootCollection();
+
+	const destroyFn = () => {
+		destroySubscriptions(rootSubs);
+		target.innerHTML = '';
+	};
+
+	return destroyFn;
 }

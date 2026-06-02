@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { describe, expect, test } from 'vitest';
-import { signal, pushOwner, popOwner, flushExecutionQueue, track } from '../src/signal.js';
+import { signal, flushExecutionQueue, track } from '../src/signal.js';
 import { arrayEditor, each, type ArrayChangeDescriptor } from '../src/array-signal.js';
 import { useContext } from '../src/context-node.js';
 
@@ -230,7 +230,6 @@ describe('arrayEditor', () => {
 				const [getter, setter] = signal<number[]>([], arrayEditor());
 				const receivedChanges: (ArrayChangeDescriptor<number> | undefined)[] = [];
 
-				pushOwner(parent);
 				const renderFn = each(getter, (item) => {
 					const span = document.createElement('span');
 					span.textContent = String(item);
@@ -244,7 +243,6 @@ describe('arrayEditor', () => {
 				};
 
 				track(parent, wrapped);
-				popOwner();
 
 				expect(receivedChanges[0]).toBeUndefined();
 

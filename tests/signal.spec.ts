@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { describe, expect, test } from 'vitest';
-import { signal, effect, track, updateDOM, destroySubscription, getPendingCount, isScheduled, pushOwner, popOwner, flushExecutionQueue } from '../src/signal.js';
+import { signal, effect, track, updateDOM, destroySubscription, getPendingCount, isScheduled, flushExecutionQueue } from '../src/signal.js';
 import { appendAll } from '../src/utils.js';
 import { useContext } from '../src/context-node.js';
 
@@ -36,12 +36,10 @@ describe('Signal', () => {
 			const [getter, setter] = signal(5);
 			let notified = false;
 
-			pushOwner(parent);
 			effect(() => {
 				getter();
 				notified = true;
 			});
-			popOwner();
 
 			expect(notified).toBe(true);
 			notified = false;
@@ -59,12 +57,10 @@ describe('Signal', () => {
 			const [getter, setter] = signal(5);
 			let notifyCount = 0;
 
-			pushOwner(parent);
 			effect(() => {
 				getter();
 				notifyCount++;
 			});
-			popOwner();
 
 			expect(notifyCount).toBe(1);
 
@@ -92,12 +88,10 @@ describe('Signal', () => {
 			const [getter, setter] = signal(obj);
 			let notifyCount = 0;
 
-			pushOwner(parent);
 			effect(() => {
 				getter();
 				notifyCount++;
 			});
-			popOwner();
 
 			expect(notifyCount).toBe(1);
 
@@ -151,11 +145,9 @@ describe('Effect', () => {
 			const [getter] = signal(5);
 			let result = 0;
 
-			pushOwner(parent);
 			effect(() => {
 				result = getter();
 			});
-			popOwner();
 
 			expect(result).toBe(5);
 		});
@@ -167,11 +159,9 @@ describe('Effect', () => {
 			const [getter, setter] = signal(5);
 			let result = 0;
 
-			pushOwner(parent);
 			effect(() => {
 				result = getter();
 			});
-			popOwner();
 
 			expect(result).toBe(5);
 
@@ -188,12 +178,10 @@ describe('Effect', () => {
 			const [getter, setter] = signal(5);
 			let runCount = 0;
 
-			pushOwner(parent);
 			effect(() => {
 				getter();
 				runCount++;
 			});
-			popOwner();
 
 			expect(runCount).toBe(1);
 
@@ -215,7 +203,6 @@ describe('Effect', () => {
 			const [getter, setter] = signal(5);
 			const order: string[] = [];
 
-			pushOwner(parent);
 			effect(() => {
 				getter();
 				order.push('execute');
@@ -223,7 +210,6 @@ describe('Effect', () => {
 					order.push('cleanup');
 				};
 			});
-			popOwner();
 
 			expect(order).toEqual(['execute']);
 
@@ -256,11 +242,9 @@ describe('Effect', () => {
 			const [b, setB] = signal(2);
 			let sum = 0;
 
-			pushOwner(parent);
 			effect(() => {
 				sum = a() + b();
 			});
-			popOwner();
 
 			expect(sum).toBe(3);
 
@@ -282,11 +266,9 @@ describe('Effect', () => {
 			const [b, setB] = signal(2);
 			let result = 0;
 
-			pushOwner(parent);
 			effect(() => {
 				result = condition() ? a() : b();
 			});
-			popOwner();
 
 			expect(result).toBe(1);
 
@@ -320,12 +302,10 @@ describe('Effect', () => {
 			let runCount = 0;
 			let lastSum = 0;
 
-			pushOwner(parent);
 			effect(() => {
 				runCount++;
 				lastSum = a() + b();
 			});
-			popOwner();
 
 			runCount = 0;
 
@@ -349,17 +329,13 @@ describe('Effect', () => {
 			let resultA = 0;
 			let resultB = 0;
 
-			pushOwner(parentA);
 			effect(() => {
 				resultA = value() * 2;
 			});
-			popOwner();
 
-			pushOwner(parentB);
 			effect(() => {
 				resultB = value() * 3;
 			});
-			popOwner();
 
 			expect(resultA).toBe(2);
 			expect(resultB).toBe(3);
@@ -411,9 +387,7 @@ describe('Track + updateDOM', () => {
 			const parent = document.createElement('div');
 			const [getter, setter] = signal('first');
 
-			pushOwner(parent);
 			const [sub] = track(parent, () => getter());
-			popOwner();
 			updateDOM(sub, 'first');
 
 			expect(parent.textContent).toBe('first');

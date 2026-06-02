@@ -1,12 +1,16 @@
 import {
 	type ChangeDescriptor,
 	cleanChildren,
-	collectContainerSubscriptions,
 	destroySubscription,
 	getCurrentSub,
+	linkParent,
+	popTracking,
+	pushTracking,
 	type RenderCtx,
 	type SignalGetter,
+	type Subscription,
 	signal,
+	updateDOM,
 } from './signal.js';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -17,7 +21,8 @@ export type ArrayChangeDescriptor<T> =
 	| { type: 'pop'; count: number }
 	| { type: 'insert'; index: number; items: T[] }
 	| { type: 'remove'; index: number; count: number }
-	| { type: 'update'; index: number; item: T };
+	| { type: 'update'; index: number; item: T }
+	| { type: 'setField'; index: number; field: string };
 
 export type FieldAccessor = (key: string, getter: () => any) => () => any;
 
@@ -55,10 +60,10 @@ export function arrayEditor<A extends unknown[], T = A[number]>() {
 			index: number,
 			key: string,
 			mutator: (item: T) => void,
-		): [A, ChangeDescriptor, { itemRef: object; key: string }] {
+		): [A, ArrayChangeDescriptor<unknown>] {
 			const item = prev[index];
 			mutator(item as T);
-			return [prev, undefined, { itemRef: item as object, key }];
+			return [prev, { type: 'setField', index, field: key }];
 		},
 	};
 }
@@ -71,28 +76,46 @@ export function arraySignal<T>(initialValue: T[]) {
 
 export type IndexAccessor = () => number;
 
+type FieldRecord = {
+	sub: Subscription;
+};
+
+type RowRecord = {
+	node: Node;
+	rid: number;
+	subs: Set<Subscription>;
+	fieldSubs: Map<string, FieldRecord>;
+};
+
 export function each<T>(
 	getter: SignalGetter<T[]>,
 	renderItem: (item: T, field: FieldAccessor, index: IndexAccessor) => Node,
 ): (ctx: RenderCtx) => Node[] {
-	const nodes: Node[] = [];
+	let rid = 0;
+	const rows: RowRecord[] = [];
 
-	function createFieldHelper(item: T): FieldAccessor {
+	function createFieldHelper(row: RowRecord): FieldAccessor {
 		return (key: string, innerGetter: () => any) => {
 			return () => {
-				getter({ itemRef: item as object, key });
+				// 在 track() 内执行时，getCurrentSub() 返回当前 field 订阅
+				const sub = getCurrentSub();
+				if (sub) {
+					row.fieldSubs.set(key, { sub });
+					// 手动建立父子关系，让 eachSub.children 包含 field 订阅
+					linkParent(sub);
+				}
 				return innerGetter();
 			};
 		};
 	}
 
-	/** 创建 index 函数 + node 引用容器，供各分支复用 */
+	/** 创建 index 函数 + node 引用容器 */
 	function createIndexFn() {
 		const nodeRef = { current: null as Node | null };
 		const indexFn = () => {
 			getter({
 				filter: (changed: ChangeDescriptor) => {
-					const idx = nodes.indexOf(nodeRef.current!);
+					const idx = rows.findIndex((r) => r.node === nodeRef.current);
 					if (idx === -1) return false;
 					const c = changed as ArrayChangeDescriptor<T>;
 					if (c.type === 'insert' && c.index <= idx) return true;
@@ -100,9 +123,47 @@ export function each<T>(
 					return false;
 				},
 			});
-			return nodes.indexOf(nodeRef.current!);
+			return rows.findIndex((r) => r.node === nodeRef.current);
 		};
 		return { indexFn, nodeRef };
+	}
+
+	/** 创建一行：分配 rid，代理 eachSub.children.add 捕获子订阅 */
+	function createRow(item: T, ctx: RenderCtx): RowRecord {
+		const row: RowRecord = { node: null!, rid: rid++, subs: new Set(), fieldSubs: new Map() };
+
+		const currentSub = getCurrentSub();
+
+		// 代理 eachSub.children.add：renderItem 期间新增的子订阅自动收集到 row.subs
+		let originalAdd: ((value: Subscription) => Set<Subscription>) | null = null;
+		if (currentSub) {
+			originalAdd = currentSub.children.add.bind(currentSub.children);
+			currentSub.children.add = ((sub: Subscription) => {
+				row.subs.add(sub);
+				return originalAdd!(sub);
+			}) as typeof originalAdd;
+		}
+
+		const { indexFn, nodeRef } = createIndexFn();
+		nodeRef.current = renderItem(item, createFieldHelper(row), indexFn);
+		row.node = nodeRef.current;
+
+		// 恢复原始 add
+		if (currentSub && originalAdd) {
+			currentSub.children.add = originalAdd;
+		}
+
+		return row;
+	}
+
+	/** 销毁一行的所有子订阅并移除 DOM 节点 */
+	function destroyRow(row: RowRecord): void {
+		for (const sub of row.subs) {
+			destroySubscription(sub);
+		}
+		row.subs.clear();
+		row.fieldSubs.clear();
+		(row.node as ChildNode).remove();
 	}
 
 	return (ctx: RenderCtx) => {
@@ -111,10 +172,9 @@ export function each<T>(
 			case 'push': {
 				const change = ctx.changed as Extract<ArrayChangeDescriptor<T>, { type: 'push' }>;
 				for (const item of change.items) {
-					const { indexFn, nodeRef } = createIndexFn();
-					nodeRef.current = renderItem(item, createFieldHelper(item), indexFn);
-					nodes.push(nodeRef.current);
-					ctx.owner.appendChild(nodeRef.current);
+					const row = createRow(item, ctx);
+					rows.push(row);
+					ctx.owner!.appendChild(row.node);
 				}
 				break;
 			}
@@ -122,87 +182,91 @@ export function each<T>(
 			case 'pop': {
 				const change = ctx.changed as Extract<ArrayChangeDescriptor<T>, { type: 'pop' }>;
 				for (let i = 0; i < change.count; i++) {
-					const node = nodes.pop();
-					if (node) {
-						const subs = collectContainerSubscriptions(node as Element);
-						for (const sub of subs) destroySubscription(sub);
-						(node as ChildNode).remove();
-					}
+					const row = rows.pop();
+					if (row) destroyRow(row);
 				}
 				break;
 			}
 
 			case 'insert': {
 				const change = ctx.changed as Extract<ArrayChangeDescriptor<T>, { type: 'insert' }>;
-				const frag = ctx.owner.ownerDocument.createDocumentFragment();
-				const count = change.items.length;
-				for (let i = 0; i < count; i++) {
+				const frag = ctx.owner!.ownerDocument.createDocumentFragment();
+				for (let i = 0; i < change.items.length; i++) {
 					const item = change.items[i];
 					const idx = change.index + i;
-					const { indexFn, nodeRef } = createIndexFn();
-					nodeRef.current = renderItem(item, createFieldHelper(item), indexFn);
-					frag.appendChild(nodeRef.current);
-					nodes.splice(idx, 0, nodeRef.current);
+					const row = createRow(item, ctx);
+					frag.appendChild(row.node);
+					rows.splice(idx, 0, row);
 				}
-				const refNode = nodes[change.index + count] as ChildNode | undefined;
+				const refNode = rows[change.index + change.items.length]?.node as ChildNode | undefined;
 				if (refNode) {
 					refNode.before(frag);
 				} else {
-					ctx.owner.appendChild(frag);
+					ctx.owner!.appendChild(frag);
 				}
 				break;
 			}
 
 			case 'remove': {
 				const change = ctx.changed as Extract<ArrayChangeDescriptor<T>, { type: 'remove' }>;
-				const removed = nodes.splice(change.index, change.count);
-				for (const node of removed) {
-					const subs = collectContainerSubscriptions(node as Element);
-					for (const sub of subs) destroySubscription(sub);
-					(node as ChildNode).remove();
-				}
+				const removed = rows.splice(change.index, change.count);
+				for (const row of removed) destroyRow(row);
 				break;
 			}
 
 			case 'update': {
 				const change = ctx.changed as Extract<ArrayChangeDescriptor<T>, { type: 'update' }>;
 				const idx = change.index;
-				const oldNode = nodes[idx] as ChildNode | undefined;
-				if (oldNode) {
-					const subs = collectContainerSubscriptions(oldNode as Element);
-					for (const sub of subs) destroySubscription(sub);
+				const oldRow = rows[idx];
+				// 清理旧订阅但保留旧 DOM 节点用于 replaceWith
+				if (oldRow) {
+					for (const sub of oldRow.subs) destroySubscription(sub);
+					oldRow.subs.clear();
+					oldRow.fieldSubs.clear();
 				}
-				const { indexFn, nodeRef } = createIndexFn();
-				nodeRef.current = renderItem(change.item, createFieldHelper(change.item), indexFn);
-				oldNode?.replaceWith(nodeRef.current);
-				nodes[idx] = nodeRef.current;
+				const row = createRow(change.item, ctx);
+				(oldRow?.node as ChildNode)?.replaceWith(row.node);
+				rows[idx] = row;
 				break;
 			}
 
-			default: // case 'replace'
-				// OLD: collectContainerSubscriptions + destroySubscription
-				// for (const node of nodes) {
-				// 	const subs = collectContainerSubscriptions(node as Element);
-				// 	for (const sub of subs) destroySubscription(sub);
-				// 	(node as ChildNode).remove();
-				// }
-				// NEW: cleanChildren of current sub (avoids DOM traversal)
-				const currentSub = getCurrentSub();
-				if (currentSub) cleanChildren(currentSub);
-				for (const node of nodes) {
-					(node as ChildNode).remove();
-				}
-				nodes.length = 0;
-				for (const item of items) {
-					const { indexFn, nodeRef } = createIndexFn();
-					nodeRef.current = renderItem(item, createFieldHelper(item), indexFn);
-					nodes.push(nodeRef.current);
-					ctx.owner.appendChild(nodeRef.current);
+			case 'setField': {
+				const change = ctx.changed as Extract<ArrayChangeDescriptor<T>, { type: 'setField' }>;
+				const row = rows[change.index];
+				if (row) {
+					const record = row.fieldSubs.get(change.field);
+					if (record) {
+						// 将 field 订阅压入执行栈，让 fn 内的 getCurrentSub/linkParent 正确工作
+						pushTracking(record.sub);
+						const result = record.sub.fn();
+						popTracking();
+						updateDOM(record.sub, result);
+					}
 				}
 				break;
+			}
+
+			default: {
+				// case 'replace'
+				const currentSub = getCurrentSub();
+				if (currentSub) cleanChildren(currentSub);
+				for (const row of rows) {
+					for (const sub of row.subs) {
+						destroySubscription(sub);
+					}
+					(row.node as ChildNode).remove();
+				}
+				rows.length = 0;
+				for (const item of items) {
+					const row = createRow(item, ctx);
+					rows.push(row);
+					ctx.owner!.appendChild(row.node);
+				}
+				break;
+			}
 		}
 
 		ctx.skipUpdateDOM = true;
-		return nodes;
+		return rows.map((r) => r.node);
 	};
 }
