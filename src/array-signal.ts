@@ -1,4 +1,13 @@
-import { type ChangeDescriptor, type RenderCtx, type SignalGetter, collectContainerSubscriptions, destroySubscription, signal } from './signal.js';
+import {
+	type ChangeDescriptor,
+	cleanChildren,
+	collectContainerSubscriptions,
+	destroySubscription,
+	getCurrentSub,
+	type RenderCtx,
+	type SignalGetter,
+	signal,
+} from './signal.js';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -98,7 +107,6 @@ export function each<T>(
 
 	return (ctx: RenderCtx) => {
 		const items = getter();
-
 		switch ((ctx.changed as ArrayChangeDescriptor<T> | undefined)?.type) {
 			case 'push': {
 				const change = ctx.changed as Extract<ArrayChangeDescriptor<T>, { type: 'push' }>;
@@ -149,7 +157,6 @@ export function each<T>(
 				const change = ctx.changed as Extract<ArrayChangeDescriptor<T>, { type: 'remove' }>;
 				const removed = nodes.splice(change.index, change.count);
 				for (const node of removed) {
-					// 清理节点关联的订阅
 					const subs = collectContainerSubscriptions(node as Element);
 					for (const sub of subs) destroySubscription(sub);
 					(node as ChildNode).remove();
@@ -161,7 +168,6 @@ export function each<T>(
 				const change = ctx.changed as Extract<ArrayChangeDescriptor<T>, { type: 'update' }>;
 				const idx = change.index;
 				const oldNode = nodes[idx] as ChildNode | undefined;
-				// 清理旧节点关联的订阅
 				if (oldNode) {
 					const subs = collectContainerSubscriptions(oldNode as Element);
 					for (const sub of subs) destroySubscription(sub);
@@ -174,9 +180,16 @@ export function each<T>(
 			}
 
 			default: // case 'replace'
+				// OLD: collectContainerSubscriptions + destroySubscription
+				// for (const node of nodes) {
+				// 	const subs = collectContainerSubscriptions(node as Element);
+				// 	for (const sub of subs) destroySubscription(sub);
+				// 	(node as ChildNode).remove();
+				// }
+				// NEW: cleanChildren of current sub (avoids DOM traversal)
+				const currentSub = getCurrentSub();
+				if (currentSub) cleanChildren(currentSub);
 				for (const node of nodes) {
-					const subs = collectContainerSubscriptions(node as Element);
-					for (const sub of subs) destroySubscription(sub);
 					(node as ChildNode).remove();
 				}
 				nodes.length = 0;

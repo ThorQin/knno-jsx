@@ -2,132 +2,14 @@
 <html lang="en">
 
 <head>
-  <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>JSX Benchmark</title>
-  <style>
-    * {
-      margin: 0;
-      padding: 0;
-      box-sizing: border-box;
-    }
-
-    body {
-      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
-      font-size: 14px;
-      color: #333;
-      background: #fff;
-    }
-
-    .container {
-      max-width: 1200px;
-      margin: 0 auto;
-      padding: 10px;
-    }
-
-    .jumbotron {
-      background: #f5f5f5;
-      padding: 30px;
-      margin-bottom: 30px;
-      border-radius: 6px;
-    }
-
-    .jumbotron h1 {
-      font-size: 40px;
-      font-weight: 300;
-      color: #555;
-    }
-
-    .jumbotron p {
-      font-size: 20px;
-      font-weight: 300;
-      color: #777;
-    }
-
-    .btn-group {
-      margin-bottom: 10px;
-    }
-
-    .btn {
-      display: inline-block;
-      padding: 6px 12px;
-      margin: 2px;
-      font-size: 14px;
-      font-weight: 400;
-      line-height: 1.42857143;
-      text-align: center;
-      white-space: nowrap;
-      vertical-align: middle;
-      cursor: pointer;
-      border: 1px solid transparent;
-      border-radius: 4px;
-      background: #fff;
-      color: #333;
-      border-color: #ccc;
-    }
-
-    .btn:hover {
-      background: #f5f5f5;
-      border-color: #adadad;
-    }
-
-    .btn-danger {
-      color: #fff;
-      background: #d9534f;
-      border-color: #d43f3a;
-    }
-
-    .btn-danger:hover {
-      background: #c9302c;
-      border-color: #ac2925;
-    }
-
-    .table {
-      width: 100%;
-      max-width: 100%;
-      margin-bottom: 20px;
-      border-collapse: collapse;
-    }
-
-    .table th,
-    .table td {
-      padding: 8px;
-      line-height: 1.42857143;
-      vertical-align: top;
-      border-top: 1px solid #ddd;
-      text-align: left;
-    }
-
-    .table th {
-      vertical-align: bottom;
-      border-bottom: 2px solid #ddd;
-    }
-
-    .table tbody tr:hover {
-      background: #f5f5f5;
-    }
-
-    .table tbody tr.selected {
-      background: #dff0d8;
-    }
-
-    .table tbody tr td.label-cell {
-      cursor: pointer;
-    }
-
-    .table tbody tr td.delete-cell {
-      cursor: pointer;
-    }
-
-    .glyphicon-remove {
-      color: #d9534f;
-    }
-  </style>
+	<meta charset="utf-8" />
+	<title>knno-jsx-keyed</title>
+	<link href="/css/currentStyle.css" rel="stylesheet" />
 </head>
 
 <body>
-  <div id="root"></div>
-  <script type="module" src="/src/index.tsx"></script>
+	<div id='main'></div>
+	<script type="module" src='/src/main.tsx'></script>
 </body>
 
 </html>

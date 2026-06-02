@@ -5,20 +5,25 @@ import { isIterable, isNode } from './utils.js';
 // ─── Types ───────────────────────────────────────────────────────────────────
 
 export type ChangeDescriptor = unknown;
+export type KeyType = string | number;
 
 export type SignalSetterOptions = {
 	changed?: ChangeDescriptor;
 	force?: boolean;
 	itemRef?: object;
-	key?: string;
+	key?: KeyType | (KeyType | undefined | null)[];
 };
 
 export type GetterOptions =
-	| { itemRef: object; key: string }
-	| { key: string } // 新增：普通 keyed 订阅
+	| { itemRef: object; key: KeyType }
+	| { key: KeyType } // 新增：普通 keyed 订阅
 	| { filter: (changed: ChangeDescriptor) => boolean };
 
-export type SignalGetter<T = any> = (options?: GetterOptions) => T;
+export type SignalGetter<T = any> = {
+	(options?: GetterOptions): T;
+	/** 无副作用获取当前值，不创建订阅 */
+	readonly value: T;
+};
 export type SignalSetter<T = any> = (value: T, options?: SignalSetterOptions) => void;
 export type Signal<T = any> = [SignalGetter<T>, SignalSetter<T>];
 
@@ -41,8 +46,10 @@ export type Subscription = {
 	cleanup: (() => void) | undefined;
 	/** 对象引用，用于字段级精准分发 */
 	itemRef?: object;
+	/** 标记订阅是否自己管理 DOM 结构 */
+	skipUpdateDOM?: boolean;
 	/** 字段名，配合 itemRef 使用 */
-	fieldKey?: string;
+	fieldKey?: KeyType;
 	/** 过滤函数，用于过滤订阅 —— 不通过 filter 检查的变更不入执行队列 */
 	filter?: (changed: ChangeDescriptor) => boolean;
 };
@@ -91,13 +98,13 @@ const subscriptionMap: WeakMap<SignalGetter, Set<Subscription>> = new WeakMap();
  * 以对象引用为键，存储字段级订阅
  * WeakMap 使得对象被 GC 后条目自动清除
  */
-const itemRefKeyedMap: WeakMap<object, Map<string, Set<Subscription>>> = new WeakMap();
+const itemRefKeyedMap: WeakMap<object, Map<KeyType, Set<Subscription>>> = new WeakMap();
 
 /**
  * 以信号 getter 为键，值是按 key 分组的订阅对象集合池
  * 用于普通信号的 keyed 订阅（无 itemRef），实现 O(1) 查找
  */
-const keyedSubscriptionMap: WeakMap<SignalGetter, Map<string, Set<Subscription>>> = new WeakMap();
+const keyedSubscriptionMap: WeakMap<SignalGetter, Map<KeyType, Set<Subscription>>> = new WeakMap();
 
 // ─── Stack Helpers ───────────────────────────────────────────────────────────
 
@@ -199,6 +206,22 @@ function triggerKeyedSubs<K1 extends object, K2>(
 	}
 }
 
+/** 触发 WeakMap<K1, Map<K2, Set<Subscription>>> 中所有 key 的订阅 */
+function triggerAllKeyedSubs<K1 extends object, K2>(
+	map: WeakMap<K1, Map<K2, Set<Subscription>>>,
+	externalKey: K1,
+	changed?: ChangeDescriptor,
+): void {
+	const innerMap = map.get(externalKey);
+	if (innerMap) {
+		for (const subs of innerMap.values()) {
+			for (const sub of subs) {
+				addToExecutionQueue(sub, changed);
+			}
+		}
+	}
+}
+
 // ─── Signal ──────────────────────────────────────────────────────────────────
 
 type EditorFactory<T> = {
@@ -223,7 +246,7 @@ export function signal<T>(initialValue: T): Signal<T>;
 export function signal<T, O extends EditorFactory<T>>(initialValue: T, editorFactory?: O) {
 	let value = initialValue;
 
-	const getter: SignalGetter<T> = (options?: GetterOptions) => {
+	const getter: SignalGetter<T> = ((options?: GetterOptions) => {
 		// 从执行栈取当前订阅，关联信号
 		const currentSub = executionStack[executionStack.length - 1];
 		if (currentSub) {
@@ -261,7 +284,14 @@ export function signal<T, O extends EditorFactory<T>>(initialValue: T, editorFac
 		}
 
 		return value;
-	};
+	}) as SignalGetter<T>;
+
+	// 无副作用获取当前值，不创建订阅
+	Object.defineProperty(getter, 'value', {
+		get() {
+			return value;
+		},
+	});
 
 	const setter: SignalSetter<T> = (newValue: T, options?: SignalSetterOptions) => {
 		const { changed, force, itemRef, key } = options ?? {};
@@ -274,9 +304,18 @@ export function signal<T, O extends EditorFactory<T>>(initialValue: T, editorFac
 		} else {
 			if (key) {
 				// Keyed 触发：O(1) 查找
-				triggerKeyedSubs(keyedSubscriptionMap, getter, key, changed);
+				if (Array.isArray(key)) {
+					for (const k of key) {
+						if (k !== undefined && k !== null)
+							triggerKeyedSubs(keyedSubscriptionMap, getter, k, changed);
+					}
+				} else {
+					triggerKeyedSubs(keyedSubscriptionMap, getter, key, changed);
+				}
 			} else {
+				// 全量触发：standard 订阅 + 所有 keyed 订阅
 				triggerSubs(subscriptionMap, getter, changed);
+				triggerAllKeyedSubs(keyedSubscriptionMap, getter, changed);
 			}
 		}
 	};
@@ -331,8 +370,8 @@ function addToExecutionQueue(sub: Subscription, changed?: ChangeDescriptor): voi
 
 	if (changed === undefined) {
 		// 全量替换：清空历史，只保留 undefined，同时剔除子订阅
+		if (!dedupQueue(sub)) return;
 		pendingQueue.set(sub, [undefined]);
-		dedupQueue(sub);
 	} else {
 		// 增量更新：检查已有队列
 		const existing = pendingQueue.get(sub);
@@ -362,11 +401,8 @@ function isAncestorOf(ancestor: Subscription, child: Subscription): boolean {
 }
 
 export function flushExecutionQueue(): void {
-	const queue = [...pendingQueue.entries()];
-	pendingQueue.clear();
 	scheduled = false;
-
-	for (const [sub, changes] of queue) {
+	for (const [sub, changes] of pendingQueue.entries()) {
 		for (const changed of changes) {
 			try {
 				executeSubscription(sub, changed);
@@ -375,13 +411,16 @@ export function flushExecutionQueue(): void {
 			}
 		}
 	}
+	pendingQueue.clear();
 }
 
 // ─── Subscription Execution ──────────────────────────────────────────────────
 
 function executeSubscription(sub: Subscription, changed?: ChangeDescriptor): void {
-	// 1. 递归清理子订阅
-	cleanChildren(sub);
+	// 1. 递归清理子订阅（skipUpdateDOM 的订阅不清理子订阅，由自己维护）
+	if (!sub.skipUpdateDOM) {
+		cleanChildren(sub);
+	}
 
 	// 2. 清理自身关联
 	cleanupSubscription(sub);
@@ -416,6 +455,9 @@ function executeSubscription(sub: Subscription, changed?: ChangeDescriptor): voi
 	} else if (sub._domNodes.length > 0) {
 		updateDOM(sub, result);
 	}
+
+	// 5. 保存 skipUpdateDOM 状态，供下次执行时判断是否清理子订阅
+	sub.skipUpdateDOM = ctx.skipUpdateDOM;
 }
 
 /**
@@ -454,10 +496,15 @@ function cleanupSubscription(sub: Subscription): void {
 	}
 }
 
-function cleanChildren(sub: Subscription): void {
+export function getCurrentSub(): Subscription | undefined {
+	return executionStack[executionStack.length - 1];
+}
+
+export function cleanChildren(sub: Subscription): void {
 	for (const child of sub.children) {
 		cleanupSubscription(child);
 		cleanChildren(child);
+		pendingQueue.delete(child);
 		child.parent = null;
 	}
 	sub.children.clear();
@@ -666,13 +713,11 @@ export function track(
 	fn: (ctx?: RenderCtx) => unknown,
 ): [Subscription, unknown, boolean] {
 	const sub = subscribe(owner, fn);
-
 	const ctx: RenderCtx = {
 		changed: undefined,
 		owner,
 		skipUpdateDOM: false,
 	};
-
 	pushOwner(owner);
 	executionStack.push(sub);
 	let result: unknown;
@@ -682,21 +727,9 @@ export function track(
 		executionStack.pop();
 		popOwner();
 	}
-
 	if (typeof result === 'function') {
 		sub.cleanup = result as () => void;
 	}
-
-	if (ctx.skipUpdateDOM) {
-		if (Array.isArray(result)) {
-			sub._domNodes = result;
-		} else if (isNode(result)) {
-			sub._domNodes = [result];
-		} else {
-			sub._domNodes = [];
-		}
-	}
-
 	return [sub, result, ctx.skipUpdateDOM];
 }
 

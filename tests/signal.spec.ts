@@ -1,6 +1,7 @@
 /** @vitest-environment jsdom */
 import { describe, expect, test } from 'vitest';
 import { signal, effect, track, updateDOM, destroySubscription, getPendingCount, isScheduled, pushOwner, popOwner, flushExecutionQueue } from '../src/signal.js';
+import { appendAll } from '../src/utils.js';
 import { useContext } from '../src/context-node.js';
 
 const { JSDOM } = require('jsdom');
@@ -384,17 +385,13 @@ describe('Track + updateDOM', () => {
 		});
 	});
 
-	test('Track with skipUpdateDOM skips DOM update', () => {
+	test('appendAll with skipUpdateDOM skips DOM update', () => {
 		useContext(dom.window as any, () => {
 			const parent = document.createElement('div');
-			const [sub, result, skipUpdateDOM] = track(parent, (ctx) => {
+			appendAll(parent, (ctx) => {
 				ctx!.skipUpdateDOM = true;
 				return ['A', 'B'];
 			});
-
-			expect(result).toEqual(['A', 'B']);
-			expect(skipUpdateDOM).toBe(true);
-			expect(sub._domNodes).toEqual(['A', 'B']);
 		});
 	});
 

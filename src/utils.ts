@@ -7,10 +7,10 @@ import {
 	destroySubscription,
 	popOwner,
 	pushOwner,
+	type RenderCtx,
 	removeScopeElements,
 	track,
 	updateDOM,
-	type RenderCtx,
 } from './signal.js';
 
 import type {
@@ -80,6 +80,14 @@ export function appendAll(parent: ParentNode, children: ChildType | ChildType[] 
 		);
 		if (!skipUpdateDOM) {
 			updateDOM(sub, result);
+		} else {
+			if (Array.isArray(result)) {
+				sub._domNodes = result;
+			} else if (isNode(result)) {
+				sub._domNodes = [result];
+			} else {
+				sub._domNodes = [];
+			}
 		}
 	} else if (typeof children === 'string' || isNode(children)) {
 		parent.append(children as string | Node);
@@ -158,8 +166,8 @@ export function jsxGen<T extends BaseElement>(elem: T, props: ElementProps<T>) {
 			}
 		} else if (rawKey === 'ref' || rawKey === 'children') {
 			//
-	} else if (typeof v === 'function') {
-		track(elem, () => setAttr(elem, rawKey, (v as () => unknown)()));
+		} else if (typeof v === 'function') {
+			track(elem, () => setAttr(elem, rawKey, (v as () => unknown)()));
 		} else if (v !== undefined) {
 			setAttr(elem, rawKey, v);
 		}
