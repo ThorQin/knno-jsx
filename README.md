@@ -17,7 +17,7 @@
 - **Multiple Component Models** — Class components, function components, and WebComponents
 - **SSR Support** — Works with jsdom and linkedom for server-side rendering
 - **Full TypeScript** — Complete type definitions for HTML, SVG, and MathML elements
-- **Tiny Bundle** — ~4.6 KB gzipped
+- **Tiny Bundle** — ~4.9 KB minify & gzipped
 
 ## Installation
 
@@ -72,7 +72,8 @@ function Counter() {
   );
 }
 
-render(() => <Counter />);
+const destroy = render(() => <Counter />);
+// Call destroy() to clean up all subscriptions and DOM
 ```
 
 ## Core Concepts
@@ -111,6 +112,33 @@ const [count, setCount] = signal(0);
 
 // CSS classes
 <div class={() => count() > 5 ? 'highlight' : ''} />
+```
+
+### Keyed Subscriptions
+
+Use keyed subscriptions for O(1) targeted updates — ideal for list item selection:
+
+```tsx
+const [selected, setSelected] = signal<number | null>(null);
+
+// Subscribe to a specific key (only triggers when this key changes)
+<div class={() => selected({ key: rowId }) === rowId ? 'active' : ''} />
+
+// Update and trigger only affected keys
+setSelected(newId, { key: [oldId, newId] }); // triggers 2 keys, not all subscribers
+```
+
+### Side-Effect-Free Reads
+
+Use `.value` to read the current signal value without creating a subscription:
+
+```tsx
+const [count, setCount] = signal(0);
+
+console.log(count.value); // Read without tracking — safe in event handlers
+
+// Useful for reading old value before setting
+setCount(count.value + 1);
 ```
 
 ### Effects
@@ -433,6 +461,14 @@ const isError = false;
 
 <div class={cls('btn', isActive && 'active', isError ? 'error' : 'normal')} />
 // Result: class="btn active normal"
+
+// Object syntax (keys with truthy values are included)
+<div class={cls('btn', { active: isActive, disabled: isError })} />
+// Result: class="btn active"
+
+// Arrays
+<div class={cls(['btn', 'btn-primary'], 'extra')} />
+// Result: class="btn btn-primary extra"
 ```
 
 ### `unsafe()` — Raw HTML Injection
@@ -449,31 +485,22 @@ const html = '<strong>Bold text</strong>';
 
 > ⚠️ **Warning**: Using `unsafe` with user input can lead to XSS vulnerabilities.
 
-### `destroy()` — Cleanup
-
-```tsx
-import { destroy } from '@knno/jsx';
-
-// Destroy by selector
-destroy('#app');
-
-// Destroy by element
-destroy(document.getElementById('app')!);
-```
-
 ## Rendering
 
 ```tsx
 import { render } from '@knno/jsx';
 
-// Render to body
-render(() => <App />);
+// Render to body — returns a destroy function
+const destroy = render(() => <App />);
 
 // Render to selector
-render(() => <App />, '#app');
+const destroy = render(() => <App />, '#app');
 
 // Render to element
-render(() => <App />, document.getElementById('app')!);
+const destroy = render(() => <App />, document.getElementById('app')!);
+
+// Call destroy() to clean up all subscriptions and remove DOM
+// destroy();
 ```
 
 ## Complete Example
@@ -557,14 +584,14 @@ render(() => <App />, '#app');
 | `signal(initial, editorFactory)` | Create a signal with custom editor methods |
 | `effect(fn)` | Run side effects when dependencies change |
 | `track(owner, fn)` | Create a manual subscription |
-| `render(fn, target?)` | Render JSX to the DOM |
-| `destroy(target?)` | Remove rendered content and cleanup subscriptions |
+| `render(fn, target?)` | Render JSX to the DOM, returns destroy function |
+| `renderAsync(fn, target?)` | Async version of render |
 
 ### Arrays
 
 | Function | Description |
 |----------|-------------|
-| `arraySignal(initial)` | Create an array signal with editor methods |
+| `arraySignal(initial)` | Create an array signal, returns `[getter, setter, editor]` |
 | `each(getter, renderFn)` | Render array items with incremental updates |
 
 ### Components
@@ -586,7 +613,7 @@ render(() => <App />, '#app');
 
 | Function | Description |
 |----------|-------------|
-| `cls(...classes)` | Merge CSS class names |
+| `cls(...args)` | Merge CSS class names (supports strings, arrays, objects, conditionals) |
 | `unsafe(html)` | Create a DocumentFragment from raw HTML |
 | `useNS(namespace, fn)` | Run JSX in a specific namespace |
 

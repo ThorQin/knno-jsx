@@ -454,7 +454,12 @@ function cleanupSubscription(sub: Subscription): void {
 		for (const sig of sub.signals) {
 			const keyedMap = keyedSubscriptionMap.get(sig);
 			if (keyedMap) {
-				keyedMap.get(sub.fieldKey)?.delete(sub);
+				const keySet = keyedMap.get(sub.fieldKey);
+				if (keySet) {
+					keySet.delete(sub);
+					if (keySet.size === 0) keyedMap.delete(sub.fieldKey);
+				}
+				if (keyedMap.size === 0) keyedSubscriptionMap.delete(sig);
 			}
 		}
 	}
@@ -464,6 +469,7 @@ function cleanupSubscription(sub: Subscription): void {
 		const subs = subscriptionMap.get(sig);
 		if (subs) {
 			subs.delete(sub);
+			if (subs.size === 0) subscriptionMap.delete(sig);
 		}
 	}
 	sub.signals.clear();

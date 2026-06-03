@@ -273,20 +273,8 @@ export function each<T>(
 					}
 					rows.length = 0;
 				} else {
-					// === 原版（逐行删除 + 追加） ===
-					// for (const row of rows) {
-					// 	(row.node as ChildNode).remove();
-					// }
-					// rows.length = 0;
-					// for (const item of items) {
-					// 	const row = createRow(item, ctx);
-					// 	rows.push(row);
-					// 	owner.appendChild(row.node);
-					// }
-
-					// === 新版（先删旧行 DOM，再建新行，降低内存峰值） ===
+					// 先删旧行
 					if (owner.childNodes.length === rows.length) {
-						// 先批量清除旧 DOM
 						owner.replaceChildren();
 					} else {
 						for (const row of rows) (row.node as ChildNode).remove();

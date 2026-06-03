@@ -206,15 +206,27 @@ export function unsafe(html: string): DocumentFragment {
 	return template.content;
 }
 
-export function cls(cls?: string[] | string, ...extra: (string | undefined)[]): string[] {
-	const extraList = extra.filter((v): v is string => !!v).flatMap((v) => v.trim().split(/\s+/));
-	const clsList =
-		cls === undefined
-			? []
-			: typeof cls === 'string'
-				? cls.split(/\s+/).filter((v): v is string => !!v)
-				: cls.filter((v): v is string => !!v).flatMap((v) => v.trim().split(/\s+/));
-	return clsList.concat(extraList);
+export function cls(...args: (string | number | null | undefined | boolean | string[] | Record<string, boolean | null | undefined>)[]): string {
+	const classes: string[] = [];
+	for (const arg of args) {
+		if (!arg) continue;
+		if (typeof arg === 'string') {
+			classes.push(arg);
+		} else if (typeof arg === 'number') {
+			classes.push(String(arg));
+		} else if (Array.isArray(arg)) {
+			for (const item of arg) {
+				if (item && typeof item === 'string') {
+					classes.push(item);
+				}
+			}
+		} else if (typeof arg === 'object') {
+			for (const key in arg) {
+				if (arg[key]) classes.push(key);
+			}
+		}
+	}
+	return classes.join(' ');
 }
 
 /**
