@@ -28,9 +28,9 @@ export type FieldAccessor = (key: string, getter: () => any) => () => any;
 
 export function arrayEditor<A extends unknown[], T = A[number]>() {
 	return {
-		push(prev: A, item: T): [A, ArrayChangeDescriptor<unknown>] {
-			prev.push(item);
-			return [prev, { type: 'push', items: [item] }];
+		push(prev: A, ...items: T[]): [A, ArrayChangeDescriptor<unknown>] {
+			prev.push(...items);
+			return [prev, { type: 'push', items }];
 		},
 
 		pop(prev: A, count = 1): [A, ArrayChangeDescriptor<unknown>] {
