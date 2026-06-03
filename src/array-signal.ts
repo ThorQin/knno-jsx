@@ -1,9 +1,7 @@
 import {
 	type ChangeDescriptor,
-	cleanChildren,
 	destroySubscription,
 	getCurrentSub,
-	linkParent,
 	popTracking,
 	pushTracking,
 	type RenderCtx,
@@ -76,15 +74,11 @@ export function arraySignal<T>(initialValue: T[]) {
 
 export type IndexAccessor = () => number;
 
-type FieldRecord = {
-	sub: Subscription;
-};
-
 type RowRecord = {
 	node: Node;
 	rid: number;
 	subs: Set<Subscription>;
-	fieldSubs: Map<string, FieldRecord>;
+	fieldSubs: Map<string, Subscription>;
 };
 
 export function each<T>(
@@ -94,28 +88,29 @@ export function each<T>(
 	let rid = 0;
 	const rows: RowRecord[] = [];
 
-	function createFieldHelper(row: RowRecord): FieldAccessor {
+	/** 空 index 函数，当 renderItem 不需要 index 参数时使用 */
+	const NOOP_INDEX = () => -1;
+
+	/** 为指定行创建 field 访问器（每行一个闭包，捕获 row） */
+	function createFieldAccessor(row: RowRecord): FieldAccessor {
 		return (key: string, innerGetter: () => any) => {
 			return () => {
-				// 在 track() 内执行时，getCurrentSub() 返回当前 field 订阅
 				const sub = getCurrentSub();
 				if (sub) {
-					row.fieldSubs.set(key, { sub });
-					// 手动建立父子关系，让 eachSub.children 包含 field 订阅
-					linkParent(sub);
+					row.fieldSubs.set(key, sub);
+					row.subs.add(sub);
 				}
 				return innerGetter();
 			};
 		};
 	}
 
-	/** 创建 index 函数 + node 引用容器 */
-	function createIndexFn() {
-		const nodeRef = { current: null as Node | null };
-		const indexFn = () => {
+	/** 为指定行创建 index 访问器（每行一个闭包，捕获 row） */
+	function createIndexAccessor(row: RowRecord): IndexAccessor {
+		return () => {
 			getter({
 				filter: (changed: ChangeDescriptor) => {
-					const idx = rows.findIndex((r) => r.node === nodeRef.current);
+					const idx = rows.indexOf(row);
 					if (idx === -1) return false;
 					const c = changed as ArrayChangeDescriptor<T>;
 					if (c.type === 'insert' && c.index <= idx) return true;
@@ -123,34 +118,28 @@ export function each<T>(
 					return false;
 				},
 			});
-			return rows.findIndex((r) => r.node === nodeRef.current);
+			return rows.indexOf(row);
 		};
-		return { indexFn, nodeRef };
 	}
 
-	/** 创建一行：分配 rid，代理 eachSub.children.add 捕获子订阅 */
-	function createRow(item: T, ctx: RenderCtx): RowRecord {
+	/** 创建一行：renderItem → 转移 eachSub.children → row.subs → 清空 */
+	function createRow(item: T, _ctx: RenderCtx): RowRecord {
 		const row: RowRecord = { node: null!, rid: rid++, subs: new Set(), fieldSubs: new Map() };
 
-		const currentSub = getCurrentSub();
+		// indexAccessor 按需创建：renderItem.length < 3 表示用户没声明第三个参数
+		const indexFn =
+			renderItem.length >= 3 ? createIndexAccessor(row) : (NOOP_INDEX as IndexAccessor);
+		row.node = renderItem(item, createFieldAccessor(row), indexFn);
 
-		// 代理 eachSub.children.add：renderItem 期间新增的子订阅自动收集到 row.subs
-		let originalAdd: ((value: Subscription) => Set<Subscription>) | null = null;
-		if (currentSub) {
-			originalAdd = currentSub.children.add.bind(currentSub.children);
-			currentSub.children.add = ((sub: Subscription) => {
-				row.subs.add(sub);
-				return originalAdd!(sub);
-			}) as typeof originalAdd;
-		}
-
-		const { indexFn, nodeRef } = createIndexFn();
-		nodeRef.current = renderItem(item, createFieldHelper(row), indexFn);
-		row.node = nodeRef.current;
-
-		// 恢复原始 add
-		if (currentSub && originalAdd) {
-			currentSub.children.add = originalAdd;
+		// 转移 eachSub.children 中 renderItem 期间新增的子订阅到 row.subs，然后清空
+		// 这样 eachSub.children 始终为空，外层 cleanChildren(eachSub) 永远是 no-op
+		const eachSub = getCurrentSub();
+		if (eachSub?.children) {
+			for (const child of eachSub.children) {
+				row.subs.add(child);
+				child.parent = null;
+			}
+			eachSub.children.clear();
 		}
 
 		return row;
@@ -167,15 +156,31 @@ export function each<T>(
 	}
 
 	return (ctx: RenderCtx) => {
+		const eachSub = getCurrentSub()!;
+
+		// 设置 cleanup 回调：当 eachSub 被外层销毁时，精准清理所有行
+		eachSub.cleanup = () => {
+			for (const row of rows) {
+				for (const sub of row.subs) {
+					destroySubscription(sub);
+				}
+				(row.node as ChildNode).remove();
+			}
+			rows.length = 0;
+		};
+
 		const items = getter();
 		switch ((ctx.changed as ArrayChangeDescriptor<T> | undefined)?.type) {
 			case 'push': {
 				const change = ctx.changed as Extract<ArrayChangeDescriptor<T>, { type: 'push' }>;
+				const owner = ctx.owner!;
+				const frag = owner.ownerDocument.createDocumentFragment();
 				for (const item of change.items) {
 					const row = createRow(item, ctx);
 					rows.push(row);
-					ctx.owner!.appendChild(row.node);
+					frag.appendChild(row.node);
 				}
+				owner.appendChild(frag);
 				break;
 			}
 
@@ -190,19 +195,21 @@ export function each<T>(
 
 			case 'insert': {
 				const change = ctx.changed as Extract<ArrayChangeDescriptor<T>, { type: 'insert' }>;
-				const frag = ctx.owner!.ownerDocument.createDocumentFragment();
+				const owner = ctx.owner!;
+				const frag = owner.ownerDocument.createDocumentFragment();
+				const newRows: RowRecord[] = [];
 				for (let i = 0; i < change.items.length; i++) {
-					const item = change.items[i];
-					const idx = change.index + i;
-					const row = createRow(item, ctx);
+					const row = createRow(change.items[i], ctx);
 					frag.appendChild(row.node);
-					rows.splice(idx, 0, row);
+					newRows.push(row);
 				}
+				// 单次 splice 代替循环内多次 splice（O(n+k) 代替 O(k·n)）
+				rows.splice(change.index, 0, ...newRows);
 				const refNode = rows[change.index + change.items.length]?.node as ChildNode | undefined;
 				if (refNode) {
 					refNode.before(frag);
 				} else {
-					ctx.owner!.appendChild(frag);
+					owner.appendChild(frag);
 				}
 				break;
 			}
@@ -218,7 +225,6 @@ export function each<T>(
 				const change = ctx.changed as Extract<ArrayChangeDescriptor<T>, { type: 'update' }>;
 				const idx = change.index;
 				const oldRow = rows[idx];
-				// 清理旧订阅但保留旧 DOM 节点用于 replaceWith
 				if (oldRow) {
 					for (const sub of oldRow.subs) destroySubscription(sub);
 					oldRow.subs.clear();
@@ -234,33 +240,67 @@ export function each<T>(
 				const change = ctx.changed as Extract<ArrayChangeDescriptor<T>, { type: 'setField' }>;
 				const row = rows[change.index];
 				if (row) {
-					const record = row.fieldSubs.get(change.field);
-					if (record) {
-						// 将 field 订阅压入执行栈，让 fn 内的 getCurrentSub/linkParent 正确工作
-						pushTracking(record.sub);
-						const result = record.sub.fn();
+					const sub = row.fieldSubs.get(change.field);
+					if (sub) {
+						pushTracking(sub);
+						const result = sub.fn();
 						popTracking();
-						updateDOM(record.sub, result);
+						updateDOM(sub, result);
 					}
 				}
 				break;
 			}
 
 			default: {
-				// case 'replace'
-				const currentSub = getCurrentSub();
-				if (currentSub) cleanChildren(currentSub);
+				// case 'replace'：全量重建
+				const owner = ctx.owner!;
+
+				// 先清理所有子订阅的 JS 状态（信号关联等）
 				for (const row of rows) {
-					for (const sub of row.subs) {
-						destroySubscription(sub);
-					}
-					(row.node as ChildNode).remove();
+					for (const sub of row.subs) destroySubscription(sub);
 				}
-				rows.length = 0;
-				for (const item of items) {
-					const row = createRow(item, ctx);
-					rows.push(row);
-					ctx.owner!.appendChild(row.node);
+
+				if (items.length === 0 && rows.length > 0) {
+					// Clear：批量移除 DOM 节点
+					if (owner.childNodes.length === rows.length) {
+						// owner 的所有子节点都是 our rows，安全批量清除
+						owner.replaceChildren();
+					} else {
+						// 有其他子节点，逐行删除
+						for (const row of rows) {
+							(row.node as ChildNode).remove();
+						}
+					}
+					rows.length = 0;
+				} else {
+					// === 原版（逐行删除 + 追加） ===
+					// for (const row of rows) {
+					// 	(row.node as ChildNode).remove();
+					// }
+					// rows.length = 0;
+					// for (const item of items) {
+					// 	const row = createRow(item, ctx);
+					// 	rows.push(row);
+					// 	owner.appendChild(row.node);
+					// }
+
+					// === 新版（先删旧行 DOM，再建新行，降低内存峰值） ===
+					if (owner.childNodes.length === rows.length) {
+						// 先批量清除旧 DOM
+						owner.replaceChildren();
+					} else {
+						for (const row of rows) (row.node as ChildNode).remove();
+					}
+					rows.length = 0;
+
+					// 再创建新行（用 fragment 批量追加）
+					const frag = owner.ownerDocument.createDocumentFragment();
+					for (const item of items) {
+						const row = createRow(item, ctx);
+						rows.push(row);
+						frag.appendChild(row.node);
+					}
+					owner.appendChild(frag);
 				}
 				break;
 			}

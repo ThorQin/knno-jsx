@@ -54,10 +54,16 @@ function subscribe(owner: Element | null, fn: (ctx?: RenderCtx) => unknown): Sub
 		fn,
 		signals: new Set(),
 		parent: null,
-		children: new Set(),
+		children: null as unknown as Set<Subscription>,
 		_domNodes: [],
 		cleanup: undefined,
 	};
+}
+
+/** 确保 sub.children 已初始化，叶子订阅不会分配 Set */
+function ensureChildren(sub: Subscription): Set<Subscription> {
+	if (!sub.children) sub.children = new Set();
+	return sub.children;
 }
 
 // ─── Global Stacks ───────────────────────────────────────────────────────────
@@ -114,7 +120,7 @@ export function destroySubscriptions(rootSubs: Iterable<Subscription>): void {
 			sub.cleanup = undefined;
 		}
 		if (sub.parent) {
-			sub.parent.children.delete(sub);
+			sub.parent.children?.delete(sub);
 			sub.parent = null;
 		}
 		pendingQueue.delete(sub);
@@ -174,7 +180,7 @@ export function linkParent(sub: Subscription): void {
 	const parentSub = executionStack[executionStack.length - 2];
 	if (parentSub && sub.parent === null) {
 		sub.parent = parentSub;
-		parentSub.children.add(sub);
+		ensureChildren(parentSub).add(sub);
 	}
 }
 
@@ -330,7 +336,7 @@ function hasAncestorInQueue(sub: Subscription): boolean {
 
 function dedupQueue(sub: Subscription): boolean {
 	if (sub.parent !== null && hasAncestorInQueue(sub)) return false;
-	if (sub.children.size > 0) {
+	if (sub.children && sub.children.size > 0) {
 		for (const [pendingSub] of pendingQueue) {
 			if (isAncestorOf(sub, pendingSub)) pendingQueue.delete(pendingSub);
 		}
@@ -471,6 +477,7 @@ export function getCurrentSub(): Subscription | undefined {
 }
 
 export function cleanChildren(sub: Subscription): void {
+	if (!sub.children) return;
 	for (const child of sub.children) {
 		cleanupSubscription(child);
 		cleanChildren(child);
@@ -488,7 +495,7 @@ export function destroySubscription(sub: Subscription): void {
 	cleanupSubscription(sub);
 
 	if (sub.parent) {
-		sub.parent.children.delete(sub);
+		sub.parent.children?.delete(sub);
 		sub.parent = null;
 	}
 
@@ -507,6 +514,16 @@ export function updateDOM(sub: Subscription, value: unknown): void {
 	if (!ctx) return;
 
 	const parent = sub.owner!;
+
+	// 快路径：简单文本值直接更新已存在的文本节点，避免创建新 Text + replaceWith
+	if (
+		(typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')
+		&& sub._domNodes.length === 1
+		&& sub._domNodes[0].nodeType === Node.TEXT_NODE
+	) {
+		sub._domNodes[0].nodeValue = String(value);
+		return;
+	}
 
 	// 检查旧节点是否还在文档中
 	if (sub._domNodes.length > 0) {
@@ -666,6 +683,6 @@ export function getSubscriptionTree(sub: Subscription): object {
 	return {
 		owner: sub.owner?.tagName,
 		signals: sub.signals.size,
-		children: [...sub.children].map(getSubscriptionTree),
+		children: sub.children ? [...sub.children].map(getSubscriptionTree) : [],
 	};
 }
