@@ -234,26 +234,7 @@ function triggerAllKeyedSubs<K1 extends object, K2>(
 
 // ─── Signal ──────────────────────────────────────────────────────────────────
 
-type EditorFactory<T> = {
-	[key in string]: (value: T, ...args: any[]) => [T, ChangeDescriptor, ...any[]];
-};
-type Tail<T extends any[]> = T extends [any, ...infer U] ? U : [];
-
-type Editor<T, F extends EditorFactory<T>> = {
-	[K in keyof F]: (...args: Tail<Parameters<F[K]>>) => void;
-};
-
-// 有 options（优先匹配，因为第二个参数区分度高）
-export function signal<T, F extends EditorFactory<T>>(
-	initialValue: T,
-	editorFactory: F,
-): [SignalGetter<T>, SignalSetter<T>, Editor<T, F>];
-
-// 无 options（默认情况）
-export function signal<T>(initialValue: T): Signal<T>;
-
-// 实现
-export function signal<T, O extends EditorFactory<T>>(initialValue: T, editorFactory?: O) {
+export function signal<T>(initialValue: T): Signal<T> {
 	let value = initialValue;
 
 	const getter: SignalGetter<T> = ((options?: GetterOptions) => {
@@ -305,17 +286,6 @@ export function signal<T, O extends EditorFactory<T>>(initialValue: T, editorFac
 			triggerAllKeyedSubs(keyedSubscriptionMap, getter, changed);
 		}
 	};
-
-	if (editorFactory) {
-		const editor: Record<string, (...args: any[]) => void> = {};
-		for (const [name, fn] of Object.entries(editorFactory)) {
-			editor[name] = (...args: any[]) => {
-				const [newValue, changed, extraOptions] = fn(value, ...args);
-				setter(newValue, { changed, force: true, ...(extraOptions || {}) });
-			};
-		}
-		return [getter, setter, editor] as const;
-	}
 
 	return [getter, setter];
 }

@@ -20,54 +20,78 @@ export type ArrayChangeDescriptor<T> =
 	| { type: 'insert'; index: number; items: T[] }
 	| { type: 'remove'; index: number; count: number }
 	| { type: 'update'; index: number; item: T }
-	| { type: 'setField'; index: number; field: string };
+	| { type: 'setField'; index: number; field: string | symbol | (string | symbol)[] };
 
-export type FieldAccessor = (key: string, getter: () => any) => () => any;
+/** 订阅整行的特殊 key，配合 editor.update(index, newRow, true) 使用 */
+const ROW_KEY = Symbol('row');
 
-// ─── ArrayEditor Factory ──────────────────────────────────────────────────────
+export type ComputedAccessor = {
+	/**
+	 * 无参：自动订阅整行（ROW_KEY）
+	 */
+	(): () => unknown;
+	/**
+	 * 指定字段：订阅该字段的变更
+	 */
+	(key: string | symbol, getter: () => any): () => any;
+};
 
-export function arrayEditor<A extends unknown[], T = A[number]>() {
-	return {
-		push(prev: A, ...items: T[]): [A, ArrayChangeDescriptor<unknown>] {
-			prev.push(...items);
-			return [prev, { type: 'push', items }];
-		},
-
-		pop(prev: A, count = 1): [A, ArrayChangeDescriptor<unknown>] {
-			prev.splice(-count);
-			return [prev, { type: 'pop', count }];
-		},
-
-		insert(prev: A, index: number, item: T): [A, ArrayChangeDescriptor<unknown>] {
-			prev.splice(index, 0, item);
-			return [prev, { type: 'insert', index, items: [item] }];
-		},
-
-		remove(prev: A, index: number, count = 1): [A, ArrayChangeDescriptor<unknown>] {
-			prev.splice(index, count);
-			return [prev, { type: 'remove', index, count }];
-		},
-
-		update(prev: A, index: number, item: T): [A, ArrayChangeDescriptor<unknown>] {
-			prev[index] = item;
-			return [prev, { type: 'update', index, item }];
-		},
-
-		setField(
-			prev: A,
-			index: number,
-			key: string,
-			mutator: (item: T) => void,
-		): [A, ArrayChangeDescriptor<unknown>] {
-			const item = prev[index];
-			mutator(item as T);
-			return [prev, { type: 'setField', index, field: key }];
-		},
-	};
-}
+export type ArrayEditor<T> = {
+	/** 追加元素到数组末尾 */
+	push(...items: T[]): void;
+	/** 从末尾弹出元素 */
+	pop(count?: number): void;
+	/** 在指定位置插入元素 */
+	insert(index: number, ...items: T[]): void;
+	/** 从指定位置删除元素 */
+	remove(index: number, count?: number): void;
+	/** 更新行 */
+	update(index: number, value: T, custom?: boolean): void;
+	/** 局部修改（单字段） */
+	update(index: number, mutator: (row: T) => void, opt: string | string[]): void;
+};
 
 export function arraySignal<T>(initialValue: T[]) {
-	return signal(initialValue, arrayEditor<T[]>());
+	const [getter, setter] = signal<T[]>(initialValue);
+	const editor: ArrayEditor<T> = {
+		push(...items: T[]) {
+			const arr = getter.value;
+			arr.push(...items);
+			setter(arr, { changed: { type: 'push', items }, force: true });
+		},
+		pop(count = 1) {
+			const arr = getter.value;
+			arr.splice(-count);
+			setter(arr, { changed: { type: 'pop', count }, force: true });
+		},
+		insert(index: number, ...items: T[]) {
+			const arr = getter.value;
+			arr.splice(index, 0, ...items);
+			setter(arr, { changed: { type: 'insert', index, items }, force: true });
+		},
+		remove(index: number, count = 1) {
+			const arr = getter.value;
+			arr.splice(index, count);
+			setter(arr, { changed: { type: 'remove', index, count }, force: true });
+		},
+		update(index: number, value: T | ((row: T) => void), opt?: string | string[] | boolean) {
+			const arr = getter.value;
+			if (typeof value !== 'function') {
+				arr[index] = value;
+				if (opt === true) {
+					setter(arr, { changed: { type: 'setField', index, field: ROW_KEY }, force: true });
+				} else {
+					setter(arr, { changed: { type: 'update', index, item: value }, force: true });
+				}
+			} else {
+				(value as (row: T) => void)(arr[index] as T);
+				const field = typeof opt === 'string' ? opt : (opt as string[]);
+				setter(arr, { changed: { type: 'setField', index, field }, force: true });
+			}
+		},
+	};
+
+	return [getter, setter, editor] as const;
 }
 
 // ─── each ────────────────────────────────────────────────────────────────────
@@ -78,12 +102,12 @@ type RowRecord = {
 	node: Node;
 	rid: number;
 	subs: Set<Subscription>;
-	fieldSubs: Map<string, Subscription>;
+	fieldSubs: Map<string | symbol, Subscription>;
 };
 
 export function each<T>(
 	getter: SignalGetter<T[]>,
-	renderItem: (item: T, field: FieldAccessor, index: IndexAccessor) => Node,
+	renderItem: (item: T, computed: ComputedAccessor, index: IndexAccessor) => Node,
 ): (ctx: RenderCtx) => Node[] {
 	let rid = 0;
 	const rows: RowRecord[] = [];
@@ -92,17 +116,23 @@ export function each<T>(
 	const NOOP_INDEX = () => -1;
 
 	/** 为指定行创建 field 访问器（每行一个闭包，捕获 row） */
-	function createFieldAccessor(row: RowRecord): FieldAccessor {
-		return (key: string, innerGetter: () => any) => {
+	function createComputedAccessor(row: RowRecord, item: T): ComputedAccessor {
+		const accessor = ((key?: string | symbol, innerGetter?: () => any) => {
+			// field() 无参：订阅整行
+			if (key === undefined) {
+				key = ROW_KEY;
+				innerGetter = () => item;
+			}
 			return () => {
 				const sub = getCurrentSub();
 				if (sub) {
-					row.fieldSubs.set(key, sub);
+					row.fieldSubs.set(key!, sub);
 					row.subs.add(sub);
 				}
-				return innerGetter();
+				return innerGetter!();
 			};
-		};
+		}) as ComputedAccessor;
+		return accessor;
 	}
 
 	/** 为指定行创建 index 访问器（每行一个闭包，捕获 row） */
@@ -129,7 +159,7 @@ export function each<T>(
 		// indexAccessor 按需创建：renderItem.length < 3 表示用户没声明第三个参数
 		const indexFn =
 			renderItem.length >= 3 ? createIndexAccessor(row) : (NOOP_INDEX as IndexAccessor);
-		row.node = renderItem(item, createFieldAccessor(row), indexFn);
+		row.node = renderItem(item, createComputedAccessor(row, item), indexFn);
 
 		// 转移 eachSub.children 中 renderItem 期间新增的子订阅到 row.subs，然后清空
 		// 这样 eachSub.children 始终为空，外层 cleanChildren(eachSub) 永远是 no-op
@@ -237,15 +267,20 @@ export function each<T>(
 			}
 
 			case 'setField': {
-				const change = ctx.changed as Extract<ArrayChangeDescriptor<T>, { type: 'setField' }>;
+				const change = ctx.changed as Extract<ArrayChangeDescriptor<T>, { type: 'setField' }> & {
+					field: string | symbol | (string | symbol)[];
+				};
 				const row = rows[change.index];
 				if (row) {
-					const sub = row.fieldSubs.get(change.field);
-					if (sub) {
-						pushTracking(sub);
-						const result = sub.fn();
-						popTracking();
-						updateDOM(sub, result);
+					const fields = Array.isArray(change.field) ? change.field : [change.field];
+					for (const f of fields) {
+						const sub = row.fieldSubs.get(f);
+						if (sub) {
+							pushTracking(sub);
+							const result = sub.fn();
+							popTracking();
+							updateDOM(sub, result);
+						}
 					}
 				}
 				break;

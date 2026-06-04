@@ -1,14 +1,14 @@
 /** @vitest-environment jsdom */
 import { describe, expect, test } from 'vitest';
-import { signal, flushExecutionQueue, track } from '../src/signal.js';
-import { arrayEditor, each, type FieldHelper } from '../src/array-signal.js';
+import { flushExecutionQueue, track } from '../src/signal.js';
+import { arraySignal, each, type ComputedAccessor } from '../src/array-signal.js';
 import { useContext } from '../src/context-node.js';
 import { appendAll } from '../src/utils.js';
 
 const { JSDOM } = require('jsdom');
 const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', { url: 'http://localhost' });
 
-function renderEach<T>(parent: Element, getter: () => T[], renderItem: (item: T, field: FieldHelper) => Node): void {
+function renderEach<T>(parent: Element, getter: () => T[], renderItem: (item: T, computed: ComputedAccessor) => Node): void {
 	const renderFn = each(getter, renderItem);
 	track(parent, renderFn);
 }
@@ -17,7 +17,7 @@ describe('Integration - signal + arrayEditor + each', () => {
 	describe('Basic list rendering', () => {
 		test('Render list from signal with arrayEditor', () => {
 			useContext(dom.window as any, () => {
-				const [list, , editor] = signal(['Apple', 'Banana', 'Cherry'], arrayEditor());
+				const [list, , editor] = arraySignal(['Apple', 'Banana', 'Cherry']);
 				const ul = document.createElement('ul');
 
 				renderEach(ul, list, (item) => {
@@ -35,7 +35,7 @@ describe('Integration - signal + arrayEditor + each', () => {
 
 		test('Push adds element to DOM', () => {
 			useContext(dom.window as any, () => {
-				const [list, , editor] = signal(['Apple', 'Banana'], arrayEditor());
+				const [list, , editor] = arraySignal(['Apple', 'Banana']);
 				const ul = document.createElement('ul');
 
 				renderEach(ul, list, (item) => {
@@ -54,7 +54,7 @@ describe('Integration - signal + arrayEditor + each', () => {
 
 		test('Remove removes element from DOM', () => {
 			useContext(dom.window as any, () => {
-				const [list, , editor] = signal(['Apple', 'Banana', 'Cherry'], arrayEditor());
+				const [list, , editor] = arraySignal(['Apple', 'Banana', 'Cherry']);
 				const ul = document.createElement('ul');
 
 				renderEach(ul, list, (item) => {
@@ -74,7 +74,7 @@ describe('Integration - signal + arrayEditor + each', () => {
 
 		test('Update replaces element in DOM', () => {
 			useContext(dom.window as any, () => {
-				const [list, , editor] = signal(['Apple', 'Banana', 'Cherry'], arrayEditor());
+				const [list, , editor] = arraySignal(['Apple', 'Banana', 'Cherry']);
 				const ul = document.createElement('ul');
 
 				renderEach(ul, list, (item) => {
@@ -93,7 +93,7 @@ describe('Integration - signal + arrayEditor + each', () => {
 
 		test('Pop removes last element from DOM', () => {
 			useContext(dom.window as any, () => {
-				const [list, , editor] = signal(['Apple', 'Banana', 'Cherry'], arrayEditor());
+				const [list, , editor] = arraySignal(['Apple', 'Banana', 'Cherry']);
 				const ul = document.createElement('ul');
 
 				renderEach(ul, list, (item) => {
@@ -112,7 +112,7 @@ describe('Integration - signal + arrayEditor + each', () => {
 
 		test('Insert adds element at specific index', () => {
 			useContext(dom.window as any, () => {
-				const [list, , editor] = signal(['Apple', 'Cherry'], arrayEditor());
+				const [list, , editor] = arraySignal(['Apple', 'Cherry']);
 				const ul = document.createElement('ul');
 
 				renderEach(ul, list, (item) => {
@@ -135,7 +135,7 @@ describe('Integration - signal + arrayEditor + each', () => {
 	describe('Multiple operations', () => {
 		test('Push then remove maintains correct DOM', () => {
 			useContext(dom.window as any, () => {
-				const [list, , editor] = signal(['A', 'B'], arrayEditor());
+				const [list, , editor] = arraySignal(['A', 'B']);
 				const ul = document.createElement('ul');
 
 				renderEach(ul, list, (item) => {
@@ -158,7 +158,7 @@ describe('Integration - signal + arrayEditor + each', () => {
 
 		test('Multiple pushes batch correctly', () => {
 			useContext(dom.window as any, () => {
-				const [list, , editor] = signal(['A'], arrayEditor());
+				const [list, , editor] = arraySignal(['A']);
 				const ul = document.createElement('ul');
 
 				renderEach(ul, list, (item) => {
@@ -182,7 +182,7 @@ describe('Integration - signal + arrayEditor + each', () => {
 
 		test('Full replace via setter triggers rebuild', () => {
 			useContext(dom.window as any, () => {
-				const [list, setList] = signal(['A', 'B', 'C'], arrayEditor());
+				const [list, setList] = arraySignal(['A', 'B', 'C']);
 				const ul = document.createElement('ul');
 
 				renderEach(ul, list, (item) => {
@@ -205,10 +205,7 @@ describe('Integration - signal + arrayEditor + each', () => {
 		test('List of objects with update', () => {
 			useContext(dom.window as any, () => {
 				type Item = { id: number; name: string };
-				const [list, , editor] = signal<Item>(
-					[{ id: 1, name: 'Alice' }, { id: 2, name: 'Bob' }],
-					arrayEditor(),
-				);
+				const [list, , editor] = arraySignal<Item>([{ id: 1, name: 'Alice' }, { id: 2, name: 'Bob' }]);
 				const ul = document.createElement('ul');
 
 				renderEach(ul, list, (item) => {
@@ -226,7 +223,7 @@ describe('Integration - signal + arrayEditor + each', () => {
 
 		test('Pop multiple items', () => {
 			useContext(dom.window as any, () => {
-				const [list, , editor] = signal(['A', 'B', 'C', 'D'], arrayEditor());
+				const [list, , editor] = arraySignal(['A', 'B', 'C', 'D']);
 				const ul = document.createElement('ul');
 
 				renderEach(ul, list, (item) => {
@@ -246,7 +243,7 @@ describe('Integration - signal + arrayEditor + each', () => {
 
 		test('Remove multiple items', () => {
 			useContext(dom.window as any, () => {
-				const [list, , editor] = signal(['A', 'B', 'C', 'D', 'E'], arrayEditor());
+				const [list, , editor] = arraySignal(['A', 'B', 'C', 'D', 'E']);
 				const ul = document.createElement('ul');
 
 				renderEach(ul, list, (item) => {
@@ -268,10 +265,10 @@ describe('Integration - signal + arrayEditor + each', () => {
 	describe('Field-level updates', () => {
 		test('setField triggers updateField descriptor and skips DOM rebuild', () => {
 			useContext(dom.window as any, () => {
-				const [list, , editor] = signal([{ id: 1, name: 'A' }, { id: 2, name: 'B' }], arrayEditor());
+				const [list, , editor] = arraySignal([{ id: 1, name: 'A' }, { id: 2, name: 'B' }]);
 				const ul = document.createElement('ul');
 
-				renderEach(ul, list, (item, field) => {
+				renderEach(ul, list, (item, computed) => {
 					const li = document.createElement('li');
 					li.textContent = `${item.id}:${item.name}`;
 					return li;
@@ -280,33 +277,33 @@ describe('Integration - signal + arrayEditor + each', () => {
 				expect(ul.children.length).toBe(2);
 				expect(ul.textContent).toBe('1:A2:B');
 
-				// setField 应该触发 updateField，each 不会重建 DOM
-				editor.setField(0, 'name', (row) => {
+				// update(index, mutator, fields) 应该触发 setField，each 不会重建 DOM
+				editor.update(0, (row) => {
 					row.name = 'Updated';
-				});
+				}, ['name']);
 				flushExecutionQueue();
 
-				// DOM 结构不变，但数据已更新（field 内部 track 会处理属性/文本更新）
+				// DOM 结构不变，但数据已更新（computed 内部 track 会处理属性/文本更新）
 				expect(ul.children.length).toBe(2);
-				// 注意：此处 li.textContent 仍是旧值，因为 renderEach 没使用 field()
-				// 实际项目中，开发者会在 JSX 中使用 field('name', () => item.name)
+				// 注意：此处 li.textContent 仍是旧值，因为 renderEach 没使用 computed()
+				// 实际项目中，开发者会在 JSX 中使用 computed('name', () => item.name)
 			});
 		});
 
 		test('insert + setField correctly updates affected element (Bug Fix)', () => {
 			useContext(dom.window as any, () => {
 				type Item = { id: number; name: string };
-				const [list, , editor] = signal<Item>([{ id: 1, name: 'A' }, { id: 2, name: 'B' }], arrayEditor());
+				const [list, , editor] = arraySignal<Item>([{ id: 1, name: 'A' }, { id: 2, name: 'B' }]);
 				const ul = document.createElement('ul');
 
-				renderEach(ul, list, (item, field) => {
+				renderEach(ul, list, (item, computed) => {
 					const li = document.createElement('li');
-					// 模拟 JSX 行为：field 返回 FieldFn，appendAll 会自动处理
+					// 模拟 JSX 行为：computed 返回的函数会自动处理
 					const idSpan = document.createElement('span');
 					idSpan.textContent = `${item.id}:`;
 					li.appendChild(idSpan);
-					// field 返回的函数会作为响应式子元素插入
-					appendAll(li, field('name', () => item.name));
+					// computed 返回的函数会作为响应式子元素插入
+					appendAll(li, computed('name', () => item.name));
 					return li;
 				});
 
@@ -323,10 +320,10 @@ describe('Integration - signal + arrayEditor + each', () => {
 				expect(ul.children[1].textContent).toBe('1:A'); // A 现在索引为 1
 				expect(ul.children[2].textContent).toBe('2:B'); // B 现在索引为 2
 
-				// 2. setField 更新索引 1 的元素（即原来的 A）
-				editor.setField(1, 'name', (row) => {
+				// 2. update(index, mutator, fields) 更新索引 1 的元素（即原来的 A）
+				editor.update(1, (row) => {
 					row.name = 'A-updated';
-				});
+				}, ['name']);
 				flushExecutionQueue();
 
 				// 关键验证：索引 1 的元素应该更新，而不是索引 2（之前的 Bug）
@@ -335,18 +332,18 @@ describe('Integration - signal + arrayEditor + each', () => {
 			});
 		});
 
-		test('field helper returns a callable function', () => {
-			// 验证 field 辅助函数返回的函数可以被调用并返回内部值
+		test('computed helper returns a callable function', () => {
+			// 验证 computed 辅助函数返回的函数可以被调用并返回内部值
 			const mockItem = { val: 1 };
 			const mockGetter = () => [mockItem];
-			const fieldHelper: FieldHelper = (key, innerGetter) => {
+			const computedHelper: ComputedAccessor = (key, innerGetter) => {
 				return () => {
 					mockGetter();
 					return innerGetter();
 				};
 			};
 
-			const fn = fieldHelper('val', () => 42);
+			const fn = computedHelper('val', () => 42);
 			expect(fn()).toBe(42);
 		});
 	});

@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { describe, expect, test } from 'vitest';
-import { signal, flushExecutionQueue, track } from '../src/signal.js';
-import { arrayEditor, each, type ArrayChangeDescriptor } from '../src/array-signal.js';
+import { flushExecutionQueue, track } from '../src/signal.js';
+import { arraySignal, each, type ArrayChangeDescriptor } from '../src/array-signal.js';
 import { useContext } from '../src/context-node.js';
 
 const { JSDOM } = require('jsdom');
@@ -11,7 +11,7 @@ describe('arrayEditor', () => {
 	describe('Basic operations', () => {
 		test('push adds item to end', () => {
 			useContext(dom.window as any, () => {
-				const [getter, setter, editor] = signal<number[]>([], arrayEditor());
+				const [getter, setter, editor] = arraySignal<number[]>([]);
 
 				editor.push(1);
 				expect(getter()).toEqual([1]);
@@ -26,7 +26,7 @@ describe('arrayEditor', () => {
 
 		test('pop removes item from end', () => {
 			useContext(dom.window as any, () => {
-				const [, , editor] = signal([1, 2, 3], arrayEditor());
+				const [, , editor] = arraySignal([1, 2, 3]);
 
 				editor.pop();
 				flushExecutionQueue();
@@ -37,7 +37,7 @@ describe('arrayEditor', () => {
 
 		test('insert adds item at index', () => {
 			useContext(dom.window as any, () => {
-				const [getter, , editor] = signal([1, 3], arrayEditor());
+				const [getter, , editor] = arraySignal([1, 3]);
 
 				editor.insert(1, 2);
 				expect(getter()).toEqual([1, 2, 3]);
@@ -46,7 +46,7 @@ describe('arrayEditor', () => {
 
 		test('remove deletes item at index', () => {
 			useContext(dom.window as any, () => {
-				const [getter, , editor] = signal([1, 2, 3], arrayEditor());
+				const [getter, , editor] = arraySignal([1, 2, 3]);
 
 				editor.remove(1, 1);
 				expect(getter()).toEqual([1, 3]);
@@ -55,7 +55,7 @@ describe('arrayEditor', () => {
 
 		test('update replaces item at index', () => {
 			useContext(dom.window as any, () => {
-				const [getter, , editor] = signal([1, 2, 3], arrayEditor());
+				const [getter, , editor] = arraySignal([1, 2, 3]);
 
 				editor.update(1, 99);
 				expect(getter()).toEqual([1, 99, 3]);
@@ -63,47 +63,10 @@ describe('arrayEditor', () => {
 		});
 	});
 
-	describe('ChangeDescriptor generation', () => {
-		test('push generates push descriptor', () => {
-			useContext(dom.window as any, () => {
-				const received: ArrayChangeDescriptor<number> | undefined = undefined;
-				const [getter, setter] = signal<number[]>([], arrayEditor());
-
-				const [newVal, change] = arrayEditor().push([], 42);
-				expect(newVal).toEqual([42]);
-				expect(change).toEqual({ type: 'push', items: [42] });
-			});
-		});
-
-		test('pop generates pop descriptor', () => {
-			const [newVal, change] = arrayEditor().pop([1, 2, 3], 2);
-			expect(newVal).toEqual([1]);
-			expect(change).toEqual({ type: 'pop', count: 2 });
-		});
-
-		test('insert generates insert descriptor', () => {
-			const [newVal, change] = arrayEditor().insert([1, 3], 1, 2);
-			expect(newVal).toEqual([1, 2, 3]);
-			expect(change).toEqual({ type: 'insert', index: 1, items: [2] });
-		});
-
-		test('remove generates remove descriptor', () => {
-			const [newVal, change] = arrayEditor().remove([1, 2, 3], 1, 1);
-			expect(newVal).toEqual([1, 3]);
-			expect(change).toEqual({ type: 'remove', index: 1, count: 1 });
-		});
-
-		test('update generates update descriptor', () => {
-			const [newVal, change] = arrayEditor().update([1, 2, 3], 1, 99);
-			expect(newVal).toEqual([1, 99, 3]);
-			expect(change).toEqual({ type: 'update', index: 1, item: 99 });
-		});
-	});
-
 	describe('Edge cases', () => {
 		test('push to empty array', () => {
 			useContext(dom.window as any, () => {
-				const [getter, , editor] = signal<number[]>([], arrayEditor());
+				const [getter, , editor] = arraySignal<number[]>([]);
 				editor.push(1);
 				expect(getter()).toEqual([1]);
 			});
@@ -111,7 +74,7 @@ describe('arrayEditor', () => {
 
 		test('pop from single element array', () => {
 			useContext(dom.window as any, () => {
-				const [getter, , editor] = signal([1], arrayEditor());
+				const [getter, , editor] = arraySignal([1]);
 				editor.pop();
 				expect(getter()).toEqual([]);
 			});
@@ -119,7 +82,7 @@ describe('arrayEditor', () => {
 
 		test('remove all elements', () => {
 			useContext(dom.window as any, () => {
-				const [getter, , editor] = signal([1, 2, 3], arrayEditor());
+				const [getter, , editor] = arraySignal([1, 2, 3]);
 				editor.remove(0, 3);
 				expect(getter()).toEqual([]);
 			});
@@ -127,7 +90,7 @@ describe('arrayEditor', () => {
 
 		test('insert at beginning', () => {
 			useContext(dom.window as any, () => {
-				const [getter, , editor] = signal([2, 3], arrayEditor());
+				const [getter, , editor] = arraySignal([2, 3]);
 				editor.insert(0, 1);
 				expect(getter()).toEqual([1, 2, 3]);
 			});
@@ -135,7 +98,7 @@ describe('arrayEditor', () => {
 
 		test('insert at end', () => {
 			useContext(dom.window as any, () => {
-				const [getter, , editor] = signal([1, 2], arrayEditor());
+				const [getter, , editor] = arraySignal([1, 2]);
 				editor.insert(2, 3);
 				expect(getter()).toEqual([1, 2, 3]);
 			});
@@ -143,7 +106,7 @@ describe('arrayEditor', () => {
 
 		test('pop with count > 1', () => {
 			useContext(dom.window as any, () => {
-				const [getter, , editor] = signal([1, 2, 3, 4, 5], arrayEditor());
+				const [getter, , editor] = arraySignal([1, 2, 3, 4, 5]);
 				editor.pop(3);
 				expect(getter()).toEqual([1, 2]);
 			});
@@ -151,7 +114,7 @@ describe('arrayEditor', () => {
 
 		test('remove with count > 1', () => {
 			useContext(dom.window as any, () => {
-				const [getter, , editor] = signal([1, 2, 3, 4, 5], arrayEditor());
+				const [getter, , editor] = arraySignal([1, 2, 3, 4, 5]);
 				editor.remove(1, 3);
 				expect(getter()).toEqual([1, 5]);
 			});
@@ -162,7 +125,7 @@ describe('arrayEditor', () => {
 		test('push object items', () => {
 			useContext(dom.window as any, () => {
 				type Item = { id: number; name: string };
-				const [getter, , editor] = signal<Item>([], arrayEditor());
+				const [getter, , editor] = arraySignal<Item>([]);
 
 				editor.push({ id: 1, name: 'Alice' });
 				expect(getter()).toEqual([{ id: 1, name: 'Alice' }]);
@@ -178,13 +141,10 @@ describe('arrayEditor', () => {
 		test('update object item', () => {
 			useContext(dom.window as any, () => {
 				type Item = { id: number; name: string };
-				const [getter, , editor] = signal<Item>(
-					[
-						{ id: 1, name: 'Alice' },
-						{ id: 2, name: 'Bob' },
-					],
-					arrayEditor(),
-				);
+				const [getter, , editor] = arraySignal<Item>([
+					{ id: 1, name: 'Alice' },
+					{ id: 2, name: 'Bob' },
+				]);
 
 				editor.update(0, { id: 1, name: 'Alicia' });
 				expect(getter()).toEqual([
@@ -197,14 +157,11 @@ describe('arrayEditor', () => {
 		test('remove object item', () => {
 			useContext(dom.window as any, () => {
 				type Item = { id: number; name: string };
-				const [getter, , editor] = signal<Item>(
-					[
-						{ id: 1, name: 'Alice' },
-						{ id: 2, name: 'Bob' },
-						{ id: 3, name: 'Charlie' },
-					],
-					arrayEditor(),
-				);
+				const [getter, , editor] = arraySignal<Item>([
+					{ id: 1, name: 'Alice' },
+					{ id: 2, name: 'Bob' },
+					{ id: 3, name: 'Charlie' },
+				]);
 
 				editor.remove(1, 1);
 				expect(getter()).toEqual([
@@ -218,7 +175,7 @@ describe('arrayEditor', () => {
 	describe('Signal integration', () => {
 		test('setter without changed triggers full replace', () => {
 			useContext(dom.window as any, () => {
-				const [getter, setter] = signal([1, 2, 3], arrayEditor());
+				const [getter, setter] = arraySignal([1, 2, 3]);
 				setter([10, 20]);
 				expect(getter()).toEqual([10, 20]);
 			});
@@ -227,7 +184,7 @@ describe('arrayEditor', () => {
 		test('setter with changed descriptor carries descriptor', () => {
 			useContext(dom.window as any, () => {
 				const parent = document.createElement('div');
-				const [getter, setter] = signal<number[]>([], arrayEditor());
+				const [getter, setter] = arraySignal<number[]>([]);
 				const receivedChanges: (ArrayChangeDescriptor<number> | undefined)[] = [];
 
 				const renderFn = each(getter, (item) => {

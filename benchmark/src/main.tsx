@@ -26,7 +26,7 @@ render(() => {
 	const run = () => setData(buildData(1_000));
 	const runLots = () => setData(buildData(10_000));
 	const add = () => editor.push(...buildData(1_000));
-	const update = () => { for (let i = 0, d = data(), len = d.length; i < len; i += 10) editor.setField(i, "label", (r) => (r.label += " !!!")); };
+	const update = () => { for (let i = 0, d = data(), len = d.length; i < len; i += 10) editor.update(i, (r) => { r.label += " !!!"; }, ["label"]); };
 	const clear = () => setData([]);
 	const swapRows = () => {
 		const list = data();
@@ -61,14 +61,14 @@ render(() => {
 			</div>
 			<table class="table table-hover table-striped test-data">
 				<tbody>
-					{each(data, (row, field) => {
+					{each(data, (row, computed) => {
 						return (
 						<tr class={() => {
 							// 使用 keyed 订阅，O(1) 查找
 							return selected({ key: row.id }) === row.id ? "danger" : "";
 						}}>
 							<td class="col-md-1">{row.id}</td>
-							<td class="col-md-4"><a onClick={() => setSelected(row.id, { key: [selected.value, row.id] })}>{field("label", () => row.label)}</a></td>
+							<td class="col-md-4"><a onClick={() => setSelected(row.id, { key: [selected.value, row.id] })}>{computed("label", () => row.label)}</a></td>
 							<td class="col-md-1"><a onClick={() => deleteRow(row.id)}><span class="glyphicon glyphicon-remove" aria-hidden="true" /></a></td>
 							<td class="col-md-6" />
 						</tr>);

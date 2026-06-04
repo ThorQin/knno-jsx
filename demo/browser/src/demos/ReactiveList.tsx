@@ -30,7 +30,7 @@ export function ReactiveList(_props: BaseProps) {
 			<p>Items count: {() => items().length}</p>
 
 			<ul>
-				{each(items, (item, _field, index) => (
+				{each(items, (item, _computed, index) => (
 					<li>
 						<span style={{ fontWeight: 'bold' }}>{item}</span>
 						{' '}

@@ -119,23 +119,6 @@ describe('Signal', () => {
 			expect(getter()()).toBe('world');
 		});
 	});
-
-	test('Signal with options returns editor', () => {
-		useContext(dom.window as any, () => {
-			const [getter, setter, editor] = signal(
-				[1, 2, 3],
-				{
-					push: (prev: number[], item: number): [number[], { type: 'push'; items: number[] }] => {
-						return [[...prev, item], { type: 'push', items: [item] }];
-					},
-				},
-			);
-
-			expect(getter()).toEqual([1, 2, 3]);
-			editor.push(4);
-			expect(getter()).toEqual([1, 2, 3, 4]);
-		});
-	});
 });
 
 describe('Effect', () => {

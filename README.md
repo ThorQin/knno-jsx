@@ -306,7 +306,7 @@ function TodoList() {
       <button onClick={addItem}>Add</button>
 
       <ul>
-        {each(items, (item, _field, index) => (
+        {each(items, (item, _computed, index) => (
           <li>
             {item}
             <button onClick={() => removeItem(index())}>✕</button>
@@ -322,12 +322,13 @@ function TodoList() {
 
 | Method | Description | DOM Operation |
 |--------|-------------|---------------|
-| `editor.push(item)` | Append item(s) to end | `appendChild` |
+| `editor.push(...items)` | Append item(s) to end | `appendChild` |
 | `editor.pop(count)` | Remove from end | `remove` |
-| `editor.insert(index, item)` | Insert at position | `insertBefore` |
+| `editor.insert(index, ...items)` | Insert at position(s) | `insertBefore` |
 | `editor.remove(index, count)` | Remove at position | `remove` |
 | `editor.update(index, item)` | Replace item at index | `replaceWith` |
-| `editor.setField(index, key, mutator)` | Update single field | Targeted update |
+| `editor.update(index, mutator, fields)` | Mutate fields in place | Targeted update |
+| `editor.update(index, item, true)` | Custom update, triggers whole-row subscription | Targeted update |
 
 ### Field-Level Updates
 
@@ -345,17 +346,17 @@ function UserList() {
   ]);
 
   const updateAge = (index: number) => {
-    editor.setField(index, 'age', (user) => {
+    editor.update(index, (user) => {
       user.age++;
-    });
+    }, ['age']);
   };
 
   return (
     <ul>
-      {each(users, (user, field, index) => (
+      {each(users, (user, computed, index) => (
         <li>
-          <span>{field('name', () => user.name)}</span>
-          <span>{field('age', () => user.age)}</span>
+          <span>{computed('name', () => user.name)}</span>
+          <span>{computed('age', () => user.age)}</span>
           <button onClick={() => updateAge(index())}>Birthday +1</button>
         </li>
       ))}
@@ -556,7 +557,7 @@ function App() {
       </div>
 
       <ul>
-        {each(todos, (item, _field, index) => (
+        {each(todos, (item, _computed, index) => (
           <li style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0' }}>
             <span>{item}</span>
             <button onClick={() => editor.remove(index())}>✕</button>
