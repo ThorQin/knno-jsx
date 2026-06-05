@@ -20,7 +20,7 @@ export type ArrayChangeDescriptor<T> =
 	| { type: 'insert'; index: number; items: T[] }
 	| { type: 'remove'; index: number; count: number }
 	| { type: 'update'; index: number; item: T }
-	| { type: 'setField'; index: number; field: string | symbol | (string | symbol)[] };
+	| { type: 'setField'; changes: { index: number; field: string | symbol | (string | symbol)[] }[] };
 
 /** 订阅整行的特殊 key，配合 editor.update(index, newRow, true) 使用 */
 const ROW_KEY = Symbol('row');
@@ -36,6 +36,12 @@ export type ComputedAccessor = {
 	(key: string | symbol, getter: () => any): () => any;
 };
 
+export type SetFieldUpdate<T> = {
+	index: number;
+	mutator: (row: T) => void;
+	key: string | string[];
+};
+
 export type ArrayEditor<T> = {
 	/** 追加元素到数组末尾 */
 	push(...items: T[]): void;
@@ -45,14 +51,19 @@ export type ArrayEditor<T> = {
 	insert(index: number, ...items: T[]): void;
 	/** 从指定位置删除元素 */
 	remove(index: number, count?: number): void;
-	/** 更新行 */
+	/** 整行替换 */
 	update(index: number, value: T, custom?: boolean): void;
-	/** 局部修改（单字段） */
+	/** 局部修改 */
 	update(index: number, mutator: (row: T) => void, opt: string | string[]): void;
+	/** 批量局部修改（相同 mutator） */
+	update(indices: number[], mutator: (row: T) => void, opt: string | string[]): void;
+	/** 批量局部修改（不同 mutator） */
+	update(updates: SetFieldUpdate<T>[]): void;
 };
 
 export function arraySignal<T>(initialValue: T[]) {
 	const [getter, setter] = signal<T[]>(initialValue);
+
 	const editor: ArrayEditor<T> = {
 		push(...items: T[]) {
 			const arr = getter.value;
@@ -74,19 +85,36 @@ export function arraySignal<T>(initialValue: T[]) {
 			arr.splice(index, count);
 			setter(arr, { changed: { type: 'remove', index, count }, force: true });
 		},
-		update(index: number, value: T | ((row: T) => void), opt?: string | string[] | boolean) {
+		update(indexOrUpdates: number | number[] | SetFieldUpdate<T>[], value?: T | ((row: T) => void), opt?: string | string[] | boolean) {
 			const arr = getter.value;
 			if (typeof value !== 'function') {
-				arr[index] = value;
+				// 整行替换（indexOrUpdates 必须是 number，value 必须是 T）
+				arr[indexOrUpdates as number] = value as T;
 				if (opt === true) {
-					setter(arr, { changed: { type: 'setField', index, field: ROW_KEY }, force: true });
+					setter(arr, { changed: { type: 'setField', changes: [{ index: indexOrUpdates as number, field: ROW_KEY }] }, force: true });
 				} else {
-					setter(arr, { changed: { type: 'update', index, item: value }, force: true });
+					setter(arr, { changed: { type: 'update', index: indexOrUpdates as number, item: value as T }, force: true });
 				}
-			} else {
-				(value as (row: T) => void)(arr[index] as T);
+			} else if (typeof indexOrUpdates === 'number') {
+				// 单行局部修改
+				(value as (row: T) => void)(arr[indexOrUpdates] as T);
 				const field = typeof opt === 'string' ? opt : (opt as string[]);
-				setter(arr, { changed: { type: 'setField', index, field }, force: true });
+				setter(arr, { changed: { type: 'setField', changes: [{ index: indexOrUpdates, field }] }, force: true });
+			} else if (Array.isArray(indexOrUpdates) && typeof indexOrUpdates[0] === 'number') {
+				// 批量局部修改（相同 mutator）
+				const indices = indexOrUpdates as number[];
+				const field = typeof opt === 'string' ? opt : (opt as string[]);
+				for (const i of indices) {
+					(value as (row: T) => void)(arr[i] as T);
+				}
+				setter(arr, { changed: { type: 'setField', changes: indices.map(i => ({ index: i, field })) }, force: true });
+			} else {
+				// 批量局部修改（不同 mutator）
+				const updates = indexOrUpdates as SetFieldUpdate<T>[];
+				for (const u of updates) {
+					u.mutator(arr[u.index] as T);
+				}
+				setter(arr, { changed: { type: 'setField', changes: updates.map(u => ({ index: u.index, field: u.key })) }, force: true });
 			}
 		},
 	};
@@ -267,19 +295,19 @@ export function each<T>(
 			}
 
 			case 'setField': {
-				const change = ctx.changed as Extract<ArrayChangeDescriptor<T>, { type: 'setField' }> & {
-					field: string | symbol | (string | symbol)[];
-				};
-				const row = rows[change.index];
-				if (row) {
-					const fields = Array.isArray(change.field) ? change.field : [change.field];
-					for (const f of fields) {
-						const sub = row.fieldSubs.get(f);
-						if (sub) {
-							pushTracking(sub);
-							const result = sub.fn();
-							popTracking();
-							updateDOM(sub, result);
+				const change = ctx.changed as Extract<ArrayChangeDescriptor<T>, { type: 'setField' }>;
+				for (const { index, field } of change.changes) {
+					const row = rows[index];
+					if (row) {
+						const fields = Array.isArray(field) ? field : [field];
+						for (const f of fields) {
+							const sub = row.fieldSubs.get(f);
+							if (sub) {
+								pushTracking(sub);
+								const result = sub.fn();
+								popTracking();
+								updateDOM(sub, result);
+							}
 						}
 					}
 				}
@@ -290,7 +318,7 @@ export function each<T>(
 				// case 'replace'：全量重建
 				const owner = ctx.owner!;
 
-				// 先清理所有子订阅的 JS 状态（信号关联等）
+				// 批量清理所有行订阅的 JS 状态
 				for (const row of rows) {
 					for (const sub of row.subs) destroySubscription(sub);
 				}

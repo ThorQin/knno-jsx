@@ -26,7 +26,12 @@ render(() => {
 	const run = () => setData(buildData(1_000));
 	const runLots = () => setData(buildData(10_000));
 	const add = () => editor.push(...buildData(1_000));
-	const update = () => { for (let i = 0, d = data(), len = d.length; i < len; i += 10) editor.update(i, (r) => { r.label += " !!!"; }, ["label"]); };
+	const update = () => {
+		const d = data();
+		const indices = [];
+		for (let i = 0, len = d.length; i < len; i += 10) indices.push(i);
+		editor.update(indices, (r) => { r.label += " !!!"; }, ["label"]);
+	};
 	const clear = () => setData([]);
 	const swapRows = () => {
 		const list = data();

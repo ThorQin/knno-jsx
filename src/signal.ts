@@ -10,10 +10,14 @@ export type KeyType = string | number;
 export type SignalSetterOptions = {
 	changed?: ChangeDescriptor;
 	force?: boolean;
-	key?: KeyType | (KeyType | undefined | null)[];
-};
+} & (
+	| { key?: undefined; trigger?: 'all' | 'nonKeyed' }
+	| { key: KeyType | (KeyType | undefined | null)[]; trigger?: 'all' | 'keyed' }
+);
 
-export type GetterOptions = { key: KeyType } | { filter: (changed: ChangeDescriptor) => boolean };
+export type GetterOptions =
+	| { key: KeyType | KeyType[] }
+	| { filter: (changed: ChangeDescriptor) => boolean };
 
 export type SignalGetter<T = any> = {
 	(options?: GetterOptions): T;
@@ -42,8 +46,8 @@ export type Subscription = {
 	cleanup: (() => void) | undefined;
 	/** 标记订阅是否自己管理 DOM 结构 */
 	skipUpdateDOM?: boolean;
-	/** 字段名，用于 keyed 订阅 */
-	fieldKey?: KeyType;
+	/** keyed 订阅的 key 列表 */
+	keys?: KeyType[];
 	/** 过滤函数，用于过滤订阅 —— 不通过 filter 检查的变更不入执行队列 */
 	filter?: (changed: ChangeDescriptor) => boolean;
 };
@@ -244,8 +248,11 @@ export function signal<T>(initialValue: T): Signal<T> {
 			currentSub.signals.add(getter);
 			if (options && 'key' in options) {
 				// Keyed 订阅：存入 keyedSubscriptionMap，实现 O(1) 查找
-				currentSub.fieldKey = options.key;
-				ensureMapSet(keyedSubscriptionMap, getter, options.key, currentSub);
+				const keys = Array.isArray(options.key) ? options.key : [options.key];
+				currentSub.keys = keys;
+				for (const k of keys) {
+					ensureMapSet(keyedSubscriptionMap, getter, k, currentSub);
+				}
 				linkParent(currentSub);
 			} else {
 				// 标准广播订阅
@@ -266,9 +273,12 @@ export function signal<T>(initialValue: T): Signal<T> {
 	});
 
 	const setter: SignalSetter<T> = (newValue: T, options?: SignalSetterOptions) => {
-		const { changed, force, key } = options ?? {};
+		const { changed, force } = options ?? {};
 		if (!force && Object.is(value, newValue)) return;
 		value = newValue;
+
+		const key = 'key' in (options ?? {}) ? (options as any).key : undefined;
+		const trigger = (options as any)?.trigger;
 
 		if (key) {
 			// Keyed 触发：O(1) 查找
@@ -280,8 +290,15 @@ export function signal<T>(initialValue: T): Signal<T> {
 			} else {
 				triggerKeyedSubs(keyedSubscriptionMap, getter, key, changed);
 			}
+			// 默认也触发 non-keyed（除非 trigger === 'keyed'）
+			if (trigger !== 'keyed') {
+				triggerSubs(subscriptionMap, getter, changed);
+			}
+		} else if (trigger === 'nonKeyed') {
+			// 只触发 non-keyed
+			triggerSubs(subscriptionMap, getter, changed);
 		} else {
-			// 全量触发：standard 订阅 + 所有 keyed 订阅
+			// 全量触发：non-keyed + 所有 keyed
 			triggerSubs(subscriptionMap, getter, changed);
 			triggerAllKeyedSubs(keyedSubscriptionMap, getter, changed);
 		}
@@ -420,14 +437,16 @@ function executeSubscription(sub: Subscription, changed?: ChangeDescriptor): voi
  */
 function cleanupSubscription(sub: Subscription): void {
 	// 清理 keyedSubscriptionMap 关联（需要在 signals.clear() 之前）
-	if (sub.fieldKey) {
+	if (sub.keys) {
 		for (const sig of sub.signals) {
 			const keyedMap = keyedSubscriptionMap.get(sig);
 			if (keyedMap) {
-				const keySet = keyedMap.get(sub.fieldKey);
-				if (keySet) {
-					keySet.delete(sub);
-					if (keySet.size === 0) keyedMap.delete(sub.fieldKey);
+				for (const k of sub.keys) {
+					const keySet = keyedMap.get(k);
+					if (keySet) {
+						keySet.delete(sub);
+						if (keySet.size === 0) keyedMap.delete(k);
+					}
 				}
 				if (keyedMap.size === 0) keyedSubscriptionMap.delete(sig);
 			}
@@ -493,9 +512,9 @@ export function updateDOM(sub: Subscription, value: unknown): void {
 
 	// 快路径：简单文本值直接更新已存在的文本节点，避免创建新 Text + replaceWith
 	if (
-		(typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean')
-		&& sub._domNodes.length === 1
-		&& sub._domNodes[0].nodeType === Node.TEXT_NODE
+		(typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') &&
+		sub._domNodes.length === 1 &&
+		sub._domNodes[0].nodeType === Node.TEXT_NODE
 	) {
 		sub._domNodes[0].nodeValue = String(value);
 		return;

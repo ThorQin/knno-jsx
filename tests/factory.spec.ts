@@ -102,15 +102,16 @@ describe('Factory', () => {
 					document.createTextNode(' World')
 				];
 				const result = fragment(null, children);
-				// Fragment now returns children array for appendAll to process
-				expect(result).toEqual(children);
+				expect(result).toBeInstanceOf(dom.window.DocumentFragment);
+				expect((result as DocumentFragment).childNodes.length).toBe(2);
 			});
 		});
 
 		test('Create empty fragment', () => {
 			useContext(dom.window as any, () => {
 				const result = fragment(null, []);
-				expect(result).toEqual([]);
+				expect(result).toBeInstanceOf(dom.window.DocumentFragment);
+				expect((result as DocumentFragment).childNodes.length).toBe(0);
 			});
 		});
 	});

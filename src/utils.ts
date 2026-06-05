@@ -206,7 +206,17 @@ export function unsafe(html: string): DocumentFragment {
 	return template.content;
 }
 
-export function cls(...args: (string | number | null | undefined | boolean | string[] | Record<string, boolean | null | undefined>)[]): string {
+export function cls(
+	...args: (
+		| string
+		| number
+		| null
+		| undefined
+		| boolean
+		| string[]
+		| Record<string, boolean | null | undefined>
+	)[]
+): string {
 	const classes: string[] = [];
 	for (const arg of args) {
 		if (!arg) continue;
@@ -249,7 +259,10 @@ function resolveTarget(selectorOrElement?: string | HTMLElement): HTMLElement | 
 
 export function render(renderFunc: () => Node | (() => unknown)): () => void;
 export function render(renderFunc: () => Node | (() => unknown), selector: string): () => void;
-export function render(renderFunc: () => Node | (() => unknown), parentElement: HTMLElement): () => void;
+export function render(
+	renderFunc: () => Node | (() => unknown),
+	parentElement: HTMLElement,
+): () => void;
 export function render(
 	renderFunc: () => Node | (() => unknown),
 	selectorOrElement?: string | HTMLElement,
@@ -270,7 +283,9 @@ export function render(
 	return destroyFn;
 }
 
-export async function renderAsync(renderFunc: () => Promise<Node | (() => unknown)>): Promise<() => void>;
+export async function renderAsync(
+	renderFunc: () => Promise<Node | (() => unknown)>,
+): Promise<() => void>;
 export async function renderAsync(
 	renderFunc: () => Promise<Node | (() => unknown)>,
 	selector: string,

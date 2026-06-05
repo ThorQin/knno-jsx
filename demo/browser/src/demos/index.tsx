@@ -13,3 +13,8 @@ export { Ref } from './Ref';
 export { UnsafeHtml } from './UnsafeHtml';
 export { Cls } from './Cls';
 export { FineGrainedEffect } from './FineGrainedEffect';
+export { ComputedField } from './ComputedField';
+export { EditorInsert } from './EditorInsert';
+export { KeyedSubscription } from './KeyedSubscription';
+export { GetterValue } from './GetterValue';
+export { RenderDestroy } from './RenderDestroy';

@@ -1,6 +1,5 @@
-import { signal, effect, render, BaseProps } from '@knno/jsx';
+import { signal, effect, BaseProps } from '@knno/jsx';
 import * as Demos from './demos/index';
-import * as Tests from './tests/index';
 
 interface NavItem {
 	key: string;
@@ -25,13 +24,11 @@ const navItems: NavItem[] = [
 	{ key: 'ref', title: 'Ref Callback', desc: 'Element and component refs', component: Demos.Ref },
 	{ key: 'unsafe-html', title: 'Unsafe HTML', desc: 'innerHTML via unsafe() helper', component: Demos.UnsafeHtml },
 	{ key: 'cls', title: 'cls Utility', desc: 'Conditional class name joining', component: Demos.Cls },
-];
-
-const testItems: NavItem[] = [
-	{ key: 'test-leak', title: 'Subscription Leak', desc: 'SignalGetter/Dynamic 属性订阅泄露', component: Tests.SubscriptionLeak },
-	{ key: 'test-tracking', title: 'Tracking Bug', desc: 'reactiveTrackingDisabled 状态问题', component: Tests.TrackingBug },
-	{ key: 'test-nested', title: 'Nested Dynamic Leak', desc: '嵌套 Dynamic 不取消订阅', component: Tests.NestedBindLeak },
-	{ key: 'test-batch', title: 'Batch Updates', desc: '无节流机制，多次触发 run', component: Tests.BatchUpdates },
+	{ key: 'computed-field', title: 'computed() Field', desc: 'Field-level subscriptions', component: Demos.ComputedField },
+	{ key: 'editor-insert', title: 'editor.insert()', desc: 'Insert operations', component: Demos.EditorInsert },
+	{ key: 'keyed-sub', title: 'Keyed Subscription', desc: 'O(1) keyed subscription lookup', component: Demos.KeyedSubscription },
+	{ key: 'getter-value', title: 'getter.value', desc: 'Side-effect-free reads', component: Demos.GetterValue },
+	{ key: 'render-destroy', title: 'render() Destroy', desc: 'Cleanup function from render()', component: Demos.RenderDestroy },
 ];
 
 type HomeProps = BaseProps;
@@ -50,53 +47,29 @@ export function Home(_props: HomeProps) {
 
 			{() => {
 				const key = currentKey();
-				const allItems = [...navItems, ...testItems];
-				const demo = allItems.find((item) => item.key === key);
+				const demo = navItems.find((item) => item.key === key);
 				if (!key || !demo) {
 					return (
-					<>
-						<ul style={{
-							listStyle: 'none',
-							padding: 0,
-							margin: 0,
-							display: 'grid',
-							gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
-							gap: '8px',
-						}}>
-							{navItems.map((item) => (
-								<li
-									style={{ padding: '12px 16px', border: '1px solid #ddd', borderRadius: '6px', cursor: 'pointer', background: '#fafafa', display: 'flex', flexDirection: 'column', gap: '4px' }}
-									onClick={() => {
-										setCurrentKey(item.key);
-									}}
-								>
-									<span style={{ fontWeight: 600, fontSize: '15px' }}>{item.title}</span>
-									<span style={{ fontSize: '12px', color: '#888' }}>{item.desc}</span>
-								</li>
-							))}
-						</ul>
-						<h3 style={{ marginTop: '24px', marginBottom: '12px', color: '#c00' }}>Bug Tests</h3>
-						<ul style={{
-							listStyle: 'none',
-							padding: 0,
-							margin: 0,
-							display: 'grid',
-							gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
-							gap: '8px',
-						}}>
-							{testItems.map((item) => (
-								<li
-									style={{ padding: '12px 16px', border: '1px solid #c00', borderRadius: '6px', cursor: 'pointer', background: '#fff5f5', display: 'flex', flexDirection: 'column', gap: '4px' }}
-									onClick={() => {
-										setCurrentKey(item.key);
-									}}
-								>
-									<span style={{ fontWeight: 600, fontSize: '15px' }}>Test: {item.title}</span>
-									<span style={{ fontSize: '12px', color: '#888' }}>{item.desc}</span>
-								</li>
-							))}
-						</ul>
-					</>);
+					<ul style={{
+						listStyle: 'none',
+						padding: 0,
+						margin: 0,
+						display: 'grid',
+						gridTemplateColumns: 'repeat(auto-fill, minmax(280px, 1fr))',
+						gap: '8px',
+					}}>
+						{navItems.map((item) => (
+							<li
+								style={{ padding: '12px 16px', border: '1px solid #ddd', borderRadius: '6px', cursor: 'pointer', background: '#fafafa', display: 'flex', flexDirection: 'column', gap: '4px' }}
+								onClick={() => {
+									setCurrentKey(item.key);
+								}}
+							>
+								<span style={{ fontWeight: 600, fontSize: '15px' }}>{item.title}</span>
+								<span style={{ fontSize: '12px', color: '#888' }}>{item.desc}</span>
+							</li>
+						))}
+					</ul>);
 				}
 
 				return (<div style={{ border: '1px solid #ddd', borderRadius: '8px', padding: '20px', background: '#fff' }}>

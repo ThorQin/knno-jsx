@@ -4,6 +4,7 @@ import { NS, ns } from './namespace.js';
 import { popTracking, pushTracking } from './signal.js';
 import type { BaseElement, ChildType, JSXClass, JSXFunction, ObjectProps } from './types.js';
 import {
+	appendAll,
 	isComponentClass,
 	isHTMLElementClass,
 	isMathMLElementClass,
@@ -91,5 +92,11 @@ function jx<T extends HTMLElement>(
 export { jx as jsxs, jx as jsx, jx as jsxDEV };
 
 export function Fragment(props: { children?: ChildType | ChildType[] }) {
-	return props.children ?? [];
+	const ctx = getContext();
+	if (!ctx) {
+		noWindowFound();
+	}
+	const fragment = ctx.document.createDocumentFragment();
+	appendAll(fragment, props.children);
+	return fragment;
 }

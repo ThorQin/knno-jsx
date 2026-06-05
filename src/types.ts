@@ -4,6 +4,7 @@ import type { Properties as CSSProperties } from 'csstype';
 // import { _isReactiveList } from './array-signal.js';
 import type { Component } from './component.js';
 import type { JSXElementEventMap, JSXGlobalEventHandlersEventMap } from './event-map.js';
+
 type CSSObj = CSSProperties | CSSStyleDeclaration;
 export type CSSStyle = CSSObj | Record<keyof CSSObj, () => CSSObj[keyof CSSObj]>;
 export type EventMap = JSXElementEventMap & JSXGlobalEventHandlersEventMap;
