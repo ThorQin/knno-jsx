@@ -1,6 +1,6 @@
 {
 	"name": "@knno/jsx",
-	"version": "2.0.2",
+	"version": "2.1.0",
 	"description": "A lightweight fine-grained reactive JSX runtime — no virtual DOM",
 	"type": "module",
 	"main": "./dist/node/cjs/index.cjs",
