@@ -2,11 +2,10 @@ node_modules
 .DS_Store
 /dist
 package-lock.json
-/demo/**/dist
+/*/**/dist
 /test
 .npmrc
 .playwright-cli
-benchmark/dist
 scripts/results
 .clinerules
 .marscode

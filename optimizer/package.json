@@ -1,0 +1,58 @@
+{
+	"name": "@knno/jsx-optimizer",
+	"version": "2.1.0",
+	"description": "Compile-time optimizer for @knno/jsx — template cloning and precise DOM bindings",
+	"type": "module",
+	"main": "./dist/index.cjs",
+	"module": "./dist/index.js",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js",
+			"require": "./dist/index.cjs"
+		},
+		"./vite": {
+			"types": "./vite.d.ts",
+			"import": "./dist/vite.js",
+			"require": "./dist/vite.cjs"
+		},
+		"./rollup": {
+			"types": "./rollup.d.ts",
+			"import": "./dist/rollup.js",
+			"require": "./dist/rollup.cjs"
+		},
+		"./esbuild": {
+			"types": "./esbuild.d.ts",
+			"import": "./dist/esbuild.js",
+			"require": "./dist/esbuild.cjs"
+		}
+	},
+	"sideEffects": false,
+	"engines": {
+		"node": ">=20.9.0"
+	},
+	"files": [
+		"dist",
+		"README.md"
+	],
+	"scripts": {
+		"build": "tsup",
+		"test": "vitest run",
+		"test:watch": "vitest"
+	},
+	"dependencies": {
+		"@babel/generator": "^7.27",
+		"@babel/parser": "^7.27",
+		"@babel/template": "^7.27",
+		"@babel/traverse": "^7.27",
+		"@babel/types": "^7.27"
+	},
+	"devDependencies": {
+		"@types/babel__generator": "^7.27.0",
+		"@types/babel__traverse": "^7.28.0",
+		"@types/node": "^25.6.0",
+		"tsup": "^8.5.1",
+		"typescript": "6.0.2",
+		"vitest": "^4.1.7"
+	}
+}

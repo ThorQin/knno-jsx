@@ -16,6 +16,7 @@
 		"@knno/jsx": "link:.."
 	},
 	"devDependencies": {
+		"@knno/jsx-optimizer": "link:../optimizer",
 		"vite": "^8.0.13"
 	}
 }

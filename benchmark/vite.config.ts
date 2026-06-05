@@ -1,8 +1,12 @@
 import { resolve } from 'path';
 import { defineConfig } from 'vite';
+import { optimizer } from '@knno/jsx-optimizer/vite';
 
 export default defineConfig({
 	root: '.',
+	plugins: [
+		optimizer(),
+	],
 	build: {
 		outDir: 'dist',
 		rollupOptions: {

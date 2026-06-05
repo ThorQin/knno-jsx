@@ -19,6 +19,23 @@
 - **Full TypeScript** — Complete type definitions for HTML, SVG, and MathML elements
 - **Tiny Bundle** — ~4.9 KB minify & gzipped
 
+## 🚀 Compile-Time Optimizer (Optional)
+
+For production builds, use `@knno/jsx-optimizer` to get a **~15% performance boost** — matching vanillajs and SolidJS in benchmarks.
+
+```bash
+npm install -D @knno/jsx-optimizer
+```
+
+```ts
+// vite.config.ts
+import { optimizer } from '@knno/jsx-optimizer/vite';
+
+export default { plugins: [optimizer()] };
+```
+
+The optimizer replaces runtime `createElement` + `jsxGen` prop dispatch with compile-time template cloning and precise DOM bindings. See [@knno/jsx-optimizer](https://www.npmjs.com/package/@knno/jsx-optimizer) for Rollup/esbuild/tsup plugins.
+
 ## Installation
 
 ```bash
