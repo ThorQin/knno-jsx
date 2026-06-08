@@ -16,7 +16,7 @@ export function SignalText(_props: BaseProps) {
 			<p>Hello, {name}!</p>
 			<input
 				type="text"
-				value={name}
+				prop:value={name}
 				onInput={(e) => setName((e.target as HTMLInputElement).value)}
 			/>
 

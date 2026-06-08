@@ -147,6 +147,17 @@ setSelected(newId, { key: [oldId, newId] }); // triggers 2 keys, not all
 <button onClick={() => setCount(count.value + 1)}>+1</button>
 ```
 
+### Form Properties (`prop:` prefix)
+
+```tsx
+// DOM properties that aren't HTML attributes need prop: prefix
+<input prop:value={text} />           // sets element.value directly
+<input prop:checked={isChecked} />    // sets element.checked directly
+<div prop:innerHTML={html} />         // sets element.innerHTML directly
+```
+
+> ⚠️ `value={text}` uses `setAttribute` (won't update input display). Use `prop:value={text}` for reactive input binding.
+
 ### Ref (direct DOM access)
 
 ```tsx

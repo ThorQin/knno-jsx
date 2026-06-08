@@ -196,6 +196,21 @@ return (
 
 Same rules as other reactive attributes: pass getter directly or wrap in arrow function.
 
+## `prop:` prefix
+
+Regular attributes use `setAttribute` (converts to string). For DOM properties that need direct assignment, use `prop:` prefix:
+
+```tsx
+<input prop:value={text} />          // element.value = text
+<input prop:checked={true} />        // element.checked = true
+<div prop:innerHTML={html} />        // element.innerHTML = html
+```
+
+When to use `prop:`:
+- Form element values (`value`, `checked`, `selected`)
+- `innerHTML` / `textContent`
+- Any DOM property that doesn't work correctly as an HTML attribute
+
 ## Component Props
 
 ### Are function component props reactive?

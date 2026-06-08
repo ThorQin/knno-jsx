@@ -15,7 +15,7 @@ export function SignalAttribute(_props: BaseProps) {
 			<br />
 			<input
 				type="text"
-				value={href}
+				prop:value={href}
 				onInput={(e) => setHref((e.target as HTMLInputElement).value)}
 			/>
 
@@ -24,7 +24,7 @@ export function SignalAttribute(_props: BaseProps) {
 			<br />
 			<input
 				type="text"
-				value={title}
+				prop:value={title}
 				onInput={(e) => setTitle((e.target as HTMLInputElement).value)}
 			/>
 

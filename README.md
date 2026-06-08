@@ -255,7 +255,7 @@ class Button extends Component<ButtonProps> {
   render() {
     return (
       <button
-        class={() => `btn btn-${this.props.variant ?? 'primary'}`}
+        class={`btn btn-${this.props.variant ?? 'primary'}`}
         onClick={() => this.call('onAction')}
       >
         {this.props.children}
@@ -417,7 +417,7 @@ function UserList() {
 
 ## Server-Side Rendering
 
-### With linkedom (recommended)
+### With linkedom
 
 ```tsx
 import { parseHTML } from 'linkedom';
@@ -531,10 +531,20 @@ const html = '<strong>Bold text</strong>';
 
 <div>{unsafe(html)}</div>
 // or
-<div innerHTML={html} />
+<div prop:innerHTML={html} />
 ```
 
 > ⚠️ **Warning**: Using `unsafe` with user input can lead to XSS vulnerabilities.
+
+### `prop:` prefix
+
+The `prop:` prefix sets a DOM property directly on the element, bypassing `setAttribute`. This is needed for properties that aren't HTML attributes:
+
+```tsx
+<input prop:value={val} />           // sets element.value directly
+<input prop:checked={isChecked} />   // sets element.checked directly
+<div prop:innerHTML={html} />        // sets element.innerHTML directly
+```
 
 ## Rendering
 
@@ -582,8 +592,8 @@ function App() {
 
       <div style={{ display: 'flex', gap: '8px', marginBottom: '16px' }}>
         <input
-          value={() => input()}
-          onInput={(e) => setInput((e.target as HTMLInputElement).value)}
+          prop:value={input}
+          onInput={function (e) { setInput(this.value) }}
           onKeyDown={(e) => e.key === 'Enter' && addTodo()}
           placeholder="Add a todo..."
           style={{ flex: 1 }}

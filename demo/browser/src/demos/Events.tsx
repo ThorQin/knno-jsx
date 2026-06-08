@@ -18,7 +18,7 @@ export function Events(_props: BaseProps) {
 			<p>Value: {() => inputVal()}</p>
 			<input
 				type="text"
-				value={inputVal}
+				prop:value={inputVal}
 				onInput={(e) => setInputVal((e.target as HTMLInputElement).value)}
 			/>
 
