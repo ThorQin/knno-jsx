@@ -1,14 +1,14 @@
 /** @vitest-environment jsdom */
 import { describe, expect, test } from 'vitest';
 import { flushExecutionQueue, track } from '../src/signal.js';
-import { arraySignal, each, type ComputedAccessor } from '../src/array-signal.js';
+import { arraySignal, each, type ValueAccessor } from '../src/array-signal.js';
 import { useContext } from '../src/context-node.js';
 import { appendAll } from '../src/utils.js';
 
 const { JSDOM } = require('jsdom');
 const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', { url: 'http://localhost' });
 
-function renderEach<T>(parent: Element, getter: () => T[], renderItem: (item: T, computed: ComputedAccessor) => Node): void {
+function renderEach<T>(parent: Element, getter: () => T[], renderItem: (item: T, value: ValueAccessor) => Node): void {
 	const renderFn = each(getter, renderItem);
 	track(parent, renderFn);
 }
@@ -268,7 +268,7 @@ describe('Integration - signal + arrayEditor + each', () => {
 				const [list, , editor] = arraySignal([{ id: 1, name: 'A' }, { id: 2, name: 'B' }]);
 				const ul = document.createElement('ul');
 
-				renderEach(ul, list, (item, computed) => {
+				renderEach(ul, list, (item, value) => {
 					const li = document.createElement('li');
 					li.textContent = `${item.id}:${item.name}`;
 					return li;
@@ -283,10 +283,10 @@ describe('Integration - signal + arrayEditor + each', () => {
 				}, ['name']);
 				flushExecutionQueue();
 
-				// DOM 结构不变，但数据已更新（computed 内部 track 会处理属性/文本更新）
+				// DOM 结构不变，但数据已更新（value 内部 track 会处理属性/文本更新）
 				expect(ul.children.length).toBe(2);
-				// 注意：此处 li.textContent 仍是旧值，因为 renderEach 没使用 computed()
-				// 实际项目中，开发者会在 JSX 中使用 computed('name', () => item.name)
+				// 注意：此处 li.textContent 仍是旧值，因为 renderEach 没使用 value()
+				// 实际项目中，开发者会在 JSX 中使用 value('name', () => item.name)
 			});
 		});
 
@@ -296,14 +296,14 @@ describe('Integration - signal + arrayEditor + each', () => {
 				const [list, , editor] = arraySignal<Item>([{ id: 1, name: 'A' }, { id: 2, name: 'B' }]);
 				const ul = document.createElement('ul');
 
-				renderEach(ul, list, (item, computed) => {
+				renderEach(ul, list, (item, value) => {
 					const li = document.createElement('li');
-					// 模拟 JSX 行为：computed 返回的函数会自动处理
+					// 模拟 JSX 行为：value 返回的函数会自动处理
 					const idSpan = document.createElement('span');
 					idSpan.textContent = `${item.id}:`;
 					li.appendChild(idSpan);
-					// computed 返回的函数会作为响应式子元素插入
-					appendAll(li, computed('name', () => item.name));
+					// value 返回的函数会作为响应式子元素插入
+					appendAll(li, value('name', () => item.name));
 					return li;
 				});
 
@@ -332,18 +332,18 @@ describe('Integration - signal + arrayEditor + each', () => {
 			});
 		});
 
-		test('computed helper returns a callable function', () => {
-			// 验证 computed 辅助函数返回的函数可以被调用并返回内部值
+		test('value helper returns a callable function', () => {
+			// 验证 value 辅助函数返回的函数可以被调用并返回内部值
 			const mockItem = { val: 1 };
 			const mockGetter = () => [mockItem];
-			const computedHelper: ComputedAccessor = (key, innerGetter) => {
+			const valueHelper: ValueAccessor = (key, innerGetter) => {
 				return () => {
 					mockGetter();
 					return innerGetter();
 				};
 			};
 
-			const fn = computedHelper('val', () => 42);
+			const fn = valueHelper('val', () => 42);
 			expect(fn()).toBe(42);
 		});
 	});

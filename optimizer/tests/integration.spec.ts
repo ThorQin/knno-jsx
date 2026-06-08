@@ -84,7 +84,7 @@ describe('integration', () => {
 				<td class="col-md-1">{row.id}</td>
 				<td class="col-md-4">
 					<a onClick={() => setSelected(row.id)}>
-						{computed("label", () => row.label)}
+						{value("label", () => row.label)}
 					</a>
 				</td>
 				<td class="col-md-1">
@@ -111,9 +111,9 @@ describe('integration', () => {
 		// Should have event listeners
 		expect(code).toContain('addEventListener("click"');
 
-		// Should have appendAll for computed child
+		// Should have appendAll for value child
 		expect(code).toContain('appendAll');
-		expect(code).toContain('computed(');
+		expect(code).toContain('value(');
 
 		// Should have static attributes in template
 		expect(code).toContain('col-md-1');

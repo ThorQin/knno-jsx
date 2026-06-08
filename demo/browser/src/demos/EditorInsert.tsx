@@ -12,7 +12,7 @@ export function EditorInsert(_props: BaseProps) {
 			</p>
 
 			<ul>
-				{each(items, (item, _computed, index) => (
+				{each(items, (item, _value, index) => (
 					<li>
 						{item}
 						<button onClick={() => editor.remove(index())} style={{ marginLeft: '8px', fontSize: '12px' }}>✕</button>

@@ -1,6 +1,6 @@
 {
 	"name": "@knno/jsx-optimizer",
-	"version": "2.1.0",
+	"version": "2.1.1",
 	"description": "Compile-time optimizer for @knno/jsx — template cloning and precise DOM bindings",
 	"type": "module",
 	"main": "./dist/index.cjs",

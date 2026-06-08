@@ -80,7 +80,7 @@ The optimizer replaces JSX with a two-phase execution model:
 // Your source code
 <tr class={() => selected({ key: row.id }) === row.id ? "danger" : ""}>
   <td class="col-md-1">{row.id}</td>
-  <td class="col-md-4"><a onClick={handler}>{computed("label", () => row.label)}</a></td>
+  <td class="col-md-4"><a onClick={handler}>{value("label", () => row.label)}</a></td>
 </tr>
 ```
 
@@ -106,7 +106,7 @@ const _tpl0 = (() => {
   });
   appendAll(td1, row.id);         // Dynamic text
   a1.addEventListener("click", handler); // Event
-  appendAll(a1, computed("label", ...)); // Reactive child
+  appendAll(a1, value("label", ...)); // Reactive child
   return root;
 })();
 ```

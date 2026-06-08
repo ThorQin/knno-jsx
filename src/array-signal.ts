@@ -25,7 +25,7 @@ export type ArrayChangeDescriptor<T> =
 /** 订阅整行的特殊 key，配合 editor.update(index, newRow, true) 使用 */
 const ROW_KEY = Symbol('row');
 
-export type ComputedAccessor = {
+export type ValueAccessor = {
 	/**
 	 * 无参：自动订阅整行（ROW_KEY）
 	 */
@@ -135,7 +135,7 @@ type RowRecord = {
 
 export function each<T>(
 	getter: SignalGetter<T[]>,
-	renderItem: (item: T, computed: ComputedAccessor, index: IndexAccessor) => Node,
+	renderItem: (item: T, value: ValueAccessor, index: IndexAccessor) => Node,
 ): (ctx: RenderCtx) => Node[] {
 	let rid = 0;
 	const rows: RowRecord[] = [];
@@ -144,7 +144,7 @@ export function each<T>(
 	const NOOP_INDEX = () => -1;
 
 	/** 为指定行创建 field 访问器（每行一个闭包，捕获 row） */
-	function createComputedAccessor(row: RowRecord, item: T): ComputedAccessor {
+	function createValueAccessor(row: RowRecord, item: T): ValueAccessor {
 		const accessor = ((key?: string | symbol, innerGetter?: () => any) => {
 			// field() 无参：订阅整行
 			if (key === undefined) {
@@ -159,7 +159,7 @@ export function each<T>(
 				}
 				return innerGetter!();
 			};
-		}) as ComputedAccessor;
+		}) as ValueAccessor;
 		return accessor;
 	}
 
@@ -187,7 +187,7 @@ export function each<T>(
 		// indexAccessor 按需创建：renderItem.length < 3 表示用户没声明第三个参数
 		const indexFn =
 			renderItem.length >= 3 ? createIndexAccessor(row) : (NOOP_INDEX as IndexAccessor);
-		row.node = renderItem(item, createComputedAccessor(row, item), indexFn);
+		row.node = renderItem(item, createValueAccessor(row, item), indexFn);
 
 		// 转移 eachSub.children 中 renderItem 期间新增的子订阅到 row.subs，然后清空
 		// 这样 eachSub.children 始终为空，外层 cleanChildren(eachSub) 永远是 no-op

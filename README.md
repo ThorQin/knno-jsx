@@ -5,14 +5,43 @@
 [![Node.js Version](https://img.shields.io/node/v/@knno/jsx)](https://nodejs.org)
 [![Bundle Size](https://img.shields.io/bundlephobia/minzip/@knno/jsx)](https://bundlephobia.com/package/@knno/jsx)
 
-**A lightweight JSX runtime with fine-grained reactivity — no virtual DOM.**
+**A lightweight JSX runtime with fine-grained reactivity — no virtual DOM, high performance.**
 
-`@knno/jsx` compiles JSX to direct DOM operations and provides a signal-based reactive system for surgical UI updates. Ideal for applications that need precise control over rendering without the overhead of a virtual DOM.
+`@knno/jsx` compiles JSX to direct DOM operations and provides a signal-based reactive system for surgical UI updates. With the optional compile-time optimizer, it achieves near-native rendering speed while keeping JSX syntax natural and intuitive.
+
+## Why @knno/jsx?
+
+Most UI frameworks are either fully declarative (virtual DOM reconciliation) or fully imperative (raw DOM manipulation). `@knno/jsx` supports both paradigms simultaneously — reactive rendering and direct DOM manipulation coexist without conflict.
+
+- **`ref` gives you the raw `HTMLElement`** — no proxy, no wrapper, pass it directly to D3/Monaco/Mapbox or any DOM library
+- **`getter.value` reads without tracking** — safe in event handlers, `requestAnimationFrame`, and other imperative contexts
+- **`skipUpdateDOM` opts out of framework DOM management** — subscribe to signal changes but control the DOM yourself (ideal for Canvas/WebGL)
+- **No virtual DOM** — the framework never re-renders a subtree, so your direct DOM changes are never overwritten
+
+Use reactive rendering for the easy parts (forms, lists, navigation), direct DOM for the hard parts (Canvas charts, drag animations, large table cell editing), and mix freely:
+
+```tsx
+const [data, setData] = signal(chartData);
+
+render(() => {
+  const canvas = <canvas width={800} height={600} />;
+
+  // Reactive subscription, but DOM managed manually
+  track(canvas as HTMLCanvasElement, ctx => {
+    ctx.skipUpdateDOM = true;
+    drawChart(canvas as HTMLCanvasElement, data());
+    return [canvas];
+  });
+
+  return canvas;
+});
+```
 
 ## Features
 
 - **No Virtual DOM** — JSX compiles directly to `document.createElement` calls
 - **Fine-Grained Reactivity** — Signal-based system updates only what changes
+- **Hybrid-Friendly** — Reactive rendering and direct DOM manipulation coexist without conflict
 - **Array Optimization** — Incremental list updates without re-rendering unchanged items
 - **Multiple Component Models** — Class components, function components, and WebComponents
 - **SSR Support** — Works with jsdom and linkedom for server-side rendering
@@ -21,7 +50,7 @@
 
 ## 🚀 Compile-Time Optimizer (Optional)
 
-For production builds, use `@knno/jsx-optimizer` to get a **~15% performance boost** — matching vanillajs and SolidJS in benchmarks.
+For production builds, use `@knno/jsx-optimizer` to get a **~15% performance boost**.
 
 ```bash
 npm install -D @knno/jsx-optimizer
@@ -83,7 +112,7 @@ function Counter() {
 
   return (
     <div>
-      <p>Count: {() => count()}</p>
+      <p>Count: {count}</p>
       <button onClick={() => setCount(count() + 1)}>Increment</button>
     </div>
   );
@@ -129,6 +158,13 @@ const [count, setCount] = signal(0);
 
 // CSS classes
 <div class={() => count() > 5 ? 'highlight' : ''} />
+```
+
+For simple cases where you just read a signal, you can pass the getter directly — `count` is already a function:
+
+```tsx
+<span>{count}</span>          // equivalent to {() => count()}
+<input value={count} />      // same
 ```
 
 ### Keyed Subscriptions
@@ -210,32 +246,29 @@ render(() => (
 ```tsx
 import { render, Component, ObjectProps } from '@knno/jsx';
 
-type TimerProps = ObjectProps<Timer> & {
-  interval?: number;
+type ButtonProps = ObjectProps<Button> & {
+  variant?: 'primary' | 'secondary';
+  onAction?: (this: Button) => void;
 };
 
-class Timer extends Component<TimerProps> {
-  private seconds = 0;
-  private timerId?: number;
-
+class Button extends Component<ButtonProps> {
   render() {
-    const interval = this.props.interval ?? 1000;
-
-    this.timerId = window.setInterval(() => {
-      this.seconds++;
-      this.update();
-    }, interval);
-
     return (
-      <div>
-        <p>Elapsed: {this.seconds}s</p>
-        <button onClick={() => clearInterval(this.timerId)}>Stop</button>
-      </div>
+      <button
+        class={() => `btn btn-${this.props.variant ?? 'primary'}`}
+        onClick={() => this.call('onAction')}
+      >
+        {this.props.children}
+      </button>
     );
   }
 }
 
-render(() => <Timer interval={1000} ref={(t) => console.log(t)} />);
+render(() => (
+  <Button variant="primary" onAction={() => console.log('clicked')}>
+    Click me
+  </Button>
+));
 ```
 
 ### WebComponents
@@ -323,7 +356,7 @@ function TodoList() {
       <button onClick={addItem}>Add</button>
 
       <ul>
-        {each(items, (item, _computed, index) => (
+        {each(items, (item, _value, index) => (
           <li>
             {item}
             <button onClick={() => removeItem(index())}>✕</button>
@@ -370,10 +403,10 @@ function UserList() {
 
   return (
     <ul>
-      {each(users, (user, computed, index) => (
+      {each(users, (user, value, index) => (
         <li>
-          <span>{computed('name', () => user.name)}</span>
-          <span>{computed('age', () => user.age)}</span>
+          <span>{value('name', () => user.name)}</span>
+          <span>{value('age', () => user.age)}</span>
           <button onClick={() => updateAge(index())}>Birthday +1</button>
         </li>
       ))}
@@ -424,10 +457,10 @@ const html = dom.serialize();
 
 ## Namespaces
 
-Handle SVG and MathML tag conflicts using namespace prefixes or the `useNS` helper:
+Handle SVG and MathML tag conflicts using namespace prefixes or the `NS` helper:
 
 ```tsx
-import { render, useNS } from '@knno/jsx';
+import { render, NS } from '@knno/jsx';
 
 // Namespace prefix
 render(() => (
@@ -437,14 +470,14 @@ render(() => (
   </svg>
 ));
 
-// useNS helper
+// NS helper — NS.svg(), NS.math(), NS.html()
 render(() =>
-  useNS('svg', () => (
+  NS.svg(() => (
     <svg>
       <title>My SVG</title>
       <circle cx="50" cy="50" r="40" fill="red" />
     </svg>
-  ))
+  )),
 );
 ```
 
@@ -574,7 +607,7 @@ function App() {
       </div>
 
       <ul>
-        {each(todos, (item, _computed, index) => (
+        {each(todos, (item, _value, index) => (
           <li style={{ display: 'flex', justifyContent: 'space-between', padding: '8px 0' }}>
             <span>{item}</span>
             <button onClick={() => editor.remove(index())}>✕</button>
@@ -599,7 +632,6 @@ render(() => <App />, '#app');
 | Function | Description |
 |----------|-------------|
 | `signal(initial)` | Create a reactive `[getter, setter]` tuple |
-| `signal(initial, editorFactory)` | Create a signal with custom editor methods |
 | `effect(fn)` | Run side effects when dependencies change |
 | `track(owner, fn)` | Create a manual subscription |
 | `render(fn, target?)` | Render JSX to the DOM, returns destroy function |
@@ -633,7 +665,10 @@ render(() => <App />, '#app');
 |----------|-------------|
 | `cls(...args)` | Merge CSS class names (supports strings, arrays, objects, conditionals) |
 | `unsafe(html)` | Create a DocumentFragment from raw HTML |
-| `useNS(namespace, fn)` | Run JSX in a specific namespace |
+| `NS.svg(fn)` | Render JSX in SVG namespace (equivalent: `NS.math`, `NS.html`) |
+| `NS.HTML` | HTML namespace URI constant |
+| `NS.SVG` | SVG namespace URI constant |
+| `NS.MATH` | MathML namespace URI constant |
 
 ## TypeScript Support
 

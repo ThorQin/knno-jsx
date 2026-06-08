@@ -24,7 +24,7 @@ const navItems: NavItem[] = [
 	{ key: 'ref', title: 'Ref Callback', desc: 'Element and component refs', component: Demos.Ref },
 	{ key: 'unsafe-html', title: 'Unsafe HTML', desc: 'innerHTML via unsafe() helper', component: Demos.UnsafeHtml },
 	{ key: 'cls', title: 'cls Utility', desc: 'Conditional class name joining', component: Demos.Cls },
-	{ key: 'computed-field', title: 'computed() Field', desc: 'Field-level subscriptions', component: Demos.ComputedField },
+	{ key: 'value-field', title: 'value() Field', desc: 'Field-level subscriptions', component: Demos.ValueField },
 	{ key: 'editor-insert', title: 'editor.insert()', desc: 'Insert operations', component: Demos.EditorInsert },
 	{ key: 'keyed-sub', title: 'Keyed Subscription', desc: 'O(1) keyed subscription lookup', component: Demos.KeyedSubscription },
 	{ key: 'getter-value', title: 'getter.value', desc: 'Side-effect-free reads', component: Demos.GetterValue },
