@@ -50,6 +50,8 @@ export type Subscription = {
 	keys?: KeyType[];
 	/** 过滤函数，用于过滤订阅 —— 不通过 filter 检查的变更不入执行队列 */
 	filter?: (changed: ChangeDescriptor) => boolean;
+	/** 订阅层级，用于 flushExecutionQueue 按层级从低到高排序 */
+	level?: number;
 };
 
 function subscribe(owner: Element | null, fn: (ctx?: RenderCtx) => unknown): Subscription {
@@ -61,6 +63,7 @@ function subscribe(owner: Element | null, fn: (ctx?: RenderCtx) => unknown): Sub
 		children: null as unknown as Set<Subscription>,
 		_domNodes: [],
 		cleanup: undefined,
+		level: executionStack.length,
 	};
 }
 
@@ -375,7 +378,9 @@ function isAncestorOf(ancestor: Subscription, child: Subscription): boolean {
 
 export function flushExecutionQueue(): void {
 	scheduled = false;
-	for (const [sub, changes] of pendingQueue.entries()) {
+	// 按层级从低到高排序，确保父级订阅先于子级订阅执行
+	const entries = [...pendingQueue.entries()].sort((a, b) => (a[0].level ?? 0) - (b[0].level ?? 0));
+	for (const [sub, changes] of entries) {
 		for (const changed of changes) {
 			try {
 				executeSubscription(sub, changed);

@@ -286,7 +286,7 @@ describe('Integration - signal + arrayEditor + each', () => {
 				// DOM 结构不变，但数据已更新（value 内部 track 会处理属性/文本更新）
 				expect(ul.children.length).toBe(2);
 				// 注意：此处 li.textContent 仍是旧值，因为 renderEach 没使用 value()
-				// 实际项目中，开发者会在 JSX 中使用 value('name', () => item.name)
+				// 实际项目中，开发者会在 JSX 中使用 value('name', (row) => row.name)
 			});
 		});
 
@@ -303,7 +303,7 @@ describe('Integration - signal + arrayEditor + each', () => {
 					idSpan.textContent = `${item.id}:`;
 					li.appendChild(idSpan);
 					// value 返回的函数会作为响应式子元素插入
-					appendAll(li, value('name', () => item.name));
+					appendAll(li, () => value('name', (row) => row.name));
 					return li;
 				});
 

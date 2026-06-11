@@ -181,10 +181,10 @@ const [items, setItems, editor] = arraySignal<{ id: number; name: string }>([]);
 <ul>
   {each(items, (item, value, index) => (
     <li>
-      {/* value('field', () => expr) subscribes to field-level changes */}
-      {/* First arg is field key (string/symbol), second is value getter */}
-      {/* Only works inside each() callback — not available outside */}
-      {value('name', () => item.name)}
+      {/* value() 无参：订阅整行，返回当前行数据（从数据数组实时读取） */}
+      {() => value()}
+      {/* value('name', row => row.name)：订阅特定字段，返回字段值 */}
+      {() => value('name', (row) => row.name)}
       <button onClick={() => editor.remove(index())}>✕</button>
     </li>
   ))}
@@ -204,11 +204,11 @@ editor.update([{ index, mutator, key }]);     // batch update (different mutator
 
 ```tsx
 // Key matches field name — common but not required
-value('name', () => item.name)
+{() => value('name', (row) => row.name)}
 editor.update(index, (row) => { row.name = 'x'; }, ['name'])
 
 // Key is arbitrary — also valid
-value('displayName', () => item.user.name)
+{() => value('displayName', (row) => row.user.name)}
 editor.update(index, (row) => { row.user.name = 'x'; }, ['displayName'])
 ```
 

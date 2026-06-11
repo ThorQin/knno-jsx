@@ -85,7 +85,7 @@ Keys must be `string | number`. No special naming constraints. Multiple signals 
 
 ## `each()` and `value()`
 
-### What does `value('name', () => item.name)` do?
+### What does `value('name', (row) => row.name)` do?
 
 `value` is a per-row accessor created by `each()`. It registers a **field-level subscription**:
 
@@ -93,7 +93,7 @@ Keys must be `string | number`. No special naming constraints. Multiple signals 
 each(items, (item, value) => (
   <li>
     {/* Subscribe to 'name' field — only re-executes when editor.update mutates 'name' */}
-    {value('name', () => item.name)}
+    {() => value('name', (row) => row.name)}
   </li>
 ))
 ```
@@ -118,8 +118,8 @@ Field keys are arbitrary labels — no dot-path semantics. Use whatever key your
 
 ```tsx
 // Both are valid — key is just a label
-value('user', () => item.user.name)
-value('displayName', () => item.user.name)
+{() => value('user', (row) => row.user.name)}
+{() => value('displayName', (row) => row.user.name)}
 editor.update(index, (row) => { row.user.name = 'x'; }, ['displayName'])
 ```
 

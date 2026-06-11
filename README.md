@@ -405,8 +405,8 @@ function UserList() {
     <ul>
       {each(users, (user, value, index) => (
         <li>
-          <span>{value('name', () => user.name)}</span>
-          <span>{value('age', () => user.age)}</span>
+          <span>{() => value('name', (row) => row.name)}</span>
+          <span>{() => value('age', (row) => row.age)}</span>
           <button onClick={() => updateAge(index())}>Birthday +1</button>
         </li>
       ))}

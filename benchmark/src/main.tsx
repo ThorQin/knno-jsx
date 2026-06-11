@@ -73,7 +73,7 @@ render(() => {
 							return selected({ key: row.id }) === row.id ? "danger" : "";
 						}}>
 							<td class="col-md-1">{row.id}</td>
-							<td class="col-md-4"><a onClick={() => setSelected(row.id, { key: [selected.value, row.id] })}>{value("label", () => row.label)}</a></td>
+							<td class="col-md-4"><a onClick={() => setSelected(row.id, { key: [selected.value, row.id] })}>{() => value("label", () => row.label)}</a></td>
 							<td class="col-md-1"><a onClick={() => deleteRow(row.id)}><span class="glyphicon glyphicon-remove" aria-hidden="true" /></a></td>
 							<td class="col-md-6" />
 						</tr>);
