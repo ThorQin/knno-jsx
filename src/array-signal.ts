@@ -15,52 +15,95 @@ import {
 
 export type ArrayChangeDescriptor<T> =
 	| { type: 'replace' }
-	| { type: 'push'; items: T[] }
-	| { type: 'pop'; count: number }
 	| { type: 'insert'; index: number; items: T[] }
 	| { type: 'remove'; index: number; count: number }
 	| { type: 'update'; index: number; item: T }
 	| { type: 'setField'; changes: { index: number; field: string | symbol | (string | symbol)[] }[] }
 	| { type: 'move'; from: number; to: number; count: number };
 
-/** 订阅整行的特殊 key，配合 editor.update(index, newRow, true) 使用 */
+/** Symbol for subscribing to the entire row. Used internally by update(index, value, { partial: true }). */
 const ROW_KEY = Symbol('row');
 
-export type ValueAccessor = {
+export type ValueAccessor<R> = {
 	/**
-	 * 无参：订阅整行，返回当前行数据
+	 * Subscribe to the entire row. Returns the current row data.
+	 * Equivalent to value(ROW_KEY, row => row).
 	 */
-	(): unknown;
+	(): R;
 	/**
-	 * 指定字段：getter 接收当前行数据，返回字段值
+	 * Subscribe to a specific field. The getter receives the current row data and returns the field value.
+	 * Only triggers the subscribed field's subscriptions when the field changes.
+	 * @param key Field key, must match the key used in editor.update(i, mutator, key)
+	 * @param getter Receives current row data, returns the field value to display
 	 */
-	<T>(key: string | symbol, getter: (row: T) => any): any;
+	<V>(key: string | symbol, getter: (row: R) => V): V;
 };
 
+/** A per-row mutation descriptor for batch updates */
 export type SetFieldUpdate<T> = {
+	/** Row index to mutate */
 	index: number;
+	/** Mutation function, receives the current row data, mutate in-place */
 	mutator: (row: T) => void;
-	key: string | string[];
+	/** Field name(s), must match the key used in value(key, getter) */
+	field: string | string[];
 };
 
 export type ArrayEditor<T> = {
-	/** 追加元素到数组末尾 */
+	/**
+	 * Append elements to the end of the array
+	 * @param items Elements to append
+	 */
 	push(...items: T[]): void;
-	/** 从末尾弹出元素 */
+	/**
+	 * Pop elements from the end of the array
+	 * @param count Number of elements to pop, defaults to 1
+	 */
 	pop(count?: number): void;
-	/** 在指定位置插入元素 */
+	/**
+	 * Insert elements at the specified position
+	 * @param index Insertion position
+	 * @param items Elements to insert
+	 */
 	insert(index: number, ...items: T[]): void;
-	/** 从指定位置删除元素 */
+	/**
+	 * Remove elements starting from the specified index
+	 * @param index Start index
+	 * @param count Number of elements to remove, defaults to 1
+	 */
 	remove(index: number, count?: number): void;
-	/** 移动元素（单个或多个） */
+	/**
+	 * Move element(s) to a new position
+	 * @param from Source start index (before removal)
+	 * @param to Target index after source elements are removed (consistent with splice semantics)
+	 * @param count Number of elements to move, defaults to 1
+	 */
 	move(from: number, to: number, count?: number): void;
-	/** 整行替换 */
-	update(index: number, value: T, custom?: boolean): void;
-	/** 局部修改 */
-	update(index: number, mutator: (row: T) => void, opt: string | string[]): void;
-	/** 批量局部修改（相同 mutator） */
-	update(indices: number[], mutator: (row: T) => void, opt: string | string[]): void;
-	/** 批量局部修改（不同 mutator） */
+	/**
+	 * Replace an entire row with new data. Destroys old subscriptions and rebuilds the DOM.
+	 * @param index Row index
+	 * @param value New row data
+	 * @param partial If true, skip DOM rebuild and only refresh field subscriptions
+	 */
+	update(index: number, value: T, partial?: boolean): void;
+	/**
+	 * Mutate specific fields of a single row in-place, triggering only the corresponding field subscriptions
+	 * @param index Row index
+	 * @param mutator Mutation function, receives the current row data, mutate in-place
+	 * @param field Field name, must match the key used in value(key, getter)
+	 */
+	update(index: number, mutator: (row: T) => void, field: string | string[]): void;
+	/**
+	 * Batch-update multiple rows with the same mutator, triggering the same field subscriptions
+	 * @param indices Array of row indices
+	 * @param mutator Mutation function, called once per row
+	 * @param field Field name, must match the key used in value(key, getter)
+	 */
+	update(indices: number[], mutator: (row: T) => void, field: string | string[]): void;
+	/**
+	 * Batch-update multiple rows with different mutators, each triggering their own field subscriptions
+	 * @param updates Array of per-row mutation descriptors
+	 */
 	update(updates: SetFieldUpdate<T>[]): void;
 };
 
@@ -88,14 +131,11 @@ export function arraySignal<T>(initialValue: T[], keyFn?: (item: T) => string | 
 
 	const editor: ArrayEditor<T> = {
 		push(...items: T[]) {
-			const arr = getter.value;
-			arr.push(...items);
-			setter(arr, { changed: { type: 'push', items }, force: true });
+			editor.insert(getter.value.length, ...items);
 		},
 		pop(count = 1) {
-			const arr = getter.value;
-			arr.splice(-count);
-			setter(arr, { changed: { type: 'pop', count }, force: true });
+			const len = getter.value.length;
+			if (len > 0) editor.remove(Math.max(0, len - count), count);
 		},
 		insert(index: number, ...items: T[]) {
 			const arr = getter.value;
@@ -118,55 +158,42 @@ export function arraySignal<T>(initialValue: T[], keyFn?: (item: T) => string | 
 		update(
 			indexOrUpdates: number | number[] | SetFieldUpdate<T>[],
 			value?: T | ((row: T) => void),
-			opt?: string | string[] | boolean,
+			partialOrField?: boolean | string | string[],
 		) {
 			const arr = getter.value;
 			if (typeof value !== 'function') {
 				// 整行替换（indexOrUpdates 必须是 number，value 必须是 T）
-				arr[indexOrUpdates as number] = value as T;
-				if (opt === true) {
-					setter(arr, {
-						changed: {
-							type: 'setField',
-							changes: [{ index: indexOrUpdates as number, field: ROW_KEY }],
-						},
-						force: true,
-					});
-				} else {
-					setter(arr, {
-						changed: { type: 'update', index: indexOrUpdates as number, item: value as T },
-						force: true,
-					});
-				}
-			} else if (typeof indexOrUpdates === 'number') {
-				// 单行局部修改
-				(value as (row: T) => void)(arr[indexOrUpdates] as T);
-				const field = typeof opt === 'string' ? opt : (opt as string[]);
+				const idx = indexOrUpdates as number;
+				arr[idx] = value as T;
 				setter(arr, {
-					changed: { type: 'setField', changes: [{ index: indexOrUpdates, field }] },
-					force: true,
-				});
-			} else if (Array.isArray(indexOrUpdates) && typeof indexOrUpdates[0] === 'number') {
-				// 批量局部修改（相同 mutator）
-				const indices = indexOrUpdates as number[];
-				const field = typeof opt === 'string' ? opt : (opt as string[]);
-				for (const i of indices) {
-					(value as (row: T) => void)(arr[i] as T);
-				}
-				setter(arr, {
-					changed: { type: 'setField', changes: indices.map((i) => ({ index: i, field })) },
+					changed: partialOrField
+						? { type: 'setField', changes: [{ index: idx, field: ROW_KEY }] }
+						: { type: 'update', index: idx, item: value as T },
 					force: true,
 				});
 			} else {
-				// 批量局部修改（不同 mutator）
-				const updates = indexOrUpdates as SetFieldUpdate<T>[];
-				for (const u of updates) {
-					u.mutator(arr[u.index] as T);
-				}
+				// 局部修改：归一化为 patches 数组
+				const patches =
+					typeof indexOrUpdates === 'number'
+						? [
+								{
+									index: indexOrUpdates,
+									mutator: value as (row: T) => void,
+									field: partialOrField as string | string[],
+								},
+							]
+						: typeof (indexOrUpdates as number[])[0] === 'number'
+							? (indexOrUpdates as number[]).map((i) => ({
+									index: i,
+									mutator: value as (row: T) => void,
+									field: partialOrField as string | string[],
+								}))
+							: (indexOrUpdates as SetFieldUpdate<T>[]);
+				for (const p of patches) p.mutator(arr[p.index] as T);
 				setter(arr, {
 					changed: {
 						type: 'setField',
-						changes: updates.map((u) => ({ index: u.index, field: u.key })),
+						changes: patches.map((p) => ({ index: p.index, field: p.field })),
 					},
 					force: true,
 				});
@@ -186,25 +213,25 @@ type RowRecord = {
 	rid: number;
 	subs: Set<Subscription>;
 	fieldSubs: Map<string | symbol, Subscription>;
-	/** 当前在 rows 数组中的索引，由 each 维护 */
+	/** Current index in the rows array, maintained by each */
 	index: number;
-	/** renderItem 返回函数（reactive 表达式），数据变化时需要整行重建 */
+	/** renderItem returned a function (reactive expression). Row needs full rebuild on data change. */
 	isReactive: boolean;
 };
 
 export function each<T>(
 	getter: SignalGetter<T[]>,
-	renderItem: (item: T, value: ValueAccessor, index: IndexAccessor) => Node,
+	renderItem: (item: T, value: ValueAccessor<T>, index: IndexAccessor) => Node,
 ): (ctx: RenderCtx) => Node[] {
 	let rid = 0;
 	const rows: RowRecord[] = [];
 
-	/** 空 index 函数，当 renderItem 不需要 index 参数时使用 */
+	/** No-op index function, used when renderItem doesn't need the index parameter */
 	const NOOP_INDEX = () => -1;
 
-	/** 为指定行创建 field 访问器（每行一个闭包，捕获 row） */
-	function createValueAccessor(row: RowRecord, item: T, ownerSub: Subscription | undefined): ValueAccessor {
-		const accessor = ((key?: string | symbol, innerGetter?: (row: any) => any) => {
+	/** Create a field accessor for the row (one closure per row, captures row) */
+	function createValueAccessor(row: RowRecord, ownerSub: Subscription | undefined): ValueAccessor<T> {
+		const accessor = ((key?: string | symbol, innerGetter?: (row: T) => any) => {
 			const sub = getCurrentSub();
 			// sub === ownerSub 说明是 {value()} 误用，跳过注册
 			const shouldRegister = sub && sub !== ownerSub;
@@ -222,11 +249,11 @@ export function each<T>(
 				row.subs.add(sub!);
 			}
 			return innerGetter!(getter.value[row.index]);
-		}) as ValueAccessor;
+		}) as ValueAccessor<T>;
 		return accessor;
 	}
 
-	/** 为指定行创建 index 访问器（每行一个闭包，捕获 row） */
+	/** Create an index accessor for the row (one closure per row, captures row) */
 	function createIndexAccessor(row: RowRecord): IndexAccessor {
 		return () => {
 			getter({
@@ -237,7 +264,11 @@ export function each<T>(
 					if (c.type === 'insert' && c.index <= idx) return true;
 					if (c.type === 'remove' && c.index < idx) return true;
 					if (c.type === 'move') {
-						const { from, to, count: moveCount } = c as Extract<ArrayChangeDescriptor<T>, { type: 'move' }>;
+						const {
+							from,
+							to,
+							count: moveCount,
+						} = c as Extract<ArrayChangeDescriptor<T>, { type: 'move' }>;
 						// 被移动的行本身
 						if (idx >= from && idx < from + moveCount) return true;
 						// 位移受影响的行
@@ -256,22 +287,29 @@ export function each<T>(
 		};
 	}
 
-	/** 更新所有行的 index 字段，使其与 rows 数组位置一致 */
+	/** Sync all rows' index field to match their position in the rows array */
 	function updateRowIndices(): void {
 		for (let i = 0; i < rows.length; i++) {
 			rows[i].index = i;
 		}
 	}
 
-	/** 创建一行：renderItem → 转移 eachSub.children → row.subs → 清空 */
+	/** Create a row: renderItem → transfer eachSub.children to row.subs → clear */
 	function createRow(item: T, _ctx: RenderCtx, insertIndex = -1): RowRecord {
-		const row: RowRecord = { node: null!, rid: rid++, subs: new Set(), fieldSubs: new Map(), index: insertIndex, isReactive: false };
+		const row: RowRecord = {
+			node: null!,
+			rid: rid++,
+			subs: new Set(),
+			fieldSubs: new Map(),
+			index: insertIndex,
+			isReactive: false,
+		};
 
 		// indexAccessor 按需创建：renderItem.length < 3 表示用户没声明第三个参数
 		const eachSub = getCurrentSub();
 		const indexFn =
 			renderItem.length >= 3 ? createIndexAccessor(row) : (NOOP_INDEX as IndexAccessor);
-		let node = renderItem(item, createValueAccessor(row, item, eachSub), indexFn);
+		let node = renderItem(item, createValueAccessor(row, eachSub), indexFn);
 
 		// renderItem 返回函数 → reactive 表达式，调用它获取 DOM 元素
 		if (typeof node === 'function') {
@@ -295,7 +333,7 @@ export function each<T>(
 		return row;
 	}
 
-	/** 销毁一行的所有子订阅并移除 DOM 节点 */
+	/** Destroy all subscriptions for a row and remove its DOM node */
 	function destroyRow(row: RowRecord): void {
 		for (const sub of row.subs) {
 			destroySubscription(sub);
@@ -321,30 +359,6 @@ export function each<T>(
 
 		const items = getter();
 		switch ((ctx.changed as ArrayChangeDescriptor<T> | undefined)?.type) {
-			case 'push': {
-				const change = ctx.changed as Extract<ArrayChangeDescriptor<T>, { type: 'push' }>;
-				const owner = ctx.owner!;
-				const frag = owner.ownerDocument.createDocumentFragment();
-				for (let i = 0; i < change.items.length; i++) {
-					const row = createRow(change.items[i], ctx, rows.length + i);
-					rows.push(row);
-					frag.appendChild(row.node);
-				}
-				updateRowIndices();
-				owner.appendChild(frag);
-				break;
-			}
-
-			case 'pop': {
-				const change = ctx.changed as Extract<ArrayChangeDescriptor<T>, { type: 'pop' }>;
-				for (let i = 0; i < change.count; i++) {
-					const row = rows.pop();
-					if (row) destroyRow(row);
-				}
-				updateRowIndices();
-				break;
-			}
-
 			case 'insert': {
 				const change = ctx.changed as Extract<ArrayChangeDescriptor<T>, { type: 'insert' }>;
 				const owner = ctx.owner!;
@@ -494,7 +508,7 @@ export function each<T>(
 
 // ─── Reconcile ───────────────────────────────────────────────────────────────
 
-/** O(n log n) 最长递增子序列，返回 LIS 中元素在原数组中的索引 */
+/** O(n log n) Longest Increasing Subsequence. Returns indices in the original array that form the LIS. */
 function longestIncreasingSubsequence(arr: number[]): number[] {
 	const n = arr.length;
 	if (n === 0) return [];
@@ -504,7 +518,8 @@ function longestIncreasingSubsequence(arr: number[]): number[] {
 
 	for (let i = 0; i < n; i++) {
 		const x = arr[i];
-		let lo = 0, hi = tails.length;
+		let lo = 0,
+			hi = tails.length;
 		while (lo < hi) {
 			const mid = (lo + hi) >> 1;
 			if (tails[mid] < x) lo = mid + 1;
@@ -532,8 +547,9 @@ function longestIncreasingSubsequence(arr: number[]): number[] {
 }
 
 /**
- * 对比新旧数组，生成最小操作序列并执行
- * 使用 LIS 算法识别不需要移动的元素，只对需要移动的元素执行 editor.move
+ * Compare old and new arrays, generate minimal operations and execute them.
+ * Uses LIS (Longest Increasing Subsequence) to identify elements that don't need to move.
+ * Only elements NOT in the LIS are moved via editor.move.
  */
 export function reconcile<T>(
 	oldData: T[],
@@ -555,10 +571,14 @@ export function reconcile<T>(
 	for (const index of toDelete) editor.remove(index);
 
 	// 2. 构建删除后 surviving items 的 key → 当前索引映射
+	//    同时维护 idxToKey 数组用于 editor.move 后的增量更新
 	const currentArr = getter.value;
 	const currentKeyIdx = new Map<string | number, number>();
+	const idxToKey: (string | number)[] = [];
 	for (let i = 0; i < currentArr.length; i++) {
-		currentKeyIdx.set(keyFn(currentArr[i]), i);
+		const key = keyFn(currentArr[i]);
+		currentKeyIdx.set(key, i);
+		idxToKey.push(key);
 	}
 
 	// 3. 为新数组中的每个 surviving item，获取其当前索引
@@ -569,7 +589,7 @@ export function reconcile<T>(
 	}
 
 	// 4. 计算 surviving items 的 LIS（按当前索引的递增子序列）
-	const existingCurrent = newToCurrent.filter(i => i !== -1);
+	const existingCurrent = newToCurrent.filter((i) => i !== -1);
 	const lisPositions = longestIncreasingSubsequence(existingCurrent);
 	const lisSet = new Set(lisPositions);
 
@@ -579,18 +599,28 @@ export function reconcile<T>(
 		if (newToCurrent[i] === -1) {
 			// 新项，插入
 			editor.insert(i, newData[i]);
+			// 更新 idxToKey 和 currentKeyIdx：在 i 处插入新 key
+			const newKey = keyFn(newData[i]);
+			idxToKey.splice(i, 0, newKey);
+			// 插入位置及之后的 key 索引 +1
+			for (let j = i + 1; j < idxToKey.length; j++) {
+				currentKeyIdx.set(idxToKey[j], j);
+			}
+			currentKeyIdx.set(newKey, i);
 		} else {
 			// 已有项
 			if (!lisSet.has(existingIdx)) {
 				// 不在 LIS 中，需要移动
-				const arr = getter.value;
 				const key = keyFn(newData[i]);
-				let curPos = -1;
-				for (let j = i; j < arr.length; j++) {
-					if (keyFn(arr[j]) === key) { curPos = j; break; }
-				}
-				if (curPos !== -1 && curPos !== i) {
+				const curPos = currentKeyIdx.get(key)!;
+				if (curPos !== i) {
 					editor.move(curPos, i);
+					// 先同步 idxToKey，再重算 range 内所有索引
+					idxToKey.splice(curPos, 1);
+					idxToKey.splice(i, 0, key);
+					for (let j = Math.min(curPos, i); j <= Math.max(curPos, i); j++) {
+						currentKeyIdx.set(idxToKey[j], j);
+					}
 				}
 			}
 			existingIdx++;

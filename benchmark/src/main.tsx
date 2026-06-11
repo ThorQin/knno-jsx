@@ -34,11 +34,9 @@ render(() => {
 	};
 	const clear = () => setData([]);
 	const swapRows = () => {
-		const list = data();
-		if (list.length > 998) {
-			const a = list[1], b = list[998];
-			editor.update(1, b);
-			editor.update(998, a);
+		if (data.value.length > 998) {
+			editor.move(998, 1);
+			editor.move(2, 998);
 		}
 	};
 	const deleteRow = (id: number) => {

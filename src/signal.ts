@@ -4,32 +4,59 @@ import { isIterable, isNode } from './utils.js';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
+/** Generic type for change descriptors. Framework internals use this to describe what changed. */
 export type ChangeDescriptor = unknown;
+/** Key type used for keyed subscriptions (O(1) lookup by key) */
 export type KeyType = string | number;
 
+/** Options for SignalSetter. Controls whether and how subscriptions are triggered. */
 export type SignalSetterOptions = {
+	/** Change descriptor passed to subscribers (e.g. { type: 'update', index, item }) */
 	changed?: ChangeDescriptor;
+	/** Force trigger even if the value hasn't changed (same reference). Default: false */
 	force?: boolean;
 } & (
 	| { key?: undefined; trigger?: 'all' | 'nonKeyed' }
 	| { key: KeyType | (KeyType | undefined | null)[]; trigger?: 'all' | 'keyed' }
 );
 
+/** Options for SignalGetter. Controls how the subscription is linked to the signal. */
 export type GetterOptions =
 	| { key: KeyType | KeyType[] }
 	| { filter: (changed: ChangeDescriptor) => boolean };
 
+/**
+ * Signal getter function. When called, it reads the current value and optionally creates a subscription.
+ * @param options Subscribe with a keyed filter, or provide a custom filter function.
+ *   - `{ key }`: Keyed subscription — only triggered when the setter specifies this key.
+ *   - `{ filter }`: Custom filter — only triggered when the filter passes.
+ *   - `undefined`: Standard broadcast subscription.
+ */
 export type SignalGetter<T = any> = {
 	(options?: GetterOptions): T;
-	/** 无副作用获取当前值，不创建订阅 */
+	/** Read the current value without creating a subscription (side-effect-free) */
 	readonly value: T;
 };
+/**
+ * Signal setter function. Updates the value and triggers subscriptions.
+ * @param value New value
+ * @param options
+ *   - `changed`: Change descriptor passed to subscribers.
+ *   - `force`: If true, trigger even if the value hasn't changed (same reference).
+ *   - `key`: Only trigger keyed subscriptions matching this key.
+ *   - `trigger`: Control which subscriptions fire ('all', 'keyed', 'nonKeyed').
+ */
 export type SignalSetter<T = any> = (value: T, options?: SignalSetterOptions) => void;
+/** A reactive signal: [getter, setter]. Created via signal(). */
 export type Signal<T = any> = [SignalGetter<T>, SignalSetter<T>];
 
+/** Context passed to subscription functions during execution */
 export type RenderCtx = {
+	/** The change that triggered this execution, or undefined for full re-evaluation */
 	changed: ChangeDescriptor | undefined;
+	/** The DOM element that owns this subscription's rendered output */
 	owner: Element | null;
+	/** Set to true in fn() to skip the framework's automatic DOM update */
 	skipUpdateDOM: boolean;
 };
 
@@ -42,15 +69,15 @@ export type Subscription = {
 	parent: Subscription | null;
 	children: Set<Subscription>;
 	_domNodes: Node[];
-	/** effect fn 返回的清理函数，destroy 时需要调用 */
+	/** Cleanup function returned by effect(). Called when this subscription is destroyed. */
 	cleanup: (() => void) | undefined;
-	/** 标记订阅是否自己管理 DOM 结构 */
+	/** If true, this subscription manages its own DOM structure. cleanChildren/skipUpdateDOM logic is skipped. */
 	skipUpdateDOM?: boolean;
-	/** keyed 订阅的 key 列表 */
+	/** Key(s) for keyed subscriptions, registered via getter({ key }) */
 	keys?: KeyType[];
-	/** 过滤函数，用于过滤订阅 —— 不通过 filter 检查的变更不入执行队列 */
+	/** Filter function: changes that don't pass the filter won't be queued for execution */
 	filter?: (changed: ChangeDescriptor) => boolean;
-	/** 订阅层级，用于 flushExecutionQueue 按层级从低到高排序 */
+	/** Subscription level (executionStack.length at creation time). Used to order execution: parents before children. */
 	level?: number;
 };
 
@@ -67,7 +94,7 @@ function subscribe(owner: Element | null, fn: (ctx?: RenderCtx) => unknown): Sub
 	};
 }
 
-/** 确保 sub.children 已初始化，叶子订阅不会分配 Set */
+/** Ensure sub.children is initialized. Leaf subscriptions don't allocate a Set. */
 function ensureChildren(sub: Subscription): Set<Subscription> {
 	if (!sub.children) sub.children = new Set();
 	return sub.children;
@@ -75,33 +102,32 @@ function ensureChildren(sub: Subscription): Set<Subscription> {
 
 // ─── Global Stacks ───────────────────────────────────────────────────────────
 
-/** 订阅函数执行栈：栈顶即当前正在创建/执行的订阅对象 */
+/** Execution stack: the top is the currently executing/creating subscription */
 const executionStack: Subscription[] = [];
 
 // ─── Global Maps ─────────────────────────────────────────────────────────────
 
 /**
- * 以信号 getter 为键，值是该信号触发的订阅对象集合池
- * WeakMap 使得信号被 GC 后条目自动清除
+ * Maps a signal getter to all its non-keyed subscriptions.
+ * Uses WeakMap so entries are auto-cleaned when the signal is GC'd.
  */
 const subscriptionMap: WeakMap<SignalGetter, Set<Subscription>> = new WeakMap();
 
 /**
- * 以信号 getter 为键，值是按 key 分组的订阅对象集合池
- * 用于 keyed 订阅，实现 O(1) 查找
+ * Maps a signal getter to key→subscriptions maps for O(1) keyed subscription lookup.
  */
 const keyedSubscriptionMap: WeakMap<SignalGetter, Map<KeyType, Set<Subscription>>> = new WeakMap();
 
 // ─── Root Subscription Collection ─────────────────────────────────────────────
 
 /**
- * 根订阅收集器：render() 执行期间收集所有 parent === null 的订阅。
- * 使用栈结构支持嵌套 render() 调用。
+ * Root subscription collector: collects all parent===null subscriptions during render() execution.
+ * Uses a stack to support nested render() calls.
  */
 const rootSubStack: (Set<Subscription> | null)[] = [];
 let rootSubCollector: Set<Subscription> | null = null;
 
-/** 开始收集根订阅，返回收集集合 */
+/** Start collecting root subscriptions. Returns the collector set. */
 export function startRootCollection(): Set<Subscription> {
 	const collector = new Set<Subscription>();
 	rootSubStack.push(rootSubCollector);
@@ -109,14 +135,14 @@ export function startRootCollection(): Set<Subscription> {
 	return collector;
 }
 
-/** 停止收集根订阅，恢复前一个收集器 */
+/** Stop collecting root subscriptions and restore the previous collector. */
 export function stopRootCollection(): void {
 	rootSubCollector = rootSubStack.pop() ?? null;
 }
 
 /**
- * 销毁一组根订阅：递归清理子订阅、断开信号关联、执行 cleanup、从执行队列移除。
- * 用于 render() 返回的 destroy 闭包。
+ * Destroy a set of root subscriptions: recursively clean children, disconnect signal bindings, run cleanup, and remove from the execution queue.
+ * Used by the destroy closure returned from render().
  */
 export function destroySubscriptions(rootSubs: Iterable<Subscription>): void {
 	for (const sub of rootSubs) {
@@ -136,12 +162,14 @@ export function destroySubscriptions(rootSubs: Iterable<Subscription>): void {
 
 // ─── Stack Helpers ───────────────────────────────────────────────────────────
 
+/** Push a subscription onto the execution stack. Used when manually re-executing a subscription. */
 export function pushTracking(sub: Subscription | null): void {
 	if (sub !== null) {
 		executionStack.push(sub);
 	}
 }
 
+/** Pop the current subscription from the execution stack. */
 export function popTracking(): void {
 	if (executionStack.length > 0) {
 		executionStack.pop();
@@ -150,7 +178,7 @@ export function popTracking(): void {
 
 // ─── Collection Helpers ──────────────────────────────────────────────────────
 
-/** 确保 WeakMap<K, Set<V>> 中的 Set 存在并添加值，返回该 Set */
+/** Ensure the Set in WeakMap<K, Set<V>> exists, add the value, and return the Set */
 function ensureSet<K extends object, V>(map: WeakMap<K, Set<V>>, key: K, value: V): Set<V> {
 	let set = map.get(key);
 	if (!set) {
@@ -161,7 +189,7 @@ function ensureSet<K extends object, V>(map: WeakMap<K, Set<V>>, key: K, value: 
 	return set;
 }
 
-/** 确保 WeakMap<K1, Map<K2, Set<V>>> 中的 Map 和 Set 存在并添加值，返回该 Set */
+/** Ensure the Map and Set in WeakMap<K1, Map<K2, Set<V>>> exist, add the value, and return the Set */
 function ensureMapSet<K1 extends object, K2, V>(
 	map: WeakMap<K1, Map<K2, Set<V>>>,
 	externalKey: K1,
@@ -182,7 +210,7 @@ function ensureMapSet<K1 extends object, K2, V>(
 	return set;
 }
 
-/** 建立当前订阅与执行栈中父订阅的父子关系 */
+/** Link the current subscription to its parent in the execution stack */
 export function linkParent(sub: Subscription): void {
 	const parentSub = executionStack[executionStack.length - 2];
 	if (parentSub && sub.parent === null) {
@@ -191,7 +219,7 @@ export function linkParent(sub: Subscription): void {
 	}
 }
 
-/** 触发 WeakMap<K, Set<Subscription>> 中的所有订阅 */
+/** Trigger all subscriptions in a WeakMap<K, Set<Subscription>> */
 function triggerSubs<K extends object>(
 	map: WeakMap<K, Set<Subscription>>,
 	key: K,
@@ -205,7 +233,7 @@ function triggerSubs<K extends object>(
 	}
 }
 
-/** 触发 WeakMap<K1, Map<K2, Set<Subscription>>> 中指定 key 的订阅 */
+/** Trigger subscriptions for a specific key in a WeakMap<K1, Map<K2, Set<Subscription>>> */
 function triggerKeyedSubs<K1 extends object, K2>(
 	map: WeakMap<K1, Map<K2, Set<Subscription>>>,
 	externalKey: K1,
@@ -223,7 +251,7 @@ function triggerKeyedSubs<K1 extends object, K2>(
 	}
 }
 
-/** 触发 WeakMap<K1, Map<K2, Set<Subscription>>> 中所有 key 的订阅 */
+/** Trigger all keyed subscriptions in a WeakMap<K1, Map<K2, Set<Subscription>>> */
 function triggerAllKeyedSubs<K1 extends object, K2>(
 	map: WeakMap<K1, Map<K2, Set<Subscription>>>,
 	externalKey: K1,
@@ -241,6 +269,12 @@ function triggerAllKeyedSubs<K1 extends object, K2>(
 
 // ─── Signal ──────────────────────────────────────────────────────────────────
 
+/**
+ * Create a reactive signal: a [getter, setter] pair.
+ * The getter reads the current value and optionally creates a subscription.
+ * The setter updates the value and triggers all affected subscriptions.
+ * @param initialValue Initial value
+ */
 export function signal<T>(initialValue: T): Signal<T> {
 	let value = initialValue;
 
@@ -376,6 +410,7 @@ function isAncestorOf(ancestor: Subscription, child: Subscription): boolean {
 	return false;
 }
 
+/** Flush all pending subscription executions. Sorted by level (parents before children). */
 export function flushExecutionQueue(): void {
 	scheduled = false;
 	// 按层级从低到高排序，确保父级订阅先于子级订阅执行
@@ -437,8 +472,8 @@ function executeSubscription(sub: Subscription, changed?: ChangeDescriptor): voi
 }
 
 /**
- * 清理单个订阅的信号关联（subscriptionMap、keyedSubscriptionMap）。
- * 注意：清理 keyedSubscriptionMap 需要在 signals.clear() 之前调用。
+ * Clean up a subscription's signal bindings (subscriptionMap, keyedSubscriptionMap).
+ * Note: keyedSubscriptionMap must be cleaned before signals.clear().
  */
 function cleanupSubscription(sub: Subscription): void {
 	// 清理 keyedSubscriptionMap 关联（需要在 signals.clear() 之前）
@@ -472,10 +507,16 @@ function cleanupSubscription(sub: Subscription): void {
 	sub.filter = undefined;
 }
 
+/** Get the currently executing subscription from the top of the execution stack */
 export function getCurrentSub(): Subscription | undefined {
 	return executionStack[executionStack.length - 1];
 }
 
+/**
+ * Recursively clean all children of a subscription:
+ * disconnect signal bindings, clear children sets, remove from pending queue.
+ * Leaves parent subscriptions intact — only children are destroyed.
+ */
 export function cleanChildren(sub: Subscription): void {
 	if (!sub.children) return;
 	for (const child of sub.children) {
@@ -488,7 +529,7 @@ export function cleanChildren(sub: Subscription): void {
 }
 
 /**
- * 销毁单个订阅：清理子订阅、断开信号关联、执行 cleanup、从执行队列移除。
+ * Destroy a single subscription: clean children, disconnect signal bindings, run cleanup, remove from execution queue.
  */
 export function destroySubscription(sub: Subscription): void {
 	cleanChildren(sub);
@@ -509,6 +550,10 @@ export function destroySubscription(sub: Subscription): void {
 
 // ─── DOM Update ──────────────────────────────────────────────────────────────
 
+/**
+ * Update the DOM nodes owned by a subscription.
+ * Handles text node fast path, null→comment anchors, single/multiple node replacement.
+ */
 export function updateDOM(sub: Subscription, value: unknown): void {
 	const ctx = getContext();
 	if (!ctx) return;
@@ -617,7 +662,14 @@ function valueToNodes(value: unknown, ctx: ReturnType<typeof getContext>): Node[
 	return [ctx.document.createTextNode(String(value))];
 }
 
-// ─── Internal: 创建并初始化订阅 ──────────────────────────────────────────────
+// ─── Internal: Create and Initialize Subscription ────────────────────────────────
+/**
+ * Create and execute a subscription bound to a DOM element.
+ * Used internally by JSX runtime to handle reactive expressions (function children/attributes).
+ * @param owner The DOM element that owns this subscription
+ * @param fn The reactive function to execute
+ * @returns [subscription, first result, skipUpdateDOM]
+ */
 export function track(
 	owner: Element,
 	fn: (ctx?: RenderCtx) => unknown,
@@ -647,6 +699,11 @@ export function track(
 
 // ─── effect ──────────────────────────────────────────────────────────────────
 
+/**
+ * Create an effect: a subscription that re-runs when its dependencies change.
+ * If fn returns a function, it's treated as a cleanup function (called before re-run or on destroy).
+ * @param fn The side-effect function. Can return a cleanup function.
+ */
 export function effect<T>(fn: () => T | (() => void)): void {
 	const sub = subscribe(null, () => {
 		if (sub.cleanup) {
@@ -671,14 +728,20 @@ export function effect<T>(fn: () => T | (() => void)): void {
 
 // ─── Debug API ───────────────────────────────────────────────────────────────
 
+/** Get the number of pending subscription executions (for debugging) */
 export function getPendingCount(): number {
 	return pendingQueue.size;
 }
 
+/** Check if a microtask flush is scheduled (for debugging) */
 export function isScheduled(): boolean {
 	return scheduled;
 }
 
+/**
+ * Get a human-readable tree of a subscription and its children (for debugging).
+ * @param sub Root subscription to inspect
+ */
 export function getSubscriptionTree(sub: Subscription): object {
 	return {
 		owner: sub.owner?.tagName,

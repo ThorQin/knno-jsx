@@ -378,7 +378,7 @@ function TodoList() {
 | `editor.remove(index, count)` | Remove at position | `remove` |
 | `editor.update(index, item)` | Replace item at index | `replaceWith` |
 | `editor.update(index, mutator, fields)` | Mutate fields in place | Targeted update |
-| `editor.update(index, item, true)` | Custom update, triggers whole-row subscription | Targeted update |
+| `editor.update(index, item, true)` | Replace item but keep DOM, skip rebuild (`partial: true`) | Targeted refresh |
 
 ### Field-Level Updates
 

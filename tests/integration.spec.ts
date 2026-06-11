@@ -8,7 +8,7 @@ import { appendAll } from '../src/utils.js';
 const { JSDOM } = require('jsdom');
 const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', { url: 'http://localhost' });
 
-function renderEach<T>(parent: Element, getter: () => T[], renderItem: (item: T, value: ValueAccessor) => Node): void {
+function renderEach<T>(parent: Element, getter: () => T[], renderItem: (item: T, value: ValueAccessor<T>) => Node): void {
 	const renderFn = each(getter, renderItem);
 	track(parent, renderFn);
 }
@@ -336,7 +336,7 @@ describe('Integration - signal + arrayEditor + each', () => {
 			// 验证 value 辅助函数返回的函数可以被调用并返回内部值
 			const mockItem = { val: 1 };
 			const mockGetter = () => [mockItem];
-			const valueHelper: ValueAccessor = (key, innerGetter) => {
+			const valueHelper: ValueAccessor<any> = (key, innerGetter) => {
 				return () => {
 					mockGetter();
 					return innerGetter();

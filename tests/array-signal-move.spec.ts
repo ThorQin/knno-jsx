@@ -251,9 +251,17 @@ describe('reconcile', () => {
 			setData([{ id: 3, name: 'c' }, { id: 1, name: 'a' }, { id: 2, name: 'b' }]);
 			flushExecutionQueue();
 
-			// 验证节点顺序正确（当前实现会重建节点，而非移动）
+			// 验证节点顺序正确
 			expect(parent.children.length).toBe(3);
 			expect(Array.from(parent.children).map(c => c.textContent)).toEqual(['c', 'a', 'b']);
+
+			// 验证节点引用被保留（移动而非重建）
+			// id:3 的节点（原来在索引2）应该被移动到索引0
+			// id:1 的节点（原来在索引0）应该被移动到索引1
+			// id:2 的节点（原来在索引1）应该被移动到索引2
+			expect(parent.children[0]).toBe(originalNodes[2]); // id:3
+			expect(parent.children[1]).toBe(originalNodes[0]); // id:1
+			expect(parent.children[2]).toBe(originalNodes[1]); // id:2
 		});
 	});
 
