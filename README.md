@@ -46,7 +46,7 @@ render(() => {
 - **Multiple Component Models** — Class components, function components, and WebComponents
 - **SSR Support** — Works with jsdom and linkedom for server-side rendering
 - **Full TypeScript** — Complete type definitions for HTML, SVG, and MathML elements
-- **Tiny Bundle** — ~4.9 KB minify & gzipped
+- **Tiny Bundle** — ~5.7 KB minify & gzipped
 
 ## 🚀 Compile-Time Optimizer (Optional)
 
@@ -379,6 +379,69 @@ function TodoList() {
 | `editor.update(index, item)` | Replace item at index | `replaceWith` |
 | `editor.update(index, mutator, fields)` | Mutate fields in place | Targeted update |
 | `editor.update(index, item, true)` | Replace item but keep DOM, skip rebuild (`partial: true`) | Targeted refresh |
+
+### Direct Array Replacement & Reconciliation
+
+`arraySignal` returns a `[getter, setter, editor]` tuple. The setter (`setData`) accepts a new array and efficiently reconciles it with the current state:
+
+```tsx
+const [items, setItems, editor] = arraySignal<T>(initialData, keyFn);
+//                          ^setter    ^optional key function
+
+// Replace entire array — framework figures out what changed
+setItems(newArray);
+```
+
+When a `keyFn` is provided, the setter uses **reconciliation** behind the scenes — it diffs the old and new arrays, identifies inserts/deletions/moves using a Longest Increasing Subsequence (LIS) algorithm, and applies minimal DOM operations:
+
+```tsx
+// Without keyFn: full replace (destroy all, create all)
+const [items, setItems] = arraySignal<User>([]);
+
+// With keyFn: smart reconciliation (diff + minimal moves)
+const [items, setItems] = arraySignal<User>([], (user) => user.id);
+
+setItems([item3, item1, item2]);
+// → reconciliation detects only item3 moved, rest stays
+// → no unnecessary DOM operations
+```
+
+```tsx
+// Example: full data reload
+const [users, setUsers, editor] = arraySignal<User>([], (u) => u.id);
+
+function UserTable() {
+  return (
+    <table>
+      <tbody>
+        {each(users, (user, value, index) => (
+          <tr>
+            <td>{() => value('name', (r) => r.name)}</td>
+            <td>{() => value('age', (r) => r.age)}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  );
+}
+
+// Editor: fine-grained updates
+editor.update(0, (u) => { u.name = 'Alice (edited)' }, 'name');
+
+// Setter: full reconciliation (e.g., after API response)
+setUsers(fetchUsers());
+```
+
+**When to use which:**
+
+| | `editor.*` | `setData(newArray)` |
+|---|---|---|
+| Add/remove a few items | ✅ `push`/`remove` | |
+| Swap rows | ✅ `move` | |
+| Edit specific fields | ✅ `update` | |
+| Full data reload from API | | ✅ reconciliation |
+| Undo/redo (snapshot restore) | | ✅ reconciliation |
+| No key function (simple arrays) | ✅ any | ✅ full replace |
 
 ### Field-Level Updates
 
