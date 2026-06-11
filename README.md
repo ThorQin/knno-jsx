@@ -386,7 +386,7 @@ function TodoList() {
 
 ```tsx
 const [items, setItems, editor] = arraySignal<T>(initialData, keyFn);
-//                          ^setter    ^optional key function
+//            ^setter                                         ^optional key function
 
 // Replace entire array — framework figures out what changed
 setItems(newArray);
