@@ -68,6 +68,46 @@ describe('edge cases', () => {
 		expect(code).toContain('>Title<');
 	});
 
+	it('text after dynamic child: falls back to runtime (position preservation)', () => {
+		// Static text after a dynamic expression would appear in wrong DOM position
+		// with template + appendAll. Must fall back to runtime.
+		const result = transform(
+			'<a>Label: {() => value("label", () => row.label)} (click to edit)</a>',
+			'test.tsx',
+		);
+		expect(result).not.toBeNull();
+		// Falls back to jsx() — no template, no appendAll
+		expect(result!.code).toContain('jsx(');
+	});
+
+	it('element after dynamic child: falls back to runtime', () => {
+		const result = transform(
+			'<div>{dynamic}<span>after</span></div>',
+			'test.tsx',
+		);
+		expect(result).not.toBeNull();
+		expect(result!.code).toContain('jsx(');
+	});
+
+	it('static text then dynamic at end: still optimizable', () => {
+		const result = transform(
+			'<span>hello {name}</span>',
+			'test.tsx',
+		);
+		expect(result).not.toBeNull();
+		// Optimizable — dynamic at end, no content after
+		expect(result!.code).toContain('appendAll');
+	});
+
+	it('consecutive dynamic then static: falls back', () => {
+		const result = transform(
+			'<span>{a}{b}tail</span>',
+			'test.tsx',
+		);
+		expect(result).not.toBeNull();
+		expect(result!.code).toContain('jsx(');
+	});
+
 	// ─── 4. Components as children ─────────────────────────────────────
 
 	it('components as children: parent falls back to jsx()', () => {
@@ -179,14 +219,15 @@ describe('edge cases', () => {
 
 	// ─── 11. Namespaced elements ───────────────────────────────────────
 
-	it('svg namespaced: optimizable template', () => {
+	it('svg namespaced: falls back to runtime (template can\'t create SVG via innerHTML)', () => {
 		const result = transform(
 			'<svg:svg width="100" height="100"><svg:circle cx="50" cy="50" r="40" /></svg:svg>',
 			'test.tsx',
 		);
 		expect(result).not.toBeNull();
-		const templates = getTemplates(result!.code);
-		expect(templates.length).toBe(1);
+		// Falls back to runtime jsx() which uses createElementNS
+		expect(result!.code).toContain('jsx("svg:svg"');
+		expect(result!.code).not.toContain('document.createElement("template")');
 	});
 
 	// ─── 12. Boolean attributes ────────────────────────────────────────
@@ -199,6 +240,29 @@ describe('edge cases', () => {
 		expect(result).not.toBeNull();
 		expect(result!.code).toContain('checked');
 		expect(result!.code).toContain('disabled');
+	});
+
+	it('boolean false: omitted from template (not \"false\" string)', () => {
+		const result = transform(
+			'<button disabled={false} hidden={false}>click</button>',
+			'test.tsx',
+		);
+		expect(result).not.toBeNull();
+		// Template should NOT contain 'disabled' at all (false → removeAttribute)
+		expect(result!.code).not.toContain('disabled');
+		expect(result!.code).not.toContain('hidden');
+	});
+
+	it('boolean true: inlined as bare attr name (not \"true\" string)', () => {
+		const result = transform(
+			'<button disabled={true}>click</button>',
+			'test.tsx',
+		);
+		expect(result).not.toBeNull();
+		// Template should contain just 'disabled' (HTML boolean attr convention)
+		expect(result!.code).not.toContain('disabled="');
+		// Only the HTML template contains 'disabled', and it's bare (no ="...")
+		expect(result!.code).toMatch(/disabled[^=]/);
 	});
 
 	// ─── 13. Empty / special ───────────────────────────────────────────
@@ -241,5 +305,136 @@ describe('edge cases', () => {
 		expect(result).not.toBeNull();
 		expect(result!.code).toContain('.value = ');
 		expect(result!.code).toContain('.checked = ');
+	});
+
+	// ─── 15. Template literal in attribute ────────────────────────────
+
+	it('template literal class: uses direct .className assignment (better than setAttr)', () => {
+		const result = transform(
+			'<div class={`card ${variant}`}>content</div>',
+			'test.tsx',
+		);
+		expect(result).not.toBeNull();
+		// Template literal as class → creates class binding with direct .className =
+		expect(result!.code).toContain('.className =');
+	});
+
+	// ─── 16. Whitespace-only content ───────────────────────────────────
+
+	it('html entities: decoded in template', () => {
+		const result = transform(
+			'<span>&amp; &lt; &gt;</span>',
+			'test.tsx',
+		);
+		expect(result).not.toBeNull();
+		// HTML entities should be preserved as-is in the template innerHTML
+		expect(result!.code).toContain('&amp;');
+	});
+
+	// ─── 17. Mixed dynamic/static children — additional cases ──────────
+
+	it('dynamic then static element: falls back', () => {
+		const result = transform(
+			'<div>{expr}<span>after</span></div>',
+			'test.tsx',
+		);
+		expect(result).not.toBeNull();
+		expect(result!.code).toContain('jsx(');
+	});
+
+	it('two dynamics then text: falls back (text after all dynamics)', () => {
+		const result = transform(
+			'<div>{a}{b}tail</div>',
+			'test.tsx',
+		);
+		expect(result).not.toBeNull();
+		expect(result!.code).toContain('jsx(');
+	});
+
+	it('text then single dynamic at end: optimizable', () => {
+		const result = transform(
+			'<span>hello {name}</span>',
+			'test.tsx',
+		);
+		expect(result).not.toBeNull();
+		expect(result!.code).toContain('appendAll');
+		expect(result!.code).not.toContain('jsx(');
+	});
+
+	it('only dynamics (no static): optimizable', () => {
+		const result = transform(
+			'<span>{a}{b}{c}</span>',
+			'test.tsx',
+		);
+		expect(result).not.toBeNull();
+		expect(result!.code).toContain('appendAll');
+		expect(result!.code).not.toContain('jsx(');
+	});
+
+	it('inline numeric between dynamics: falls back (text after dynamic)', () => {
+		const result = transform(
+			'<span>{a}{42}{b}</span>',
+			'test.tsx',
+		);
+		expect(result).not.toBeNull();
+		expect(result!.code).toContain('jsx(');
+	});
+
+	// ─── 18. Boolean attr function value ───────────────────────────────
+
+	it('boolean attr with arrow function value: becomes binding', () => {
+		const result = transform(
+			'<button disabled={() => isDisabled()}>click</button>',
+			'test.tsx',
+		);
+		expect(result).not.toBeNull();
+		// Arrow function → track binding, not inlined
+		expect(result!.code).toContain('track');
+		expect(result!.code).not.toContain('disabled=\\"');
+	});
+
+	// ─── 19. dangerouslySetInnerHTML / innerHTML ───────────────────────
+
+	it('prop:innerHTML is a direct property binding', () => {
+		const result = transform(
+			'<div prop:innerHTML={html}></div>',
+			'test.tsx',
+		);
+		expect(result).not.toBeNull();
+		expect(result!.code).toContain('.innerHTML = ');
+	});
+
+	// ─── 20. UTF-8 characters ─────────────────────────────────────────
+
+	it('UTF-8 text and attributes preserved', () => {
+		const result = transform(
+			'<span title="中文">hello 世界</span>',
+			'test.tsx',
+		);
+		expect(result).not.toBeNull();
+		expect(result!.code).toContain('中文');
+		expect(result!.code).toContain('世界');
+	});
+
+	// ─── 21. attr value null should be omitted ─────────────────────────
+
+	it('attr value {null} omitted from template', () => {
+		const result = transform(
+			'<div title={null}>text</div>',
+			'test.tsx',
+		);
+		expect(result).not.toBeNull();
+		// title should NOT appear in template
+		expect(result!.code).not.toContain('title=');
+	});
+
+	it('attr value {undefined} becomes non-function binding', () => {
+		const result = transform(
+			'<div title={undefined}>text</div>',
+			'test.tsx',
+		);
+		expect(result).not.toBeNull();
+		// undefined → not a function, not static → setAttr binding
+		expect(result!.code).toContain('setAttr');
 	});
 });

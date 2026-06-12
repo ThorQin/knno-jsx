@@ -182,8 +182,12 @@ function collectFragmentChildren(children: readonly (bTypes.JSXElement | bTypes.
 }
 
 function jsxNameToString(name: bTypes.JSXIdentifier | bTypes.JSXMemberExpression | bTypes.JSXNamespacedName): string {
-	if (bt.isJSXIdentifier(name)) return name.name;
-	if (bt.isJSXNamespacedName(name)) return `${name.namespace.name}:${name.name.name}`;
+	if (bt.isJSXIdentifier(name)) {
+		const ch = name.name[0];
+		if (ch >= 'A' && ch <= 'Z') return name.name; // uppercase = component → identifier
+		return JSON.stringify(name.name); // lowercase = HTML tag → quoted string
+	}
+	if (bt.isJSXNamespacedName(name)) return JSON.stringify(`${name.namespace.name}:${name.name.name}`);
 	if (bt.isJSXMemberExpression(name)) return `${jsxNameToString(name.object)}.${name.property.name}`;
 	return '';
 }

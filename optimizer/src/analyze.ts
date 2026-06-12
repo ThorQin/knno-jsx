@@ -193,8 +193,15 @@ function processElement(
 			const expr = attr.value.expression;
 			if (bt.isArrowFunctionExpression(expr) || bt.isFunctionExpression(expr)) {
 				ctx.bindings.push({ type: 'attr', nodeVar: varName, attr: name, expr });
-			} else if (isStaticExpr(expr)) {
-				staticAttrs.push(`${name}="${escapeAttr(evalStatic(expr))}"`);
+			} else if (bt.isBooleanLiteral(expr)) {
+				if (expr.value) staticAttrs.push(name); // true → just the attr name (HTML boolean attr format)
+				// false → skip entirely (runtime: removeAttribute)
+			} else if (bt.isNullLiteral(expr)) {
+				// null → skip (runtime: removeAttribute)
+			} else if (bt.isStringLiteral(expr)) {
+				staticAttrs.push(`${name}="${escapeAttr(expr.value)}"`);
+			} else if (bt.isNumericLiteral(expr)) {
+				staticAttrs.push(`${name}="${String(expr.value)}"`);
 			} else {
 				ctx.bindings.push({ type: 'attr', nodeVar: varName, attr: name, expr });
 			}
@@ -221,8 +228,14 @@ function handleClassAttr(varName: string, value: t.JSXAttribute['value'], static
 		if (!bt.isExpression(expr)) return;
 		if (bt.isArrowFunctionExpression(expr) || bt.isFunctionExpression(expr)) {
 			ctx.bindings.push({ type: 'class', nodeVar: varName, expr });
-		} else if (isStaticExpr(expr)) {
-			staticAttrs.push(`class="${escapeAttr(evalStatic(expr))}"`);
+		} else if (bt.isBooleanLiteral(expr)) {
+			if (expr.value) staticAttrs.push('class="true"');
+		} else if (bt.isNullLiteral(expr)) {
+			// null → skip
+		} else if (bt.isStringLiteral(expr)) {
+			staticAttrs.push(`class="${escapeAttr(expr.value)}"`);
+		} else if (bt.isNumericLiteral(expr)) {
+			staticAttrs.push(`class="${String(expr.value)}"`);
 		} else {
 			ctx.bindings.push({ type: 'class', nodeVar: varName, expr });
 		}
@@ -237,8 +250,14 @@ function handleStyleAttr(varName: string, value: t.JSXAttribute['value'], static
 		if (!bt.isExpression(expr)) return;
 		if (bt.isArrowFunctionExpression(expr) || bt.isFunctionExpression(expr)) {
 			ctx.bindings.push({ type: 'style', nodeVar: varName, expr });
-		} else if (isStaticExpr(expr)) {
-			staticAttrs.push(`style="${escapeAttr(evalStatic(expr))}"`);
+		} else if (bt.isBooleanLiteral(expr)) {
+			if (expr.value) staticAttrs.push('style="true"');
+		} else if (bt.isNullLiteral(expr)) {
+			// null → skip
+		} else if (bt.isStringLiteral(expr)) {
+			staticAttrs.push(`style="${escapeAttr(expr.value)}"`);
+		} else if (bt.isNumericLiteral(expr)) {
+			staticAttrs.push(`style="${String(expr.value)}"`);
 		} else {
 			ctx.bindings.push({ type: 'attr', nodeVar: varName, attr: 'style', expr });
 		}
@@ -250,10 +269,40 @@ function handleStyleAttr(varName: string, value: t.JSXAttribute['value'], static
 function processChildren(children: t.JSXElement['children'], ctx: Ctx, parentVar: string): string | null {
 	const parts: string[] = [];
 	let elIdx = 0;
+	let seenDynamicAfterContent = false;
+
 	for (const child of children) {
+		// If we already emitted a dynamic child, any subsequent text/element content
+		// would appear in the wrong DOM position (appendAll puts it at the end).
+		if (seenDynamicAfterContent) {
+			if (bt.isJSXText(child) && child.value.trim() !== '') return null;
+			if (bt.isJSXElement(child) || bt.isJSXFragment(child)) return null;
+			if (bt.isJSXExpressionContainer(child)) {
+				const expr = child.expression;
+				// Inline static expression → content in template, would be misplaced
+				if (bt.isStringLiteral(expr) || bt.isNumericLiteral(expr)) return null;
+				// Boolean true/false/null/empty → fine (no-op or no content)
+			}
+		}
+
 		const result = processChild(child, ctx, parentVar, elIdx);
 		if (result === null) return null;
 		parts.push(result);
+
+		// Track whether this child produced a dynamic binding
+		// (returns '' and adds a 'child' binding to ctx)
+		if (result === '' && bt.isJSXExpressionContainer(child)) {
+			const expr = child.expression;
+			if (!bt.isJSXEmptyExpression(expr) &&
+				!bt.isNullLiteral(expr) &&
+				!(bt.isBooleanLiteral(expr) && !expr.value) &&
+				bt.isExpression(expr) &&
+				!bt.isStringLiteral(expr) &&
+				!bt.isNumericLiteral(expr)) {
+				seenDynamicAfterContent = true;
+			}
+		}
+
 		if (bt.isJSXElement(child) || bt.isJSXFragment(child)) elIdx++;
 	}
 	return parts.join('');
@@ -334,7 +383,10 @@ function resolveTagName(name: t.JSXIdentifier | t.JSXNamespacedName | t.JSXMembe
 		if (ch >= 'A' && ch <= 'Z') return null; // uppercase = component
 		return name.name;
 	}
-	if (bt.isJSXNamespacedName(name)) return `${name.namespace.name}:${name.name.name}`;
+	// Namespaced names (svg:circle, math:mi) cannot be correctly created via HTML
+	// template — the browser's HTML parser doesn't understand namespace prefixes.
+	// Fall back to runtime which uses createElementNS.
+	if (bt.isJSXNamespacedName(name)) return null;
 	return null; // JSXMemberExpression — component, not optimizable
 }
 

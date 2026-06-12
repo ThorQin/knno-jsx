@@ -132,4 +132,162 @@ describe('transform', () => {
 		// These should produce no content in the template
 		expect(result!.code).toContain('cloneNode');
 	});
+
+	// ─── Attribute edge cases ────────────────────────────────────────
+
+	it('should skip key attribute (not a DOM attr)', () => {
+		const result = transform('<li key={item.id}>{item.name}</li>', 'test.tsx');
+		expect(result).not.toBeNull();
+		expect(result!.code).not.toContain('key=');
+	});
+
+	it('should handle aria-* static attributes', () => {
+		const result = transform('<button aria-label="Close" aria-hidden="true">X</button>', 'test.tsx');
+		expect(result).not.toBeNull();
+		expect(result!.code).toContain('aria-label=\\"Close\\"');
+		expect(result!.code).toContain('aria-hidden=\\"true\\"');
+	});
+
+	it('should handle data-* static attributes', () => {
+		const result = transform('<div data-id="42" data-type="item">content</div>', 'test.tsx');
+		expect(result).not.toBeNull();
+		expect(result!.code).toContain('data-id=\\"42\\"');
+	});
+
+	it('should handle empty fragment <></>', () => {
+		const result = transform('<></>', 'test.tsx');
+		expect(result).not.toBeNull();
+		expect(result!.code).toContain('document.createElement("template")');
+	});
+
+	it('should handle dynamic attribute with non-function expression', () => {
+		const result = transform('<a href={url}>link</a>', 'test.tsx');
+		expect(result).not.toBeNull();
+		expect(result!.code).toContain('setAttr');
+		expect(result!.code).toContain('url');
+	});
+
+	it('should handle prop:value={null}', () => {
+		const result = transform('<input prop:value={null} />', 'test.tsx');
+		expect(result).not.toBeNull();
+		expect(result!.code).toContain('.value = null');
+	});
+
+	it('should handle children as prop', () => {
+		const result = transform('<div children="text" />', 'test.tsx');
+		expect(result).not.toBeNull();
+		// children prop is ignored, but element still optimized
+		expect(result!.code).toContain('cloneNode');
+	});
+
+	it('should handle JSX comment {/* comment */} as child', () => {
+		const result = transform('<div>{"/* comment */"}text</div>', 'test.tsx');
+		expect(result).not.toBeNull();
+		expect(result!.code).toContain('text');
+	});
+
+	it('should handle multiple self-closing void elements', () => {
+		const result = transform('<div><br /><hr /><br /></div>', 'test.tsx');
+		expect(result).not.toBeNull();
+		const templates = (result!.code.match(/document\.createElement\("template"\)/g) || []).length;
+		expect(templates).toBe(1);
+	});
+
+	it('should handle select multiple attribute (boolean attr without value)', () => {
+		const result = transform('<select multiple><option>a</option></select>', 'test.tsx');
+		expect(result).not.toBeNull();
+		expect(result!.code).toContain('multiple');
+	});
+
+	// ─── Event edge cases ────────────────────────────────────────────
+
+	it('should handle onGotPointerCapture (NOT a capture event, despite suffix)', () => {
+		const result = transform('<div onGotPointerCapture={handler}>text</div>', 'test.tsx');
+		expect(result).not.toBeNull();
+		// Should use addEventListener WITHOUT capture option
+		expect(result!.code).toContain('addEventListener("gotpointercapture"');
+		expect(result!.code).not.toContain('capture: true');
+	});
+
+	it('should handle onLostPointerCapture (NOT a capture event)', () => {
+		const result = transform('<div onLostPointerCapture={handler}>text</div>', 'test.tsx');
+		expect(result).not.toBeNull();
+		expect(result!.code).toContain('addEventListener("lostpointercapture"');
+		expect(result!.code).not.toContain('capture: true');
+	});
+
+	it('should handle onClickCapture (real capture event)', () => {
+		const result = transform('<div onClickCapture={handler}>text</div>', 'test.tsx');
+		expect(result).not.toBeNull();
+		expect(result!.code).toContain('capture: true');
+	});
+
+	// ─── Component fallback ───────────────────────────────────────────
+
+	it('should fallback for member expression component Foo.Bar', () => {
+		const result = transform('<Foo.Bar prop={val} />', 'test.tsx');
+		expect(result).not.toBeNull();
+		expect(result!.code).toContain('jsx(Foo.Bar');
+	});
+
+	it('should fallback for component with children', () => {
+		const result = transform('<MyComp><span>child</span></MyComp>', 'test.tsx');
+		expect(result).not.toBeNull();
+		expect(result!.code).toContain('jsx(');
+		// Inner <span> should be in the fallback output as jsx()
+		expect(result!.code).toContain('jsx("span"');
+	});
+
+	it('should handle conditional && with component', () => {
+		const result = transform('<div>{show && <MyComp />}</div>', 'test.tsx');
+		expect(result).not.toBeNull();
+		expect(result!.code).toContain('appendAll');
+		expect(result!.code).toContain('show &&');
+	});
+
+	// ─── Style edge cases ─────────────────────────────────────────────
+
+	it('should handle style as object literal (non-function): uses setAttr', () => {
+		const result = transform('<div style={{ color: "red" }}>text</div>', 'test.tsx');
+		expect(result).not.toBeNull();
+		// Object literal → setAttr binding (non-reactive, just setAttribute)
+		expect(result!.code).toContain('setAttr');
+		expect(result!.code).toContain('color');
+	});
+
+	it('should handle style={null}', () => {
+		const result = transform('<div style={null}>text</div>', 'test.tsx');
+		expect(result).not.toBeNull();
+		// null → skip, no style in template
+		expect(result!.code).toContain('cloneNode');
+	});
+
+	// ─── Whitespace handling ──────────────────────────────────────────
+
+	it('should preserve whitespace text between elements', () => {
+		const result = transform(
+			'<div>\n  <span>a</span>\n  <span>b</span>\n</div>',
+			'test.tsx',
+		);
+		expect(result).not.toBeNull();
+		// Whitespace should be in template
+		expect(result!.code).toContain('\\n');
+	});
+
+	it('should handle self-closing img with dynamic src', () => {
+		const result = transform('<img src={imageUrl} alt="photo" />', 'test.tsx');
+		expect(result).not.toBeNull();
+		expect(result!.code).toContain('setAttr');
+		expect(result!.code).toContain('src');
+		expect(result!.code).toContain('alt=\\"photo\\"');
+	});
+
+	it('should handle multiple dynamic attributes on same element', () => {
+		const result = transform('<input class={cls()} disabled={isDisabled} />', 'test.tsx');
+		expect(result).not.toBeNull();
+		// Both class and disabled are dynamic bindings
+		expect(result!.code).toContain('.className =');
+		expect(result!.code).toContain('setAttr');
+		expect(result!.code).toContain('disabled');
+	});
 });
