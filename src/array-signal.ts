@@ -230,7 +230,10 @@ export function each<T>(
 	const NOOP_INDEX = () => -1;
 
 	/** Create a field accessor for the row (one closure per row, captures row) */
-	function createValueAccessor(row: RowRecord, ownerSub: Subscription | undefined): ValueAccessor<T> {
+	function createValueAccessor(
+		row: RowRecord,
+		ownerSub: Subscription | undefined,
+	): ValueAccessor<T> {
 		const accessor = ((key?: string | symbol, innerGetter?: (row: T) => any) => {
 			const sub = getCurrentSub();
 			// sub === ownerSub 说明是 {value()} 误用，跳过注册
@@ -559,13 +562,15 @@ export function reconcile<T>(
 	getter: SignalGetter<T[]>,
 	isReactive: boolean,
 ) {
+	const newKeys = newData.map(keyFn);
+	const oldKeys = oldData.map(keyFn);
+
 	// 1. 删除不在新数组中的项（从高到低，避免索引偏移）
-	const newKeySet = new Set<string | number>();
-	for (let i = 0; i < newData.length; i++) newKeySet.add(keyFn(newData[i]));
+	const newKeySet = new Set(newKeys);
 
 	const toDelete: number[] = [];
 	for (let i = 0; i < oldData.length; i++) {
-		if (!newKeySet.has(keyFn(oldData[i]))) toDelete.push(i);
+		if (!newKeySet.has(oldKeys[i])) toDelete.push(i);
 	}
 	toDelete.sort((a, b) => b - a);
 	for (const index of toDelete) editor.remove(index);
@@ -585,7 +590,7 @@ export function reconcile<T>(
 	// newToCurrent[i] = newData[i] 在 currentArr 中的索引，-1 表示新项
 	const newToCurrent: number[] = [];
 	for (let i = 0; i < newData.length; i++) {
-		newToCurrent.push(currentKeyIdx.get(keyFn(newData[i])) ?? -1);
+		newToCurrent.push(currentKeyIdx.get(newKeys[i]) ?? -1);
 	}
 
 	// 4. 计算 surviving items 的 LIS（按当前索引的递增子序列）
@@ -600,24 +605,22 @@ export function reconcile<T>(
 			// 新项，插入
 			editor.insert(i, newData[i]);
 			// 更新 idxToKey 和 currentKeyIdx：在 i 处插入新 key
-			const newKey = keyFn(newData[i]);
-			idxToKey.splice(i, 0, newKey);
+			idxToKey.splice(i, 0, newKeys[i]);
 			// 插入位置及之后的 key 索引 +1
 			for (let j = i + 1; j < idxToKey.length; j++) {
 				currentKeyIdx.set(idxToKey[j], j);
 			}
-			currentKeyIdx.set(newKey, i);
+			currentKeyIdx.set(newKeys[i], i);
 		} else {
 			// 已有项
 			if (!lisSet.has(existingIdx)) {
 				// 不在 LIS 中，需要移动
-				const key = keyFn(newData[i]);
-				const curPos = currentKeyIdx.get(key)!;
+				const curPos = currentKeyIdx.get(newKeys[i])!;
 				if (curPos !== i) {
 					editor.move(curPos, i);
 					// 先同步 idxToKey，再重算 range 内所有索引
 					idxToKey.splice(curPos, 1);
-					idxToKey.splice(i, 0, key);
+					idxToKey.splice(i, 0, newKeys[i]);
 					for (let j = Math.min(curPos, i); j <= Math.max(curPos, i); j++) {
 						currentKeyIdx.set(idxToKey[j], j);
 					}
