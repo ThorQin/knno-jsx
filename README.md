@@ -2,6 +2,7 @@
 
 [![npm version](https://img.shields.io/npm/v/@knno/jsx)](https://www.npmjs.com/package/@knno/jsx)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
+[![CI](https://gitee.com/thor.qin/knno-jsx/badge.svg)](https://gitee.com/thor.qin/knno-jsx/actions)
 [![Bundle Size](https://img.shields.io/bundlephobia/minzip/@knno/jsx)](https://bundlephobia.com/package/@knno/jsx)
 
 A lightweight JSX runtime with fine-grained reactivity — no virtual DOM.
@@ -174,13 +175,15 @@ Return a cleanup function from `ref` — it runs automatically when the element 
 ## Context
 
 ```tsx
-const Theme = context('light');
+const Theme = createContext('light');
 
 // Provider (function form or JSX component form)
 function App() {
   const [theme, setTheme] = signal('dark');
+  // Function form — recommended for reactive values with nesting
   return Theme.provide(theme, () => <Sidebar />);
-  // or <Theme.Provider value={theme}><Sidebar /></Theme.Provider>
+  // JSX form — children must be a render function
+  // return <Theme.Provider value={theme}>{() => <Sidebar />}</Theme.Provider>;
 }
 
 // Consumer
@@ -248,7 +251,7 @@ unsafe('<strong>bold</strong>')                      // DocumentFragment
 | `render(fn, target?)` | `(fn, target?: string \| HTMLElement) => () => void` | `target` is a CSS selector or `HTMLElement`. Returns a destroy function that removes all DOM and subscriptions. |
 | `arraySignal(v, keyFn?)` | `<T>(v: T[], keyFn?: (item: T) => string \| number) => [SignalGetter<T[]>, setter, ArrayEditor<T>]` | `keyFn` enables reconciliation on `setData(newArray)` |
 | `each(getter, renderFn)` | `<T>(getter: SignalGetter<T[]>, renderItem: (item: T, value: ValueAccessor<T>, index: IndexAccessor) => Node) => (ctx: RenderCtx) => Node[]` | `index()` is reactive — updates on insert/remove/move |
-| `context(v)` | `<T>(v: T) => Context<T>` | Returns `{ id, defaultValue, Provider, provide, use }` |
+| `createContext(v)` | `<T>(v: T) => Context<T>` | Returns `{ id, defaultValue, Provider, provide, use }` |
 | `onError(handler)` | `(handler: ((error: unknown, info: { owner: Element \| null; sub: Subscription }) => void) \| null) => void` | `info.owner` is the DOM element owning the subscription; `info.sub` is the raw Subscription object |
 | `useWindowContext(ctx, fn)` | `<R>(ctx: WindowContext, fn: () => R) => R` | Restores previous context on return (try/finally). Nested calls work. No hydration support — SSR renders static HTML only. |
 | `cls(...args)` | `(...args: (string \| number \| boolean \| null \| undefined \| string[] \| Record<string, boolean \| null \| undefined>)[]) => string` | Does NOT support nested arrays. `cls(['a', ['b']])` flattens one level only. |

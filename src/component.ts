@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /** biome-ignore-all lint/complexity/noBannedTypes: <> */
-import { getContext } from '@context';
+import { getWindowContext } from '@context';
 import { jsxs } from './jsx-runtime.js';
 
 import type { BaseElement, ElementProps, ObjectProps } from './types.js';
@@ -89,7 +89,7 @@ function register<P = object, T extends HTMLElement = HTMLElement>(
 	if (extend) {
 		options = { extends: extend };
 	}
-	getContext()?.customElements.define(tag, cstor, options);
+	getWindowContext()?.customElements.define(tag, cstor, options);
 	const createTag = extend ?? tag;
 	return (props: ElementProps<T> & P & { is?: string }): T => {
 		if (extend) {
@@ -187,7 +187,7 @@ export const WebComponents: WebComponents = {
 		K extends keyof HTMLElementTagNameMap,
 		T extends BaseElement = HTMLElementTagNameMap[K],
 	>(extend: K, name?: `${string}-${string}`): (props: ElementProps<T> & Connectable<T>) => T {
-		const ctx = getContext();
+		const ctx = getWindowContext();
 		const tmpElem = ctx ? ctx.document.createElement(extend) : undefined;
 		const cstor = tmpElem?.constructor as (new () => HTMLElement) | undefined;
 		if (!cstor) {

@@ -19,3 +19,4 @@ export { EditorInsert } from './EditorInsert';
 export { KeyedSubscription } from './KeyedSubscription';
 export { GetterValue } from './GetterValue';
 export { RenderDestroy } from './RenderDestroy';
+export { ReactiveContext } from './ReactiveContext';

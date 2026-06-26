@@ -1,5 +1,6 @@
+import type { SignalGetter } from './signal.js';
 import { getCurrentSub } from './signal.js';
-import type { SignalGetter, Subscription } from './signal.js';
+import type { ChildType } from './types.js';
 
 /** Props for the context Provider component. */
 export type ProviderProps<T> = {
@@ -7,86 +8,75 @@ export type ProviderProps<T> = {
 	children?: unknown;
 };
 
-/** A reactive context handle. Created via `context()` and used with `.provide()` / `.use()`. */
+/** A reactive context handle. Created via `createContext()`. */
 export type Context<T> = {
 	readonly id: symbol;
 	readonly defaultValue: T;
-	/** JSX component form: `<Theme.Provider value={navTheme}><Sidebar /></Theme.Provider>` */
-	Provider: (props: ProviderProps<T>) => unknown;
+	/** JSX form: `<Theme.Provider value={val}>{() => <Comp />}</Theme.Provider>` */
+	Provider: (props: ProviderProps<T>) => Node;
+	/** Function form. Value pushes onto a stack for `renderChildren`. */
+	provide(value: T | SignalGetter<T>, renderChildren: () => unknown): ChildType | ChildType[];
 	/**
-	 * Provide a value for this context to the current subscription subtree.
-	 * Non-function values are automatically wrapped in a getter so `.use()` always returns a callable.
-	 * @param value Value or signal getter to provide
-	 * @param renderChildren The subtree that can consume this context
-	 */
-	provide(value: T | SignalGetter<T>, renderChildren: () => unknown): unknown;
-	/**
-	 * Consume the nearest provided value for this context by walking up the subscription parent chain.
-	 * Returns a getter function — always call `theme()` not `theme`.
+	 * Returns a getter that reads from the top of the context stack at call time.
+	 * Use in JSX: `{theme}` or `{() => theme()}` — always call the getter.
 	 */
 	use(): SignalGetter<T>;
 };
 
-/**
- * Create a reactive context handle. Values flow down the subscription tree via `.provide()` / `.use()`.
- * The returned `use()` walks up `sub.parent` chain at read time, ensuring correct reactive binding
- * even across delayed microtask re-execution (no subscription drift).
- *
- * @example
- * ```tsx
- * const Theme = context('light');
- *
- * // Function form:
- * function App() {
- *   const [theme, setTheme] = signal('dark');
- *   return Theme.provide(theme, () => <Sidebar />);
- * }
- *
- * // JSX component form (equivalent):
- * function App() {
- *   return <Theme.Provider value={theme}><Sidebar /></Theme.Provider>;
- * }
- *
- * function Sidebar() {
- *   const theme = Theme.use();   // theme is a SignalGetter<string>
- *   return <div style={() => ({ bg: theme() === 'dark' ? '#222' : '#eee' })} />;
- * }
- * ```
- *
- * @param defaultValue Default value used when no provider is found
- */
-export function context<T>(defaultValue: T): Context<T> {
+const contextStack: Map<symbol, unknown>[] = [];
+
+export function createContext<T>(defaultValue: T): Context<T> {
 	const id = Symbol('context');
 
-	function setValue(sub: Subscription, value: T | SignalGetter<T>): void {
-		if (!sub._context) sub._context = new Map();
-		sub._context.set(id, typeof value === 'function' ? value : () => value);
+	function provide(
+		value: T | SignalGetter<T>,
+		renderChildren: () => unknown,
+	): ChildType | ChildType[] {
+		const sub = getCurrentSub();
+		if (!sub) throw new Error('context.provide() must be called in a reactive context');
+
+		// Call getter to create subscription in the current sub
+		if (typeof value === 'function') {
+			(value as () => unknown)();
+		}
+
+		const entry = new Map<symbol, unknown>();
+		entry.set(id, typeof value === 'function' ? value : () => value);
+		contextStack.push(entry);
+		try {
+			return renderChildren() as ChildType | ChildType[];
+		} finally {
+			contextStack.pop();
+		}
 	}
 
 	return {
 		id,
 		defaultValue,
 
-		Provider(props: ProviderProps<T>) {
-			const sub = getCurrentSub();
-			if (sub) setValue(sub, props.value);
-			return props.children;
+		Provider(props: ProviderProps<T>): Node {
+			// Return a function so JSX wraps it in track(), giving it a sub.
+			return (() =>
+				provide(
+					props.value,
+					typeof props.children === 'function'
+						? (props.children as () => unknown)
+						: () => props.children,
+				)) as unknown as Node;
 		},
 
-		provide(value, renderChildren) {
-			const sub = getCurrentSub();
-			if (!sub) throw new Error('context.provide() must be called in a reactive context');
-			setValue(sub, value);
-			return renderChildren();
-		},
+		provide,
 
 		use() {
-			let sub: Subscription | null | undefined = getCurrentSub();
-			while (sub) {
-				if (sub._context?.has(id)) return sub._context.get(id) as SignalGetter<T>;
-				sub = sub.parent;
-			}
-			return (() => defaultValue) as unknown as SignalGetter<T>;
+			return (() => {
+				for (let i = contextStack.length - 1; i >= 0; i--) {
+					if (contextStack[i].has(id)) {
+						const stored = contextStack[i].get(id) as () => T;
+						return stored();
+					}
+				}
+				return defaultValue;
+			}) as unknown as SignalGetter<T>;
 		},
 	};
 }

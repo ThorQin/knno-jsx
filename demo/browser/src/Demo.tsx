@@ -28,6 +28,7 @@ export const navItems: NavItem[] = [
 	{ key: 'keyed-sub', title: 'Keyed Subscription', desc: 'O(1) keyed subscription lookup', component: Demos.KeyedSubscription },
 	{ key: 'getter-value', title: 'getter.value', desc: 'Side-effect-free reads', component: Demos.GetterValue },
 	{ key: 'render-destroy', title: 'render() Destroy', desc: 'Cleanup function from render()', component: Demos.RenderDestroy },
+	{ key: 'reactive-context', title: 'Reactive Context', desc: 'createContext, provide, use — subscription tree context', component: Demos.ReactiveContext },
 	{ key: 'router', title: 'Router Demo', desc: 'Nested routes with params and wildcard', component: Demos.RouterDemo },
 ];
 

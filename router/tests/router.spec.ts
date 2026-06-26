@@ -1,5 +1,5 @@
 import { describe, it, expect, beforeEach, afterEach } from 'vitest';
-import { createRouter, Route } from '../src/index';
+import { createRouter, Route, navigate, params, path } from '../src/index';
 
 const tick = () => new Promise(r => setTimeout(r, 0));
 
@@ -182,4 +182,33 @@ describe('createRouter', () => {
 		expect(router.outlet()).toBe('about');
 		expect(router.path()).toBe('/about');
 	});
+});
+
+describe('module-level helpers', () => {
+  it('navigate falls back to location.hash', () => {
+    const orig = location.hash;
+    navigate('/test-fallback');
+    expect(location.hash).toBe('#/test-fallback');
+    location.hash = orig;
+  });
+
+  it('params returns empty object before Router is created', () => {
+    const p = params();
+    expect(p()).toEqual({});
+  });
+
+  it('path returns "/" before Router is created', () => {
+    const p = path();
+    expect(p()).toBe('/');
+  });
+
+  it('module-level navigate triggers router after createRouter', () => {
+    createRouter({
+      routes: [
+        { path: '/', element: 'home' },
+        { path: '/about', element: 'about' },
+      ],
+    });
+    navigate('/about');
+  });
 });

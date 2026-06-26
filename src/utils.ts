@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
-import { getContext, noWindowFound } from '@context';
+import { getWindowContext, noWindowFound } from '@context';
 import { Component } from './component.js';
 import {
 	REF_CLEANUP,
@@ -186,21 +186,21 @@ export function isComponentClass<T>(
 }
 
 export function isHTMLElementClass<T extends HTMLElement>(func: object): func is new () => T {
-	return Object.prototype.isPrototypeOf.call(getContext().HTMLElement, func);
+	return Object.prototype.isPrototypeOf.call(getWindowContext().HTMLElement, func);
 }
 
 export function isSVGElementClass<T extends HTMLElement>(func: object): func is new () => T {
-	return Object.prototype.isPrototypeOf.call(getContext().SVGElement, func);
+	return Object.prototype.isPrototypeOf.call(getWindowContext().SVGElement, func);
 }
 
 export function isMathMLElementClass<T extends HTMLElement>(func: object): func is new () => T {
-	const ctx = getContext();
+	const ctx = getWindowContext();
 	if (!ctx.MathMLElement) return false;
 	return Object.prototype.isPrototypeOf.call(ctx.MathMLElement, func);
 }
 
 export function unsafe(html: string): DocumentFragment {
-	const ctx = getContext();
+	const ctx = getWindowContext();
 	if (!ctx) {
 		noWindowFound();
 	}
@@ -246,7 +246,7 @@ export function cls(
  * Resolve the target element from a selector string, HTMLElement, or default to body.
  */
 function resolveTarget(selectorOrElement?: string | HTMLElement): HTMLElement | null {
-	const ctx = getContext();
+	const ctx = getWindowContext();
 	if (!ctx) {
 		throw new Error('no window found');
 	}

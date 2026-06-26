@@ -2,10 +2,13 @@
 	"exclude": [
 		"demo",
 		"dist",
+		"scripts",
 		"tsup.config.ts",
 		"vitest.config.ts",
 		"benchmark",
-		"tests"
+		"tests",
+		"optimizer",
+		"router"
 	],
 	"compilerOptions": {
 		/* Visit https://aka.ms/tsconfig.json to read more about this file */

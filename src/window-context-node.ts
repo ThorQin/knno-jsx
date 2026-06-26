@@ -13,7 +13,7 @@ const contextStorage = new AsyncLocalStorage<WindowContext>();
  * In Node.js, uses `AsyncLocalStorage` internally to ensure context isolation across concurrent requests.
  * @returns The current WindowContext
  */
-export function getContext(): WindowContext {
+export function getWindowContext(): WindowContext {
 	return contextStorage.getStore() ?? defaultContext;
 }
 

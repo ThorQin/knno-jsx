@@ -9,3 +9,7 @@ package-lock.json
 scripts/results
 .clinerules
 .marscode
+# optimizer — stale declaration files emitted by accidental tsc run
+/optimizer/*.d.ts
+/optimizer/src/*.d.ts
+/optimizer/tests/*.d.ts

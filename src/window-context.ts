@@ -4,7 +4,7 @@ import type { WindowContext } from './window-context-type.js';
  * Get the current WindowContext. In browser returns global `window`, in SSR returns the context set by `useWindowContext`.
  * @returns The current WindowContext
  */
-export declare function getContext(): WindowContext;
+export declare function getWindowContext(): WindowContext;
 
 /**
  * Throw an error indicating no window context is available.

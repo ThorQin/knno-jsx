@@ -10,7 +10,7 @@ const contextStack: WindowContext[] = [];
  * Falls back to `defaultContext` if no context is set.
  * @returns The current WindowContext
  */
-export function getContext(): WindowContext {
+export function getWindowContext(): WindowContext {
 	return contextStack.length > 0 ? contextStack[contextStack.length - 1] : defaultContext;
 }
 

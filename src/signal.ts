@@ -1,6 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { getContext } from '@context';
-import { isIterable, isNode } from './utils.js';
+import { getWindowContext } from '@context';
+import { appendAll, isIterable, isNode } from './utils.js';
 
 /** Symbol used to store ref cleanup functions on DOM elements / component instances.
  * Cleanup is called when the element's owning subscription is destroyed. */
@@ -582,7 +582,7 @@ export function destroySubscription(sub: Subscription): void {
  * Handles text node fast path, null→comment anchors, single/multiple node replacement.
  */
 export function updateDOM(sub: Subscription, value: unknown): void {
-	const ctx = getContext();
+	const ctx = getWindowContext();
 	if (!ctx) return;
 
 	const parent = sub.owner!;
@@ -662,7 +662,7 @@ export function updateDOM(sub: Subscription, value: unknown): void {
 	}
 }
 
-function valueToNodes(value: unknown, ctx: ReturnType<typeof getContext>): Node[] {
+function valueToNodes(value: unknown, ctx: ReturnType<typeof getWindowContext>): Node[] {
 	if (value == null || value === undefined) {
 		return [];
 	}
@@ -684,6 +684,13 @@ function valueToNodes(value: unknown, ctx: ReturnType<typeof getContext>): Node[
 			nodes.push(...valueToNodes(item, ctx));
 		}
 		return nodes;
+	}
+
+	// Functions — same handling as appendAll: wrap in track, return resulting nodes
+	if (typeof value === 'function') {
+		const frag = ctx.document.createDocumentFragment();
+		appendAll(frag, value);
+		return Array.from(frag.childNodes);
 	}
 
 	return [ctx.document.createTextNode(String(value))];

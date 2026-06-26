@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import { getContext, noWindowFound } from '@context';
+import { getWindowContext, noWindowFound } from '@context';
 import { NS, ns } from './namespace.js';
 import { REF_CLEANUP } from './signal.js';
 
@@ -56,7 +56,7 @@ function jx<T extends HTMLElement>(
 			elm = tag(props);
 		}
 	} else {
-		const ctx = getContext();
+		const ctx = getWindowContext();
 		if (!ctx) {
 			noWindowFound();
 		}
@@ -91,7 +91,7 @@ function jx<T extends HTMLElement>(
 export { jx as jsxs, jx as jsx, jx as jsxDEV };
 
 export function Fragment(props: { children?: ChildType | ChildType[] }) {
-	const ctx = getContext();
+	const ctx = getWindowContext();
 	if (!ctx) {
 		noWindowFound();
 	}

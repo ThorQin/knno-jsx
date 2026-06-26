@@ -327,7 +327,7 @@ When `keyFn` returns duplicate values, behavior is undefined — reconciliation 
 Inner Provider overrides the outer one for its subtree. This matches standard Provider semantics:
 
 ```tsx
-const Theme = context('light');
+const Theme = createContext('light');
 
 Theme.provide('dark', () => (
   <div>

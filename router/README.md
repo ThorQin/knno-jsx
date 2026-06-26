@@ -1,5 +1,7 @@
 # @knno/jsx-router
 
+[![CI](https://gitee.com/thor.qin/knno-jsx/badge.svg)](https://gitee.com/thor.qin/knno-jsx/actions)
+
 Hash-based reactive router for `@knno/jsx`. Single-router-per-app, no virtual DOM, fine-grained reactive updates.
 
 ```tsx
