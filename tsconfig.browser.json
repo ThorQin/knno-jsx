@@ -3,7 +3,7 @@
 	"compilerOptions": {
 		"paths": {
 			"@context": [
-				"./src/context-browser.ts"
+				"./src/window-context-browser.ts"
 			]
 		}
 	}

@@ -1,4 +1,4 @@
 import { render } from '@knno/jsx';
-import { Home } from './Home';
+import { AppRouter } from './Router';
 
-render(() => <Home />, '#root');
+render(() => <AppRouter />, '#root');

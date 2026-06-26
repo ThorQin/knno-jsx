@@ -3,7 +3,7 @@
 	"compilerOptions": {
 		"paths": {
 			"@context": [
-				"./src/context-node.ts"
+				"./src/window-context-node.ts"
 			]
 		}
 	}

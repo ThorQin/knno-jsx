@@ -1,5 +1,5 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
-import type { WindowContext } from './context-type.js';
+import type { WindowContext } from './window-context-type.js';
 
 const defaultContext: WindowContext =
 	typeof window !== 'undefined' ? window : (globalThis as unknown as WindowContext);
@@ -7,7 +7,7 @@ const defaultContext: WindowContext =
 const contextStorage = new AsyncLocalStorage<WindowContext>();
 
 /**
- * Get the current WindowContext. In Node.js SSR, returns the context set by `useContext`.
+ * Get the current WindowContext. In Node.js SSR, returns the context set by `useWindowContext`.
  * Falls back to `globalThis` if no context is set.
  *
  * In Node.js, uses `AsyncLocalStorage` internally to ensure context isolation across concurrent requests.
@@ -37,7 +37,7 @@ export function noWindowFound(): never {
  * import { parseHTML } from 'linkedom';
  *
  * const window = parseHTML('<html><body></body></html>');
- * useContext(window, () => {
+ * useWindowContext(window, () => {
  *   render(() => <div>Hello SSR!</div>);
  *   const html = window.document.body.innerHTML;
  * });
@@ -47,7 +47,7 @@ export function noWindowFound(): never {
  * @param proc - Function to execute within the context
  * @returns The return value of proc
  */
-export function useContext<R>(ctx: WindowContext, proc: () => R): R {
+export function useWindowContext<R>(ctx: WindowContext, proc: () => R): R {
 	return contextStorage.run(ctx, proc);
 }
 
@@ -73,7 +73,7 @@ export function useContext<R>(ctx: WindowContext, proc: () => R): R {
  * @param proc - Async function to execute within the context
  * @returns Promise resolving to the return value of proc
  */
-export function useContextAsync<R>(ctx: WindowContext, proc: () => Promise<R>): Promise<R> {
+export function useWindowContextAsync<R>(ctx: WindowContext, proc: () => Promise<R>): Promise<R> {
 	return contextStorage.run(ctx, proc);
 }
 

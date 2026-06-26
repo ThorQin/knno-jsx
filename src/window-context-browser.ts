@@ -1,4 +1,4 @@
-import type { WindowContext } from './context-type.js';
+import type { WindowContext } from './window-context-type.js';
 
 const defaultContext: WindowContext =
 	typeof window !== 'undefined' ? window : (globalThis as unknown as WindowContext);
@@ -31,7 +31,7 @@ export function noWindowFound(): never {
  * @example
  * ```tsx
  * const customWindow = { ...window, document: customDoc };
- * useContext(customWindow, () => {
+ * useWindowContext(customWindow, () => {
  *   render(() => <div>Hello!</div>);
  * });
  * ```
@@ -40,7 +40,7 @@ export function noWindowFound(): never {
  * @param proc - Function to execute within the context
  * @returns The return value of proc
  */
-export function useContext<R>(ctx: WindowContext, proc: () => R): R {
+export function useWindowContext<R>(ctx: WindowContext, proc: () => R): R {
 	contextStack.push(ctx);
 	try {
 		return proc();
@@ -56,7 +56,7 @@ export function useContext<R>(ctx: WindowContext, proc: () => R): R {
  *
  * @example
  * ```tsx
- * useContextAsync(customWindow, async () => {
+ * useWindowContextAsync(customWindow, async () => {
  *   const data = await fetchData();
  *   return renderAsync(() => <div>{data}</div>);
  * });
@@ -66,7 +66,7 @@ export function useContext<R>(ctx: WindowContext, proc: () => R): R {
  * @param proc - Async function to execute within the context
  * @returns Promise resolving to the return value of proc
  */
-export async function useContextAsync<R>(ctx: WindowContext, proc: () => Promise<R>): Promise<R> {
+export async function useWindowContextAsync<R>(ctx: WindowContext, proc: () => Promise<R>): Promise<R> {
 	contextStack.push(ctx);
 	try {
 		return await proc();

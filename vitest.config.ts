@@ -7,12 +7,12 @@ export default defineConfig({
 		environment: 'jsdom',
 		include: ['tests/**/*.spec.ts', 'tests/**/*.spec.tsx'],
 		alias: {
-			'@context': resolve(__dirname, 'src/context-node.ts'),
+			'@context': resolve(__dirname, 'src/window-context-node.ts'),
 		},
 	},
 	resolve: {
 		alias: {
-			'@context': resolve(__dirname, 'src/context-node.ts'),
+			'@context': resolve(__dirname, 'src/window-context-node.ts'),
 		},
 	},
 });

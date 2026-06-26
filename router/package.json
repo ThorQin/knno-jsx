@@ -1,0 +1,43 @@
+{
+	"name": "@knno/jsx-router",
+	"version": "1.0.0",
+	"description": "Hash-based reactive router for @knno/jsx — <Router>, <Route>, <Outlet>",
+	"type": "module",
+	"main": "./dist/index.cjs",
+	"module": "./dist/index.js",
+	"exports": {
+		".": {
+			"types": "./dist/index.d.ts",
+			"import": "./dist/index.js",
+			"require": "./dist/index.cjs"
+		}
+	},
+	"types": "./dist/index.d.ts",
+	"files": [
+		"dist",
+		"README.md"
+	],
+	"scripts": {
+		"build": "tsup",
+		"dev": "tsup --watch",
+		"prepublishOnly": "pnpm run build"
+	},
+	"license": "MIT",
+	"keywords": [
+		"knno",
+		"jsx",
+		"router",
+		"reactive",
+		"signals",
+		"hash-router",
+		"fine-grained"
+	],
+	"peerDependencies": {
+		"@knno/jsx": "^2.3.0"
+	},
+	"devDependencies": {
+		"@knno/jsx": "workspace:*",
+		"tsup": "^8.0.0",
+		"typescript": "^6.0.2"
+	}
+}

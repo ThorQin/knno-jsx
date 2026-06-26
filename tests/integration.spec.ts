@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import { flushExecutionQueue, track } from '../src/signal.js';
 import { arraySignal, each, type ValueAccessor } from '../src/array-signal.js';
-import { useContext } from '../src/context-node.js';
+import { useWindowContext } from '../src/window-context-node.js';
 import { appendAll } from '../src/utils.js';
 
 const { JSDOM } = require('jsdom');
@@ -16,7 +16,7 @@ function renderEach<T>(parent: Element, getter: () => T[], renderItem: (item: T,
 describe('Integration - signal + arrayEditor + each', () => {
 	describe('Basic list rendering', () => {
 		test('Render list from signal with arrayEditor', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, , editor] = arraySignal(['Apple', 'Banana', 'Cherry']);
 				const ul = document.createElement('ul');
 
@@ -34,7 +34,7 @@ describe('Integration - signal + arrayEditor + each', () => {
 		});
 
 		test('Push adds element to DOM', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, , editor] = arraySignal(['Apple', 'Banana']);
 				const ul = document.createElement('ul');
 
@@ -53,7 +53,7 @@ describe('Integration - signal + arrayEditor + each', () => {
 		});
 
 		test('Remove removes element from DOM', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, , editor] = arraySignal(['Apple', 'Banana', 'Cherry']);
 				const ul = document.createElement('ul');
 
@@ -73,7 +73,7 @@ describe('Integration - signal + arrayEditor + each', () => {
 		});
 
 		test('Update replaces element in DOM', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, , editor] = arraySignal(['Apple', 'Banana', 'Cherry']);
 				const ul = document.createElement('ul');
 
@@ -92,7 +92,7 @@ describe('Integration - signal + arrayEditor + each', () => {
 		});
 
 		test('Pop removes last element from DOM', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, , editor] = arraySignal(['Apple', 'Banana', 'Cherry']);
 				const ul = document.createElement('ul');
 
@@ -111,7 +111,7 @@ describe('Integration - signal + arrayEditor + each', () => {
 		});
 
 		test('Insert adds element at specific index', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, , editor] = arraySignal(['Apple', 'Cherry']);
 				const ul = document.createElement('ul');
 
@@ -134,7 +134,7 @@ describe('Integration - signal + arrayEditor + each', () => {
 
 	describe('Multiple operations', () => {
 		test('Push then remove maintains correct DOM', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, , editor] = arraySignal(['A', 'B']);
 				const ul = document.createElement('ul');
 
@@ -157,7 +157,7 @@ describe('Integration - signal + arrayEditor + each', () => {
 		});
 
 		test('Multiple pushes batch correctly', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, , editor] = arraySignal(['A']);
 				const ul = document.createElement('ul');
 
@@ -181,7 +181,7 @@ describe('Integration - signal + arrayEditor + each', () => {
 		});
 
 		test('Full replace via setter triggers rebuild', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, setList] = arraySignal(['A', 'B', 'C']);
 				const ul = document.createElement('ul');
 
@@ -203,7 +203,7 @@ describe('Integration - signal + arrayEditor + each', () => {
 
 	describe('Complex items', () => {
 		test('List of objects with update', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				type Item = { id: number; name: string };
 				const [list, , editor] = arraySignal<Item>([{ id: 1, name: 'Alice' }, { id: 2, name: 'Bob' }]);
 				const ul = document.createElement('ul');
@@ -222,7 +222,7 @@ describe('Integration - signal + arrayEditor + each', () => {
 		});
 
 		test('Pop multiple items', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, , editor] = arraySignal(['A', 'B', 'C', 'D']);
 				const ul = document.createElement('ul');
 
@@ -242,7 +242,7 @@ describe('Integration - signal + arrayEditor + each', () => {
 		});
 
 		test('Remove multiple items', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, , editor] = arraySignal(['A', 'B', 'C', 'D', 'E']);
 				const ul = document.createElement('ul');
 
@@ -264,7 +264,7 @@ describe('Integration - signal + arrayEditor + each', () => {
 
 	describe('Field-level updates', () => {
 		test('setField triggers updateField descriptor and skips DOM rebuild', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, , editor] = arraySignal([{ id: 1, name: 'A' }, { id: 2, name: 'B' }]);
 				const ul = document.createElement('ul');
 
@@ -291,7 +291,7 @@ describe('Integration - signal + arrayEditor + each', () => {
 		});
 
 		test('insert + setField correctly updates affected element (Bug Fix)', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				type Item = { id: number; name: string };
 				const [list, , editor] = arraySignal<Item>([{ id: 1, name: 'A' }, { id: 2, name: 'B' }]);
 				const ul = document.createElement('ul');

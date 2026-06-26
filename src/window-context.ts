@@ -1,7 +1,7 @@
-import type { WindowContext } from './context-type.js';
+import type { WindowContext } from './window-context-type.js';
 
 /**
- * Get the current WindowContext. In browser returns global `window`, in SSR returns the context set by `useContext`.
+ * Get the current WindowContext. In browser returns global `window`, in SSR returns the context set by `useWindowContext`.
  * @returns The current WindowContext
  */
 export declare function getContext(): WindowContext;
@@ -24,7 +24,7 @@ export declare function noWindowFound(): never;
  * import { parseHTML } from 'linkedom';
  *
  * const window = parseHTML('<html><body></body></html>');
- * useContext(window, () => {
+ * useWindowContext(window, () => {
  *   render(() => <div>Hello SSR!</div>);
  *   const html = window.document.body.innerHTML;
  * });
@@ -34,10 +34,10 @@ export declare function noWindowFound(): never;
  * @param proc - Function to execute within the context
  * @returns The return value of proc
  */
-export declare function useContext<R>(ctx: WindowContext, proc: () => R): R;
+export declare function useWindowContext<R>(ctx: WindowContext, proc: () => R): R;
 
 /**
- * Async version of useContext for use with async rendering.
+ * Async version of useWindowContext for use with async rendering.
  *
  * In Node.js, uses AsyncLocalStorage to ensure context isolation across concurrent requests.
  *
@@ -47,7 +47,7 @@ export declare function useContext<R>(ctx: WindowContext, proc: () => R): R;
  *
  * async function renderPage() {
  *   const window = parseHTML('<html><body></body></html>');
- *   return useContextAsync(window, async () => {
+ *   return useWindowContextAsync(window, async () => {
  *     const data = await fetchData();
  *     return renderAsync(() => <div>{data}</div>);
  *   });
@@ -58,7 +58,7 @@ export declare function useContext<R>(ctx: WindowContext, proc: () => R): R;
  * @param proc - Async function to execute within the context
  * @returns Promise resolving to the return value of proc
  */
-export declare function useContextAsync<R>(ctx: WindowContext, proc: () => Promise<R>): Promise<R>;
+export declare function useWindowContextAsync<R>(ctx: WindowContext, proc: () => Promise<R>): Promise<R>;
 
 /**
  * Default WindowContext. In browser is `window`, in Node.js is `globalThis`.

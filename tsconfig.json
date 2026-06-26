@@ -32,7 +32,7 @@
 		"jsxImportSource": ".",
 		"paths": {
 			"@context": [
-				"./src/context.ts"
+				"./src/window-context.ts"
 			]
 		},
 		"types": [

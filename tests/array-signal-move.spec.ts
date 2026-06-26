@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import { flushExecutionQueue, track } from '../src/signal.js';
 import { arraySignal, each, reconcile } from '../src/array-signal.js';
-import { useContext } from '../src/context-node.js';
+import { useWindowContext } from '../src/window-context-node.js';
 
 const { JSDOM } = require('jsdom');
 const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', { url: 'http://localhost' });
@@ -10,7 +10,7 @@ const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', { url: 'http:
 describe('arrayEditor.move', () => {
 	describe('Single element move', () => {
 		test('move single element forward', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [getter, , editor] = arraySignal([1, 2, 3, 4, 5]);
 
 				editor.move(1, 3); // 把索引1的元素移动到索引3
@@ -19,7 +19,7 @@ describe('arrayEditor.move', () => {
 		});
 
 		test('move single element backward', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [getter, , editor] = arraySignal([1, 2, 3, 4, 5]);
 
 				editor.move(3, 1); // 把索引3的元素移动到索引1
@@ -28,7 +28,7 @@ describe('arrayEditor.move', () => {
 		});
 
 		test('move first element to end', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [getter, , editor] = arraySignal([1, 2, 3]);
 
 				editor.move(0, 2); // 把第一个元素移动到最后
@@ -37,7 +37,7 @@ describe('arrayEditor.move', () => {
 		});
 
 		test('move last element to beginning', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [getter, , editor] = arraySignal([1, 2, 3]);
 
 				editor.move(2, 0); // 把最后一个元素移动到开头
@@ -46,7 +46,7 @@ describe('arrayEditor.move', () => {
 		});
 
 		test('move element to same position', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [getter, , editor] = arraySignal([1, 2, 3]);
 
 				editor.move(1, 1); // 移动到同一位置
@@ -57,7 +57,7 @@ describe('arrayEditor.move', () => {
 
 	describe('Multiple elements move', () => {
 		test('move multiple elements forward', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [getter, , editor] = arraySignal([1, 2, 3, 4, 5]);
 
 				editor.move(0, 3, 2); // 把索引0、1的两个元素移动到索引3
@@ -66,7 +66,7 @@ describe('arrayEditor.move', () => {
 		});
 
 		test('move multiple elements backward', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [getter, , editor] = arraySignal([1, 2, 3, 4, 5]);
 
 				editor.move(2, 0, 3); // 把索引2、3、4的三个元素移动到索引0
@@ -75,7 +75,7 @@ describe('arrayEditor.move', () => {
 		});
 
 		test('move all elements', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [getter, , editor] = arraySignal([1, 2, 3]);
 
 				editor.move(0, 0, 3); // 移动所有元素到同一位置
@@ -84,7 +84,7 @@ describe('arrayEditor.move', () => {
 		});
 
 		test('move single element with count=1', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [getter, , editor] = arraySignal([1, 2, 3]);
 
 				editor.move(1, 0, 1); // 等同于 move(1, 0)
@@ -95,7 +95,7 @@ describe('arrayEditor.move', () => {
 
 	describe('DOM move', () => {
 		test('move updates DOM order', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [data, , editor] = arraySignal([1, 2, 3, 4, 5]);
 				const parent = document.createElement('ul');
 
@@ -121,7 +121,7 @@ describe('arrayEditor.move', () => {
 		});
 
 		test('move preserves DOM node references', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [data, , editor] = arraySignal([1, 2, 3]);
 				const parent = document.createElement('ul');
 
@@ -151,7 +151,7 @@ describe('arrayEditor.move', () => {
 
 describe('reconcile', () => {
 	test('basic reconciliation with moves', () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const [data, setData] = arraySignal(
 				[{ id: 1, name: 'a' }, { id: 2, name: 'b' }, { id: 3, name: 'c' }],
 				(item) => item.id
@@ -166,7 +166,7 @@ describe('reconcile', () => {
 	});
 
 	test('reconciliation with additions', () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const [data, setData] = arraySignal(
 				[{ id: 1, name: 'a' }, { id: 2, name: 'b' }],
 				(item) => item.id
@@ -181,7 +181,7 @@ describe('reconcile', () => {
 	});
 
 	test('reconciliation with removals', () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const [data, setData] = arraySignal(
 				[{ id: 1, name: 'a' }, { id: 2, name: 'b' }, { id: 3, name: 'c' }],
 				(item) => item.id
@@ -196,7 +196,7 @@ describe('reconcile', () => {
 	});
 
 	test('reconciliation with updates', () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const [data, setData] = arraySignal(
 				[{ id: 1, name: 'a' }, { id: 2, name: 'b' }],
 				(item) => item.id
@@ -212,7 +212,7 @@ describe('reconcile', () => {
 	});
 
 	test('reconciliation with mixed operations', () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const [data, setData] = arraySignal(
 				[{ id: 1, name: 'a' }, { id: 2, name: 'b' }, { id: 3, name: 'c' }, { id: 4, name: 'd' }],
 				(item) => item.id
@@ -229,7 +229,7 @@ describe('reconcile', () => {
 	});
 
 	test('reconciliation preserves DOM nodes for moved items', () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const [data, setData] = arraySignal(
 				[{ id: 1, name: 'a' }, { id: 2, name: 'b' }, { id: 3, name: 'c' }],
 				(item) => item.id
@@ -266,7 +266,7 @@ describe('reconcile', () => {
 	});
 
 	test('reconciliation without key function does full replace', () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const [data, setData] = arraySignal([1, 2, 3]);
 
 			// 没有 key 函数，全量替换
@@ -280,7 +280,7 @@ describe('reconcile', () => {
 
 describe('Integration: editor + reconcile', () => {
 	test('editor operations work after reconcile', () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const [data, setData, editor] = arraySignal(
 				[{ id: 1, name: 'a' }, { id: 2, name: 'b' }],
 				(item) => item.id

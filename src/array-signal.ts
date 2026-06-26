@@ -1,5 +1,6 @@
 import {
 	type ChangeDescriptor,
+	REF_CLEANUP,
 	destroySubscription,
 	getCurrentSub,
 	popTracking,
@@ -118,7 +119,7 @@ export function arraySignal<T>(initialValue: T[], keyFn?: (item: T) => string | 
 		if (keyFn) {
 			// 有 key 函数：智能 reconciliation
 			const oldValue = getter.value;
-			const isReactive = (getter as any).__isReactive ?? false;
+			const isReactive = reactiveFlags.get(getter) ?? false;
 			reconcile(oldValue, newValue, editor, keyFn, getter, isReactive);
 		} else {
 			// 无 key 函数：全量替换，支持传入 changed 参数
@@ -204,6 +205,10 @@ export function arraySignal<T>(initialValue: T[], keyFn?: (item: T) => string | 
 	return [getter, wrappedSetter, editor] as const;
 }
 
+/** WeakMap tracking which signal getters have reactive rows (renderItem returned a function).
+ * Replaces the previous `getter.__isReactive` property pollution. */
+const reactiveFlags = new WeakMap<SignalGetter, boolean>();
+
 // ─── each ────────────────────────────────────────────────────────────────────
 
 export type IndexAccessor = () => number;
@@ -260,9 +265,9 @@ export function each<T>(
 	function createIndexAccessor(row: RowRecord): IndexAccessor {
 		return () => {
 			getter({
-				filter: (changed: ChangeDescriptor) => {
+				filter: (changed: ChangeDescriptor | null) => {
 					const idx = row.index;
-					if (idx === -1) return false;
+					if (idx === -1 || changed === null) return false;
 					const c = changed as ArrayChangeDescriptor<T>;
 					if (c.type === 'insert' && c.index <= idx) return true;
 					if (c.type === 'remove' && c.index < idx) return true;
@@ -318,7 +323,7 @@ export function each<T>(
 		if (typeof node === 'function') {
 			row.isReactive = true;
 			// 所有行共用 renderItem，只需检测一次
-			if (!(getter as any).__isReactive) (getter as any).__isReactive = true;
+			if (!reactiveFlags.get(getter)) reactiveFlags.set(getter, true);
 			node = (node as () => Node)();
 		}
 		row.node = node as Node;
@@ -338,11 +343,11 @@ export function each<T>(
 
 	/** Destroy all subscriptions for a row and remove its DOM node */
 	function destroyRow(row: RowRecord): void {
-		for (const sub of row.subs) {
-			destroySubscription(sub);
-		}
+		for (const sub of row.subs) destroySubscription(sub);
 		row.subs.clear();
 		row.fieldSubs.clear();
+		const cleanup = (row.node as any)[REF_CLEANUP];
+		if (cleanup) { cleanup(); (row.node as any)[REF_CLEANUP] = undefined; }
 		(row.node as ChildNode).remove();
 	}
 
@@ -400,6 +405,8 @@ export function each<T>(
 					for (const sub of oldRow.subs) destroySubscription(sub);
 					oldRow.subs.clear();
 					oldRow.fieldSubs.clear();
+					const cleanup = (oldRow.node as any)[REF_CLEANUP];
+					if (cleanup) { cleanup(); (oldRow.node as any)[REF_CLEANUP] = undefined; }
 				}
 				const row = createRow(change.item, ctx, idx);
 				(oldRow?.node as ChildNode)?.replaceWith(row.node);

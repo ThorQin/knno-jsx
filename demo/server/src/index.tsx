@@ -1,4 +1,4 @@
-import { Fragment, render, Component, type ObjectProps, type CSSStyle, WebComponents, useContext } from '@knno/jsx';
+import { Fragment, render, Component, type ObjectProps, type CSSStyle, WebComponents, useWindowContext } from '@knno/jsx';
 import { parseHTML } from 'linkedom';
 
 const window = parseHTML('<html><body></body></html>');
@@ -32,7 +32,7 @@ class MyComponent extends Component<MyProps> {
 	}
 }
 
-useContext(window, () => {
+useWindowContext(window, () => {
 	const ComponentWrapper = WebComponents.register(MyWebComponent, 'my-web-component');
 
 	render(() => {

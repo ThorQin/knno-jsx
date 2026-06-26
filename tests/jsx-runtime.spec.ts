@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { describe, expect, test } from 'vitest';
 import { jsx, jsxs, jsxDEV, Fragment } from '../src/jsx-runtime.js';
-import { useContext } from '../src/context-node.js';
+import { useWindowContext } from '../src/window-context-node.js';
 
 const { JSDOM } = require('jsdom');
 const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', { url: 'http://localhost' });
@@ -9,35 +9,35 @@ const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', { url: 'http:
 describe('JSX Runtime', () => {
 	describe('jsx()', () => {
 		test('Create element with tag name', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const element = jsx('div', {});
 				expect(element.tagName).toBe('DIV');
 			});
 		});
 
 		test('Create element with className', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const element = jsx('div', { className: 'test' });
 				expect(element.className).toBe('test');
 			});
 		});
 
 		test('Create element with id', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const element = jsx('div', { id: 'my-id' });
 				expect(element.id).toBe('my-id');
 			});
 		});
 
 		test('Create element with children', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const element = jsx('div', { children: 'Hello' });
 				expect(element.textContent).toBe('Hello');
 			});
 		});
 
 		test('Create element with multiple children via jsxs', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const element = jsxs('div', {
 					children: [
 						jsx('span', { children: 'Child 1' }),
@@ -49,7 +49,7 @@ describe('JSX Runtime', () => {
 		});
 
 		test('Create element with style', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const element = jsx('div', {
 					style: { color: 'red', backgroundColor: 'blue' }
 				});
@@ -59,7 +59,7 @@ describe('JSX Runtime', () => {
 		});
 
 		test('Create element with event handler', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				let clicked = false;
 				const button = jsx('button', {
 					onClick: () => { clicked = true; },
@@ -71,7 +71,7 @@ describe('JSX Runtime', () => {
 		});
 
 		test('Create input with attributes', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const input = jsx('input', {
 					type: 'text',
 					placeholder: 'Enter...',
@@ -84,7 +84,7 @@ describe('JSX Runtime', () => {
 		});
 
 		test('Create element with ref callback', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				let refElement: HTMLDivElement | null = null;
 				const element = jsx('div', {
 					ref: (el: HTMLDivElement) => { refElement = el; }
@@ -94,7 +94,7 @@ describe('JSX Runtime', () => {
 		});
 
 		test('Create element with innerHTML', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const element = jsx('div', {});
 				element.innerHTML = '<b>Bold</b>';
 				expect(element.innerHTML).toBe('<b>Bold</b>');
@@ -104,7 +104,7 @@ describe('JSX Runtime', () => {
 
 	describe('Fragment', () => {
 		test('Fragment returns DocumentFragment with children', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const result = Fragment({ children: ['Hello', ' World'] });
 				expect(result).toBeInstanceOf(dom.window.DocumentFragment);
 				expect((result as DocumentFragment).childNodes.length).toBe(2);
@@ -112,7 +112,7 @@ describe('JSX Runtime', () => {
 		});
 
 		test('Fragment returns empty DocumentFragment when no children', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const result = Fragment({});
 				expect(result).toBeInstanceOf(dom.window.DocumentFragment);
 				expect((result as DocumentFragment).childNodes.length).toBe(0);
@@ -122,7 +122,7 @@ describe('JSX Runtime', () => {
 
 	describe('jsxDEV()', () => {
 		test('Create element in dev mode', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const element = jsxDEV('div', { className: 'dev' });
 				expect(element.tagName).toBe('DIV');
 				expect(element.className).toBe('dev');
@@ -132,21 +132,21 @@ describe('JSX Runtime', () => {
 
 	describe('Special attributes', () => {
 		test('class attribute works', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const element = jsx('div', { class: 'test' });
 				expect(element.className).toBe('test');
 			});
 		});
 
 		test('for attribute works', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const label = jsx('label', { for: 'input-id' });
 				expect(label.getAttribute('for')).toBe('input-id');
 			});
 		});
 
 		test('data attributes', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const element = jsx('div', {
 					'data-testid': 'test',
 					'data-value': '123'
@@ -157,7 +157,7 @@ describe('JSX Runtime', () => {
 		});
 
 		test('aria attributes', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const element = jsx('div', {
 					'aria-label': 'Test',
 					'aria-hidden': 'true'
@@ -168,7 +168,7 @@ describe('JSX Runtime', () => {
 		});
 
 		test('Boolean attributes', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const input = jsx('input', { disabled: true, required: true });
 				expect(input.hasAttribute('disabled')).toBe(true);
 				expect(input.hasAttribute('required')).toBe(true);
@@ -176,7 +176,7 @@ describe('JSX Runtime', () => {
 		});
 
 		test('Null/undefined attributes handling', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const element = jsx('div', {
 					'data-test': 'value'
 				});
@@ -187,7 +187,7 @@ describe('JSX Runtime', () => {
 
 	describe('Event handling', () => {
 		test('onClick handler', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				let count = 0;
 				const button = jsx('button', {
 					onClick: () => count++,
@@ -200,7 +200,7 @@ describe('JSX Runtime', () => {
 		});
 
 		test('Multiple event handlers', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const events: string[] = [];
 				const element = jsx('div', {
 					onClick: () => events.push('click'),

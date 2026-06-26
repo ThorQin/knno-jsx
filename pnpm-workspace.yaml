@@ -1,6 +1,7 @@
 packages:
   - '.'
   - 'optimizer'
+  - 'router'
   - 'demo/*'
   - 'benchmark'
 

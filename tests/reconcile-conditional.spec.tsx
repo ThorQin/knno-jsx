@@ -16,8 +16,8 @@ describe('reconcile with conditional rendering', () => {
 
   // 直接表达式：不订阅变化，元素类型固定
   it('direct expression: element type stays fixed after data change', async () => {
-    const { useContext } = await import('@knno/jsx');
-    await useContext(dom.window as any, async () => {
+    const { useWindowContext } = await import('@knno/jsx');
+    await useWindowContext(dom.window as any, async () => {
       const [items, setData] = arraySignal(
         [{ id: 1, age: 5 }, { id: 2, age: 20 }],
         (item) => item.id

@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import { flushExecutionQueue, track } from '../src/signal.js';
 import { arraySignal, each } from '../src/array-signal.js';
-import { useContext } from '../src/context-node.js';
+import { useWindowContext } from '../src/window-context-node.js';
 
 const { JSDOM } = require('jsdom');
 const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', { url: 'http://localhost' });
@@ -15,7 +15,7 @@ function renderEach<T>(parent: Element, getter: () => T[], renderItem: (item: T,
 describe('Reconciliation - each() DOM management', () => {
 	describe('Initial render', () => {
 		test('each renders all items on first call', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list] = arraySignal(['a', 'b', 'c']);
 				const parent = document.createElement('ul');
 
@@ -31,7 +31,7 @@ describe('Reconciliation - each() DOM management', () => {
 		});
 
 		test('each renders empty list correctly', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list] = arraySignal<string[]>([]);
 				const parent = document.createElement('ul');
 
@@ -48,7 +48,7 @@ describe('Reconciliation - each() DOM management', () => {
 
 	describe('Push reconciliation', () => {
 		test('push appends single node', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, , editor] = arraySignal(['a', 'b']);
 				const parent = document.createElement('ul');
 
@@ -67,7 +67,7 @@ describe('Reconciliation - each() DOM management', () => {
 		});
 
 		test('multiple pushes append in order', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, , editor] = arraySignal(['a']);
 				const parent = document.createElement('ul');
 
@@ -90,7 +90,7 @@ describe('Reconciliation - each() DOM management', () => {
 
 	describe('Pop reconciliation', () => {
 		test('pop removes last node', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, , editor] = arraySignal(['a', 'b', 'c']);
 				const parent = document.createElement('ul');
 
@@ -109,7 +109,7 @@ describe('Reconciliation - each() DOM management', () => {
 		});
 
 		test('pop multiple removes from end', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, , editor] = arraySignal(['a', 'b', 'c', 'd']);
 				const parent = document.createElement('ul');
 
@@ -130,7 +130,7 @@ describe('Reconciliation - each() DOM management', () => {
 
 	describe('Insert reconciliation', () => {
 		test('insert adds node at correct position', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, , editor] = arraySignal(['a', 'c']);
 				const parent = document.createElement('ul');
 
@@ -149,7 +149,7 @@ describe('Reconciliation - each() DOM management', () => {
 		});
 
 		test('insert at beginning', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, , editor] = arraySignal(['b', 'c']);
 				const parent = document.createElement('ul');
 
@@ -167,7 +167,7 @@ describe('Reconciliation - each() DOM management', () => {
 		});
 
 		test('insert at end', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, , editor] = arraySignal(['a', 'b']);
 				const parent = document.createElement('ul');
 
@@ -187,7 +187,7 @@ describe('Reconciliation - each() DOM management', () => {
 
 	describe('Remove reconciliation', () => {
 		test('remove deletes node at index', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, , editor] = arraySignal(['a', 'b', 'c']);
 				const parent = document.createElement('ul');
 
@@ -206,7 +206,7 @@ describe('Reconciliation - each() DOM management', () => {
 		});
 
 		test('remove multiple consecutive nodes', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, , editor] = arraySignal(['a', 'b', 'c', 'd', 'e']);
 				const parent = document.createElement('ul');
 
@@ -225,7 +225,7 @@ describe('Reconciliation - each() DOM management', () => {
 		});
 
 		test('remove first node', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, , editor] = arraySignal(['a', 'b', 'c']);
 				const parent = document.createElement('ul');
 
@@ -243,7 +243,7 @@ describe('Reconciliation - each() DOM management', () => {
 		});
 
 		test('remove last node', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, , editor] = arraySignal(['a', 'b', 'c']);
 				const parent = document.createElement('ul');
 
@@ -263,7 +263,7 @@ describe('Reconciliation - each() DOM management', () => {
 
 	describe('Update reconciliation', () => {
 		test('update replaces node content', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, , editor] = arraySignal(['a', 'b', 'c']);
 				const parent = document.createElement('ul');
 
@@ -282,7 +282,7 @@ describe('Reconciliation - each() DOM management', () => {
 		});
 
 		test('update preserves node order', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, , editor] = arraySignal<Item>([{ id: 1, v: 'a' }, { id: 2, v: 'b' }, { id: 3, v: 'c' }]);
 				const parent = document.createElement('ul');
 
@@ -306,7 +306,7 @@ describe('Reconciliation - each() DOM management', () => {
 
 	describe('Full replace reconciliation', () => {
 		test('full replace rebuilds all nodes', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, setList] = arraySignal(['a', 'b', 'c']);
 				const parent = document.createElement('ul');
 
@@ -325,7 +325,7 @@ describe('Reconciliation - each() DOM management', () => {
 		});
 
 		test('full replace from empty to items', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, setList] = arraySignal<string[]>([]);
 				const parent = document.createElement('ul');
 
@@ -343,7 +343,7 @@ describe('Reconciliation - each() DOM management', () => {
 		});
 
 		test('full replace from items to empty', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, setList] = arraySignal(['a', 'b']);
 				const parent = document.createElement('ul');
 
@@ -363,7 +363,7 @@ describe('Reconciliation - each() DOM management', () => {
 
 	describe('Mixed operations', () => {
 		test('push then update', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, , editor] = arraySignal(['a']);
 				const parent = document.createElement('ul');
 
@@ -383,7 +383,7 @@ describe('Reconciliation - each() DOM management', () => {
 		});
 
 		test('insert then remove', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, , editor] = arraySignal(['a', 'c']);
 				const parent = document.createElement('ul');
 
@@ -403,7 +403,7 @@ describe('Reconciliation - each() DOM management', () => {
 		});
 
 		test('pop then push', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, , editor] = arraySignal(['a', 'b', 'c']);
 				const parent = document.createElement('ul');
 
@@ -423,7 +423,7 @@ describe('Reconciliation - each() DOM management', () => {
 		});
 
 		test('complex sequence: push, update, remove, insert', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [list, , editor] = arraySignal(['a']);
 				const parent = document.createElement('ul');
 

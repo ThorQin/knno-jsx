@@ -15,8 +15,8 @@ describe('reconcile uses move instead of rebuild', () => {
   });
 
   it('reverse preserves DOM nodes', async () => {
-    const { useContext } = await import('@knno/jsx');
-    await useContext(dom.window as any, async () => {
+    const { useWindowContext } = await import('@knno/jsx');
+    await useWindowContext(dom.window as any, async () => {
       const [items, setData] = arraySignal(
         [{ id: 1, name: 'A' }, { id: 2, name: 'B' }, { id: 3, name: 'C' }],
         (item) => item.id
@@ -43,8 +43,8 @@ describe('reconcile uses move instead of rebuild', () => {
   });
 
   it('partial reorder uses move for displaced items only', async () => {
-    const { useContext } = await import('@knno/jsx');
-    await useContext(dom.window as any, async () => {
+    const { useWindowContext } = await import('@knno/jsx');
+    await useWindowContext(dom.window as any, async () => {
       const [items, setData] = arraySignal(
         [{ id: 1, name: 'A' }, { id: 2, name: 'B' }, { id: 3, name: 'C' }, { id: 4, name: 'D' }],
         (item) => item.id
@@ -69,8 +69,8 @@ describe('reconcile uses move instead of rebuild', () => {
 
   // value('name', row => row.name) 从数据数组实时读取，能正确反映更新后的内容
   it('content update via value(key, getter) after move', async () => {
-    const { useContext } = await import('@knno/jsx');
-    await useContext(dom.window as any, async () => {
+    const { useWindowContext } = await import('@knno/jsx');
+    await useWindowContext(dom.window as any, async () => {
       const [items, setData] = arraySignal(
         [{ id: 1, name: 'A' }, { id: 2, name: 'B' }],
         (item) => item.id

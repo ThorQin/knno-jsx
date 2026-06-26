@@ -1,5 +1,5 @@
 import { parseHTML } from 'linkedom';
-import { useContext, render } from '../dist/node/esm/index.mjs';
+import { useWindowContext, render } from '../dist/node/esm/index.mjs';
 
 // 模拟并发 SSR 渲染
 async function simulateConcurrentSSR() {
@@ -11,7 +11,7 @@ async function simulateConcurrentSSR() {
       // 每个请求有自己的 window context
       const window = parseHTML(`<html><body></body></html>`);
 
-      useContext(window, () => {
+      useWindowContext(window, () => {
         render(() => {
           // 模拟异步操作（AsyncLocalStorage 会正确处理）
           return window.document.createElement('div');
@@ -35,19 +35,19 @@ async function simulateConcurrentSSR() {
   return success;
 }
 
-// 模拟嵌套 useContext
+// 模拟嵌套 useWindowContext
 function testNestedContext() {
   const window1 = parseHTML('<html><body></body></html>');
   const window2 = parseHTML('<html><body></body></html>');
 
-  useContext(window1, () => {
-    console.log('外层 context:', useContext.name);
+  useWindowContext(window1, () => {
+    console.log('外层 context:', useWindowContext.name);
 
-    useContext(window2, () => {
-      console.log('内层 context:', useContext.name);
+    useWindowContext(window2, () => {
+      console.log('内层 context:', useWindowContext.name);
     });
 
-    console.log('回到外层 context:', useContext.name);
+    console.log('回到外层 context:', useWindowContext.name);
   });
 
   console.log('\n嵌套测试: ✅ 完成');
@@ -56,7 +56,7 @@ function testNestedContext() {
 // 运行测试
 console.log('=== SSR 并发安全测试 ===\n');
 simulateConcurrentSSR().then((success) => {
-  console.log('\n=== 嵌套 useContext 测试 ===\n');
+  console.log('\n=== 嵌套 useWindowContext 测试 ===\n');
   testNestedContext();
 
   if (success) {

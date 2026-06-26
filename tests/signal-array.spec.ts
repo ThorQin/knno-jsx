@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import { flushExecutionQueue, track } from '../src/signal.js';
 import { arraySignal, each, type ArrayChangeDescriptor } from '../src/array-signal.js';
-import { useContext } from '../src/context-node.js';
+import { useWindowContext } from '../src/window-context-node.js';
 
 const { JSDOM } = require('jsdom');
 const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', { url: 'http://localhost' });
@@ -10,7 +10,7 @@ const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', { url: 'http:
 describe('arrayEditor', () => {
 	describe('Basic operations', () => {
 		test('push adds item to end', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [getter, setter, editor] = arraySignal<number[]>([]);
 
 				editor.push(1);
@@ -25,7 +25,7 @@ describe('arrayEditor', () => {
 		});
 
 		test('pop removes item from end', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [, , editor] = arraySignal([1, 2, 3]);
 
 				editor.pop();
@@ -36,7 +36,7 @@ describe('arrayEditor', () => {
 		});
 
 		test('insert adds item at index', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [getter, , editor] = arraySignal([1, 3]);
 
 				editor.insert(1, 2);
@@ -45,7 +45,7 @@ describe('arrayEditor', () => {
 		});
 
 		test('remove deletes item at index', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [getter, , editor] = arraySignal([1, 2, 3]);
 
 				editor.remove(1, 1);
@@ -54,7 +54,7 @@ describe('arrayEditor', () => {
 		});
 
 		test('update replaces item at index', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [getter, , editor] = arraySignal([1, 2, 3]);
 
 				editor.update(1, 99);
@@ -65,7 +65,7 @@ describe('arrayEditor', () => {
 
 	describe('Edge cases', () => {
 		test('push to empty array', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [getter, , editor] = arraySignal<number[]>([]);
 				editor.push(1);
 				expect(getter()).toEqual([1]);
@@ -73,7 +73,7 @@ describe('arrayEditor', () => {
 		});
 
 		test('pop from single element array', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [getter, , editor] = arraySignal([1]);
 				editor.pop();
 				expect(getter()).toEqual([]);
@@ -81,7 +81,7 @@ describe('arrayEditor', () => {
 		});
 
 		test('remove all elements', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [getter, , editor] = arraySignal([1, 2, 3]);
 				editor.remove(0, 3);
 				expect(getter()).toEqual([]);
@@ -89,7 +89,7 @@ describe('arrayEditor', () => {
 		});
 
 		test('insert at beginning', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [getter, , editor] = arraySignal([2, 3]);
 				editor.insert(0, 1);
 				expect(getter()).toEqual([1, 2, 3]);
@@ -97,7 +97,7 @@ describe('arrayEditor', () => {
 		});
 
 		test('insert at end', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [getter, , editor] = arraySignal([1, 2]);
 				editor.insert(2, 3);
 				expect(getter()).toEqual([1, 2, 3]);
@@ -105,7 +105,7 @@ describe('arrayEditor', () => {
 		});
 
 		test('pop with count > 1', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [getter, , editor] = arraySignal([1, 2, 3, 4, 5]);
 				editor.pop(3);
 				expect(getter()).toEqual([1, 2]);
@@ -113,7 +113,7 @@ describe('arrayEditor', () => {
 		});
 
 		test('remove with count > 1', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [getter, , editor] = arraySignal([1, 2, 3, 4, 5]);
 				editor.remove(1, 3);
 				expect(getter()).toEqual([1, 5]);
@@ -123,7 +123,7 @@ describe('arrayEditor', () => {
 
 	describe('Object items', () => {
 		test('push object items', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				type Item = { id: number; name: string };
 				const [getter, , editor] = arraySignal<Item>([]);
 
@@ -139,7 +139,7 @@ describe('arrayEditor', () => {
 		});
 
 		test('update object item', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				type Item = { id: number; name: string };
 				const [getter, , editor] = arraySignal<Item>([
 					{ id: 1, name: 'Alice' },
@@ -155,7 +155,7 @@ describe('arrayEditor', () => {
 		});
 
 		test('remove object item', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				type Item = { id: number; name: string };
 				const [getter, , editor] = arraySignal<Item>([
 					{ id: 1, name: 'Alice' },
@@ -174,7 +174,7 @@ describe('arrayEditor', () => {
 
 	describe('Signal integration', () => {
 		test('setter without changed triggers full replace', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const [getter, setter] = arraySignal([1, 2, 3]);
 				setter([10, 20]);
 				expect(getter()).toEqual([10, 20]);
@@ -182,7 +182,7 @@ describe('arrayEditor', () => {
 		});
 
 		test('setter with changed descriptor carries descriptor', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const parent = document.createElement('div');
 				const [getter, setter] = arraySignal<number[]>([]);
 				const receivedChanges: (ArrayChangeDescriptor<number> | undefined)[] = [];

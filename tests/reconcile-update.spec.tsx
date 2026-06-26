@@ -15,8 +15,8 @@ describe('editor.update(i, item) via reconciliation', () => {
   });
 
   it('replace data: content updates for value() subscriptions', async () => {
-    const { useContext } = await import('@knno/jsx');
-    await useContext(dom.window as any, async () => {
+    const { useWindowContext } = await import('@knno/jsx');
+    await useWindowContext(dom.window as any, async () => {
       const [items, setData] = arraySignal(
         [{ id: 1, name: 'A' }, { id: 2, name: 'B' }],
         (item) => item.id
@@ -45,8 +45,8 @@ describe('editor.update(i, item) via reconciliation', () => {
   });
 
   it('replace data: non-reactive renderItem stays fixed', async () => {
-    const { useContext } = await import('@knno/jsx');
-    await useContext(dom.window as any, async () => {
+    const { useWindowContext } = await import('@knno/jsx');
+    await useWindowContext(dom.window as any, async () => {
       const [items, setData] = arraySignal(
         [{ id: 1, label: 'old1' }, { id: 2, label: 'old2' }],
         (item) => item.id

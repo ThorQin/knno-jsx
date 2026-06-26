@@ -2,28 +2,28 @@
 import { describe, expect, test } from 'vitest';
 import { signal, effect, track, updateDOM, destroySubscription, getPendingCount, isScheduled, flushExecutionQueue } from '../src/signal.js';
 import { appendAll } from '../src/utils.js';
-import { useContext } from '../src/context-node.js';
+import { useWindowContext } from '../src/window-context-node.js';
 
 const { JSDOM } = require('jsdom');
 const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', { url: 'http://localhost' });
 
 describe('Signal', () => {
 	test('Create and read a signal', () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const [getter] = signal(5);
 			expect(getter()).toBe(5);
 		});
 	});
 
 	test('Create signal with no initial value', () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const [getter] = signal<number | undefined>(undefined);
 			expect(getter()).toBeUndefined();
 		});
 	});
 
 	test('Update a signal', () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const [getter, setter] = signal(5);
 			setter(10);
 			expect(getter()).toBe(10);
@@ -31,7 +31,7 @@ describe('Signal', () => {
 	});
 
 	test('Signal notifies subscribers on value change', async () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const parent = document.createElement('div');
 			const [getter, setter] = signal(5);
 			let notified = false;
@@ -52,7 +52,7 @@ describe('Signal', () => {
 	});
 
 	test('Signal does NOT notify subscribers when setting same value', async () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const parent = document.createElement('div');
 			const [getter, setter] = signal(5);
 			let notifyCount = 0;
@@ -82,7 +82,7 @@ describe('Signal', () => {
 	});
 
 	test('Signal with object uses reference equality', async () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const parent = document.createElement('div');
 			const obj = { a: 1 };
 			const [getter, setter] = signal(obj);
@@ -109,7 +109,7 @@ describe('Signal', () => {
 	});
 
 	test('Signal with function value', () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const fn = () => 'hello';
 			const [getter, setter] = signal<() => string>(fn);
 			expect(getter()()).toBe('hello');
@@ -123,7 +123,7 @@ describe('Signal', () => {
 
 describe('Effect', () => {
 	test('Effect runs immediately', () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const parent = document.createElement('div');
 			const [getter] = signal(5);
 			let result = 0;
@@ -137,7 +137,7 @@ describe('Effect', () => {
 	});
 
 	test('Effect re-runs on signal change', async () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const parent = document.createElement('div');
 			const [getter, setter] = signal(5);
 			let result = 0;
@@ -156,7 +156,7 @@ describe('Effect', () => {
 	});
 
 	test('Effect does NOT re-run when setting same value', async () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const parent = document.createElement('div');
 			const [getter, setter] = signal(5);
 			let runCount = 0;
@@ -181,7 +181,7 @@ describe('Effect', () => {
 	});
 
 	test('Effect cleanup runs before re-execute', async () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const parent = document.createElement('div');
 			const [getter, setter] = signal(5);
 			const order: string[] = [];
@@ -204,7 +204,7 @@ describe('Effect', () => {
 	});
 
 	test('Effect cleanup runs on subscription destroy', async () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const parent = document.createElement('div');
 			let cleaned = false;
 
@@ -219,7 +219,7 @@ describe('Effect', () => {
 	});
 
 	test('Multiple signals in one effect', async () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const parent = document.createElement('div');
 			const [a, setA] = signal(1);
 			const [b, setB] = signal(2);
@@ -242,7 +242,7 @@ describe('Effect', () => {
 	});
 
 	test('Conditional signal tracking - unused signal does not trigger', async () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const parent = document.createElement('div');
 			const [condition, setCondition] = signal(true);
 			const [a, setA] = signal(1);
@@ -278,7 +278,7 @@ describe('Effect', () => {
 	});
 
 	test('Batching - multiple signal updates in one microtask trigger single re-run', async () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const parent = document.createElement('div');
 			const [a, setA] = signal(0);
 			const [b, setB] = signal(0);
@@ -305,7 +305,7 @@ describe('Effect', () => {
 	});
 
 	test('Multiple effects run independently', async () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const parentA = document.createElement('div');
 			const parentB = document.createElement('div');
 			const [value, setValue] = signal(1);
@@ -334,7 +334,7 @@ describe('Effect', () => {
 
 describe('Track + updateDOM', () => {
 	test('Track creates subscription and returns result', () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const parent = document.createElement('div');
 			const [sub, result, skipUpdateDOM] = track(parent, () => 'Hello');
 
@@ -345,7 +345,7 @@ describe('Track + updateDOM', () => {
 	});
 
 	test('appendAll with skipUpdateDOM skips DOM update', () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const parent = document.createElement('div');
 			appendAll(parent, (ctx) => {
 				ctx!.skipUpdateDOM = true;
@@ -355,7 +355,7 @@ describe('Track + updateDOM', () => {
 	});
 
 	test('updateDOM creates text nodes', () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const parent = document.createElement('div');
 			const [sub] = track(parent, () => 'Hello');
 
@@ -366,7 +366,7 @@ describe('Track + updateDOM', () => {
 	});
 
 	test('updateDOM replaces old nodes on update', async () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const parent = document.createElement('div');
 			const [getter, setter] = signal('first');
 
@@ -383,7 +383,7 @@ describe('Track + updateDOM', () => {
 	});
 
 	test('updateDOM handles null value with comment anchor', () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const parent = document.createElement('div');
 			const [sub] = track(parent, () => 'Hello');
 
@@ -396,7 +396,7 @@ describe('Track + updateDOM', () => {
 	});
 
 	test('updateDOM handles array value', () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const parent = document.createElement('div');
 			const [sub] = track(parent, () => ['Hello', ' ', 'World']);
 
@@ -407,7 +407,7 @@ describe('Track + updateDOM', () => {
 	});
 
 	test('updateDOM handles element node', () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const parent = document.createElement('div');
 			const span = document.createElement('span');
 			span.textContent = 'Test';
@@ -435,7 +435,7 @@ describe('Pending queue', () => {
 
 describe('RenderCtx', () => {
 	test('ctx.changed is undefined for initial render', () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const parent = document.createElement('div');
 			let receivedChanged: unknown = 'not-set';
 
@@ -449,7 +449,7 @@ describe('RenderCtx', () => {
 	});
 
 	test('ctx.changed carries descriptor from setter', async () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const parent = document.createElement('div');
 			const [getter, setter] = signal(0);
 			const receivedChanges: unknown[] = [];
@@ -470,7 +470,7 @@ describe('RenderCtx', () => {
 	});
 
 	test('ctx.owner points to the container element', () => {
-		useContext(dom.window as any, () => {
+		useWindowContext(dom.window as any, () => {
 			const parent = document.createElement('div');
 			let receivedOwner: Element | undefined;
 

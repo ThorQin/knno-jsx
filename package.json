@@ -1,6 +1,6 @@
 {
 	"name": "@knno/jsx",
-	"version": "2.3.1",
+	"version": "2.4.0",
 	"description": "A lightweight fine-grained reactive JSX runtime — no virtual DOM",
 	"type": "module",
 	"main": "./dist/node/cjs/index.cjs",
@@ -104,7 +104,7 @@
 		"build:benchmark": "pnpm run build && pnpm --filter @knno/jsx-benchmark run build",
 		"prebuild:demo": "pnpm run build",
 		"build:demo": "concurrently --kill-others-on-fail -n browser,server 'pnpm --filter @knno/jsx-demo run build' 'pnpm --filter @knno/jsx-ssr-demo run build'",
-		"dev": "concurrently --kill-others-on-fail -n framework,demo 'pnpm exec tsup --watch' 'pnpm --filter @knno/jsx-demo run dev'",
+		"dev": "concurrently --kill-others-on-fail -n framework,router,demo 'pnpm exec tsup --watch' 'pnpm --filter @knno/jsx-router run dev' 'pnpm --filter @knno/jsx-demo run dev'",
 		"dev:benchmark": "concurrently --kill-others-on-fail -n framework,benchmark 'pnpm exec tsup --watch' 'pnpm --filter @knno/jsx-benchmark run dev'",
 		"test": "vitest run",
 		"test:watch": "vitest",

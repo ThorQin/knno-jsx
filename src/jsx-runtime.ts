@@ -1,7 +1,8 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { getContext, noWindowFound } from '@context';
 import { NS, ns } from './namespace.js';
-import { popTracking, pushTracking } from './signal.js';
+import { REF_CLEANUP } from './signal.js';
+
 import type { BaseElement, ChildType, JSXClass, JSXFunction, ObjectProps } from './types.js';
 import {
 	appendAll,
@@ -42,7 +43,7 @@ function jx<T extends HTMLElement>(
 		if (isComponentClass(tag)) {
 			const obj = new tag(props);
 			elm = obj.render();
-			props.ref?.(obj);
+			(obj as any)[REF_CLEANUP] = props.ref?.(obj) ?? undefined;
 		} else if (
 			isHTMLElementClass<T>(tag) ||
 			isSVGElementClass<T>(tag) ||
@@ -50,11 +51,9 @@ function jx<T extends HTMLElement>(
 		) {
 			elm = new tag();
 			jsxGen(elm as BaseElement, props);
-			props.ref?.(elm);
+			(elm as any)[REF_CLEANUP] = props.ref?.(elm) ?? undefined;
 		} else {
-			pushTracking(null); // 压栈 null，防止追踪到外层 bind
 			elm = tag(props);
-			popTracking();
 		}
 	} else {
 		const ctx = getContext();
@@ -84,7 +83,7 @@ function jx<T extends HTMLElement>(
 			) as BaseElement;
 		}
 		jsxGen(elm as BaseElement, props);
-		props.ref?.(elm);
+		(elm as any)[REF_CLEANUP] = props.ref?.(elm) ?? undefined;
 	}
 	return elm;
 }

@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import { Component } from '../src/component.js';
 import { signal } from '../src/signal.js';
-import { useContext } from '../src/context-node.js';
+import { useWindowContext } from '../src/window-context-node.js';
 
 const { JSDOM } = require('jsdom');
 const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', { url: 'http://localhost' });
@@ -10,7 +10,7 @@ const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', { url: 'http:
 describe('Component', () => {
 	describe('Class Component', () => {
 		test('Create simple component', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				class MyComponent extends Component {
 					render() {
 						const div = document.createElement('div');
@@ -27,7 +27,7 @@ describe('Component', () => {
 		});
 
 		test('Component with props', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				interface MyProps {
 					name: string;
 				}
@@ -47,7 +47,7 @@ describe('Component', () => {
 		});
 
 		test('Component with children', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				interface ContainerProps {
 					children?: any[];
 				}
@@ -82,7 +82,7 @@ describe('Component', () => {
 		});
 
 		test('Component with signal state', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				class Counter extends Component {
 					private count = signal(0);
 
@@ -109,7 +109,7 @@ describe('Component', () => {
 
 	describe('Function Component', () => {
 		test('Function component returns element', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const MyComponent = (props: { text: string }) => {
 					const div = document.createElement('div');
 					div.textContent = props.text;
@@ -123,7 +123,7 @@ describe('Component', () => {
 		});
 
 		test('Function component with default props', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const MyComponent = (props: { text?: string }) => {
 					const div = document.createElement('div');
 					div.textContent = props.text ?? 'Default';

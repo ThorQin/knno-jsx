@@ -2,17 +2,23 @@
 import { getContext } from '@context';
 import { isIterable, isNode } from './utils.js';
 
+/** Symbol used to store ref cleanup functions on DOM elements / component instances.
+ * Cleanup is called when the element's owning subscription is destroyed. */
+export const REF_CLEANUP = Symbol('refCleanup');
+
 // ─── Types ───────────────────────────────────────────────────────────────────
 
-/** Generic type for change descriptors. Framework internals use this to describe what changed. */
-export type ChangeDescriptor = unknown;
+/** Base type for change descriptors. Allows access to `changed.type` in filter functions.
+ * For type-safe custom changes, use `signal<T, MyChange>()` and pass your own descriptor type. */
+export type ChangeDescriptor = Record<string, unknown>;
 /** Key type used for keyed subscriptions (O(1) lookup by key) */
 export type KeyType = string | number;
 
-/** Options for SignalSetter. Controls whether and how subscriptions are triggered. */
-export type SignalSetterOptions = {
+/** Options for SignalSetter. Controls whether and how subscriptions are triggered.
+ * @template C Change descriptor type for typed custom editors. Defaults to ChangeDescriptor. */
+export type SignalSetterOptions<C = ChangeDescriptor> = {
 	/** Change descriptor passed to subscribers (e.g. { type: 'update', index, item }) */
-	changed?: ChangeDescriptor;
+	changed?: C;
 	/** Force trigger even if the value hasn't changed (same reference). Default: false */
 	force?: boolean;
 } & (
@@ -23,7 +29,7 @@ export type SignalSetterOptions = {
 /** Options for SignalGetter. Controls how the subscription is linked to the signal. */
 export type GetterOptions =
 	| { key: KeyType | KeyType[] }
-	| { filter: (changed: ChangeDescriptor) => boolean };
+	| { filter: (changed: ChangeDescriptor | null) => boolean };
 
 /**
  * Signal getter function. When called, it reads the current value and optionally creates a subscription.
@@ -45,10 +51,11 @@ export type SignalGetter<T = any> = {
  *   - `force`: If true, trigger even if the value hasn't changed (same reference).
  *   - `key`: Only trigger keyed subscriptions matching this key.
  *   - `trigger`: Control which subscriptions fire ('all', 'keyed', 'nonKeyed').
+ * @template C Change descriptor type for typed custom editors. Defaults to ChangeDescriptor.
  */
-export type SignalSetter<T = any> = (value: T, options?: SignalSetterOptions) => void;
+export type SignalSetter<T = any, C = ChangeDescriptor> = (value: T, options?: SignalSetterOptions<C>) => void;
 /** A reactive signal: [getter, setter]. Created via signal(). */
-export type Signal<T = any> = [SignalGetter<T>, SignalSetter<T>];
+export type Signal<T = any, C = ChangeDescriptor> = [SignalGetter<T>, SignalSetter<T, C>];
 
 /** Context passed to subscription functions during execution */
 export type RenderCtx = {
@@ -76,9 +83,11 @@ export type Subscription = {
 	/** Key(s) for keyed subscriptions, registered via getter({ key }) */
 	keys?: KeyType[];
 	/** Filter function: changes that don't pass the filter won't be queued for execution */
-	filter?: (changed: ChangeDescriptor) => boolean;
+	filter?: (changed: ChangeDescriptor | null) => boolean;
 	/** Subscription level (executionStack.length at creation time). Used to order execution: parents before children. */
 	level?: number;
+	/** Context values set by `provide()` along the subscription chain. Used by the Context API. */
+	_context?: Map<symbol, unknown>;
 };
 
 function subscribe(owner: Element | null, fn: (ctx?: RenderCtx) => unknown): Subscription {
@@ -211,7 +220,7 @@ function ensureMapSet<K1 extends object, K2, V>(
 }
 
 /** Link the current subscription to its parent in the execution stack */
-export function linkParent(sub: Subscription): void {
+function linkParent(sub: Subscription): void {
 	const parentSub = executionStack[executionStack.length - 2];
 	if (parentSub && sub.parent === null) {
 		sub.parent = parentSub;
@@ -274,8 +283,10 @@ function triggerAllKeyedSubs<K1 extends object, K2>(
  * The getter reads the current value and optionally creates a subscription.
  * The setter updates the value and triggers all affected subscriptions.
  * @param initialValue Initial value
+ * @template C Change descriptor type for typed custom editors. Defaults to ChangeDescriptor.
  */
-export function signal<T>(initialValue: T): Signal<T> {
+export function signal<T, C = ChangeDescriptor>(initialValue: T): Signal<T, C> {
+	type S = Signal<T, C>;
 	let value = initialValue;
 
 	const getter: SignalGetter<T> = ((options?: GetterOptions) => {
@@ -341,12 +352,12 @@ export function signal<T>(initialValue: T): Signal<T> {
 		}
 	};
 
-	return [getter, setter];
+	return [getter, setter] as S;
 }
 
 // ─── Execution Queue ─────────────────────────────────────────────────────────
 
-const pendingQueue: Map<Subscription, ChangeDescriptor[]> = new Map();
+const pendingQueue: Map<Subscription, (ChangeDescriptor | undefined)[]> = new Map();
 let scheduled = false;
 
 function hasAncestorInQueue(sub: Subscription): boolean {
@@ -410,21 +421,28 @@ function isAncestorOf(ancestor: Subscription, child: Subscription): boolean {
 	return false;
 }
 
-/** Flush all pending subscription executions. Sorted by level (parents before children). */
+/** Flush all pending subscription executions. Sorted by level (parents before children).
+ * Uses a while loop so subscriptions queued during execution (e.g., setOutlet inside an effect)
+ * are also processed in the same flush cycle. */
 export function flushExecutionQueue(): void {
 	scheduled = false;
-	// 按层级从低到高排序，确保父级订阅先于子级订阅执行
-	const entries = [...pendingQueue.entries()].sort((a, b) => (a[0].level ?? 0) - (b[0].level ?? 0));
-	for (const [sub, changes] of entries) {
-		for (const changed of changes) {
-			try {
-				executeSubscription(sub, changed);
-			} catch (e) {
-				console.error('[knno-jsx] Subscription execution error:', e, { owner: sub.owner?.tagName });
+	while (pendingQueue.size > 0) {
+		const entries = [...pendingQueue.entries()].sort((a, b) => (a[0].level ?? 0) - (b[0].level ?? 0));
+		pendingQueue.clear();
+		for (const [sub, changes] of entries) {
+			for (const changed of changes) {
+				try {
+					executeSubscription(sub, changed);
+				} catch (e) {
+					if (_onError) {
+						_onError(e, { owner: sub.owner, sub });
+					} else {
+						console.error('[knno-jsx] Subscription execution error:', e, { owner: sub.owner?.tagName });
+					}
+				}
 			}
 		}
 	}
-	pendingQueue.clear();
 }
 
 // ─── Subscription Execution ──────────────────────────────────────────────────
@@ -503,6 +521,15 @@ function cleanupSubscription(sub: Subscription): void {
 	}
 	sub.signals.clear();
 
+	// 清理 ref 清理函数（存在 sub 负责的 DOM 节点上）
+	for (const node of sub._domNodes) {
+		const cleanup = (node as any)[REF_CLEANUP];
+		if (cleanup) {
+			cleanup();
+			(node as any)[REF_CLEANUP] = undefined;
+		}
+	}
+
 	// 清理 filter
 	sub.filter = undefined;
 }
@@ -517,7 +544,7 @@ export function getCurrentSub(): Subscription | undefined {
  * disconnect signal bindings, clear children sets, remove from pending queue.
  * Leaves parent subscriptions intact — only children are destroyed.
  */
-export function cleanChildren(sub: Subscription): void {
+function cleanChildren(sub: Subscription): void {
 	if (!sub.children) return;
 	for (const child of sub.children) {
 		cleanupSubscription(child);
@@ -695,6 +722,29 @@ export function track(
 		rootSubCollector.add(sub);
 	}
 	return [sub, result, ctx.skipUpdateDOM];
+}
+
+// ─── derived ──────────────────────────────────────────────────────────────────
+
+/**
+ * Create a derived signal: a read-only signal that automatically tracks its dependencies.
+ * The getter re-evaluates whenever any dependency changes.
+ * @param fn A pure function that computes the derived value
+ */
+export function derived<T>(fn: () => T): SignalGetter<T> {
+	const [get, set] = signal(fn());
+	effect(() => set(fn()));
+	return get;
+}
+
+/**
+ * Global error handler for subscription execution errors.
+ * When set, overrides the default console.error behavior.
+ */
+let _onError: ((error: unknown, info: { owner: Element | null; sub: Subscription }) => void) | null = null;
+
+export function onError(handler: typeof _onError): void {
+	_onError = handler;
 }
 
 // ─── effect ──────────────────────────────────────────────────────────────────

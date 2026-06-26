@@ -2,7 +2,7 @@
 import { describe, expect, test } from 'vitest';
 import { h, fragment } from '../src/factory.js';
 import { appendAll } from '../src/utils.js';
-import { useContext } from '../src/context-node.js';
+import { useWindowContext } from '../src/window-context-node.js';
 
 const { JSDOM } = require('jsdom');
 const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', { url: 'http://localhost' });
@@ -10,7 +10,7 @@ const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', { url: 'http:
 describe('Factory', () => {
 	describe('h() - JSX factory', () => {
 		test('Create simple element', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const div = h('div', null, 'Hello');
 				expect(div.tagName).toBe('DIV');
 				expect(div.textContent).toBe('Hello');
@@ -18,7 +18,7 @@ describe('Factory', () => {
 		});
 
 		test('Create element with attributes', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const div = h('div', { id: 'test', class: 'container' });
 				expect(div.id).toBe('test');
 				expect(div.className).toBe('container');
@@ -26,7 +26,7 @@ describe('Factory', () => {
 		});
 
 		test('Create element with children', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const div = h('div', null,
 					h('span', null, 'Child 1'),
 					h('span', null, 'Child 2')
@@ -38,7 +38,7 @@ describe('Factory', () => {
 		});
 
 		test('Create element with mixed children', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const div = h('div', null,
 					'Text',
 					h('span', null, 'Element'),
@@ -52,14 +52,14 @@ describe('Factory', () => {
 		});
 
 		test('Create element with null children', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const div = h('div', null, null, undefined, 'text');
 				expect(div.textContent).toBe('text');
 			});
 		});
 
 		test('Create self-closing element', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const img = h('img', { src: 'test.jpg', alt: 'Test' });
 				expect(img.tagName).toBe('IMG');
 				expect(img.getAttribute('src')).toBe('test.jpg');
@@ -68,7 +68,7 @@ describe('Factory', () => {
 		});
 
 		test('Create element with style object', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const div = h('div', { style: { color: 'red', fontSize: '16px' } });
 				expect(div.style.color).toBe('red');
 				expect(div.style.fontSize).toBe('16px');
@@ -76,7 +76,7 @@ describe('Factory', () => {
 		});
 
 		test('Create element with event handler', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				let clicked = false;
 				const button = h('button', { onClick: () => { clicked = true; } });
 				button.click();
@@ -85,7 +85,7 @@ describe('Factory', () => {
 		});
 
 		test('Create input element', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const input = h('input', { type: 'text', placeholder: 'Enter...' });
 				expect(input.tagName).toBe('INPUT');
 				expect(input.getAttribute('type')).toBe('text');
@@ -96,7 +96,7 @@ describe('Factory', () => {
 
 	describe('fragment()', () => {
 		test('Create fragment from array', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const children = [
 					document.createTextNode('Hello'),
 					document.createTextNode(' World')
@@ -108,7 +108,7 @@ describe('Factory', () => {
 		});
 
 		test('Create empty fragment', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const result = fragment(null, []);
 				expect(result).toBeInstanceOf(dom.window.DocumentFragment);
 				expect((result as DocumentFragment).childNodes.length).toBe(0);
@@ -118,7 +118,7 @@ describe('Factory', () => {
 
 	describe('appendAll()', () => {
 		test('Append text node', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const parent = document.createElement('div');
 				appendAll(parent, 'Hello');
 				expect(parent.textContent).toBe('Hello');
@@ -126,7 +126,7 @@ describe('Factory', () => {
 		});
 
 		test('Append text string', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const parent = document.createElement('div');
 				appendAll(parent, 'Hello');
 				expect(parent.textContent).toBe('Hello');
@@ -134,7 +134,7 @@ describe('Factory', () => {
 		});
 
 		test('Append array of strings', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const parent = document.createElement('div');
 				appendAll(parent, ['Hello', ' ', 'World']);
 				expect(parent.textContent).toBe('Hello World');
@@ -142,7 +142,7 @@ describe('Factory', () => {
 		});
 
 		test('Append nested array', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const parent = document.createElement('div');
 				appendAll(parent, [['Hello'], [' ', 'World']]);
 				expect(parent.textContent).toBe('Hello World');
@@ -150,7 +150,7 @@ describe('Factory', () => {
 		});
 
 		test('Append null/undefined', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const parent = document.createElement('div');
 				appendAll(parent, null);
 				appendAll(parent, undefined);
@@ -159,7 +159,7 @@ describe('Factory', () => {
 		});
 
 		test('Append number', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const parent = document.createElement('div');
 				appendAll(parent, 42);
 				expect(parent.textContent).toBe('42');
@@ -167,7 +167,7 @@ describe('Factory', () => {
 		});
 
 		test('Append boolean is ignored', () => {
-			useContext(dom.window as any, () => {
+			useWindowContext(dom.window as any, () => {
 				const parent = document.createElement('div');
 				appendAll(parent, true);
 				expect(parent.childNodes.length).toBe(0);

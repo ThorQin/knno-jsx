@@ -3,6 +3,7 @@
 import { getContext, noWindowFound } from '@context';
 import { Component } from './component.js';
 import {
+	REF_CLEANUP,
 	destroySubscriptions,
 	type RenderCtx,
 	startRootCollection,
@@ -44,6 +45,8 @@ export function setCSS(element: BaseElement, object: CSSStyle | string) {
 		style.cssText = object;
 		return;
 	}
+	// 先清空所有内联样式，防止上次设置的 key 在本轮不存在时残留
+	style.cssText = '';
 	function setCSSProperty(k: string, value: unknown) {
 		if (value !== null && value !== undefined) {
 			const v = `${value}`.trim();
@@ -277,10 +280,22 @@ export function render(
 
 	const destroyFn = () => {
 		destroySubscriptions(rootSubs);
+		cleanupRefInSubtree(target);
 		target.innerHTML = '';
 	};
 
 	return destroyFn;
+}
+
+/** Walk the subtree and call REF_CLEANUP on any remaining nodes (static content without subscriptions). */
+function cleanupRefInSubtree(root: Node): void {
+	const walker = root.ownerDocument?.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
+	if (!walker) return;
+	let node: Node | null;
+	while ((node = walker.nextNode())) {
+		const c = (node as any)[REF_CLEANUP];
+		if (c) { c(); (node as any)[REF_CLEANUP] = undefined; }
+	}
 }
 
 export async function renderAsync(
@@ -309,6 +324,7 @@ export async function renderAsync(
 
 	const destroyFn = () => {
 		destroySubscriptions(rootSubs);
+		cleanupRefInSubtree(target);
 		target.innerHTML = '';
 	};
 

@@ -1,0 +1,14 @@
+{
+	"extends": "./tsconfig.json",
+	"compilerOptions": {
+		"declaration": true,
+		"emitDeclarationOnly": true,
+		"declarationDir": "./dist",
+		"outDir": "./dist",
+		"paths": {
+			"@knno/jsx": ["../src/index.ts"],
+			"@knno/jsx/*": ["../src/*"]
+		}
+	},
+	"include": ["src"]
+}

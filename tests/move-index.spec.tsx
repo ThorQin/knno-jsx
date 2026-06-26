@@ -22,8 +22,8 @@ describe('editor.move index subscription', () => {
   }
 
   it('initial indices', async () => {
-    const { useContext } = await import('@knno/jsx');
-    await useContext(dom.window as any, async () => {
+    const { useWindowContext } = await import('@knno/jsx');
+    await useWindowContext(dom.window as any, async () => {
       const [items] = arraySignal<string>(['A', 'B', 'C']);
       const destroy = render(() => (
         <ul>
@@ -43,8 +43,8 @@ describe('editor.move index subscription', () => {
   });
 
   it('forward move updates indices', async () => {
-    const { useContext } = await import('@knno/jsx');
-    await useContext(dom.window as any, async () => {
+    const { useWindowContext } = await import('@knno/jsx');
+    await useWindowContext(dom.window as any, async () => {
       const [items, , editor] = arraySignal<string>(['A', 'B', 'C', 'D', 'E']);
       const c = doc.getElementById('app')!;
       const destroy = render(() => (
@@ -71,8 +71,8 @@ describe('editor.move index subscription', () => {
   });
 
   it('backward move updates indices', async () => {
-    const { useContext } = await import('@knno/jsx');
-    await useContext(dom.window as any, async () => {
+    const { useWindowContext } = await import('@knno/jsx');
+    await useWindowContext(dom.window as any, async () => {
       const [items, , editor] = arraySignal<string>(['A', 'B', 'C', 'D', 'E']);
       const c = doc.getElementById('app')!;
       const destroy = render(() => (
@@ -99,8 +99,8 @@ describe('editor.move index subscription', () => {
   });
 
   it('multi-item move updates indices', async () => {
-    const { useContext } = await import('@knno/jsx');
-    await useContext(dom.window as any, async () => {
+    const { useWindowContext } = await import('@knno/jsx');
+    await useWindowContext(dom.window as any, async () => {
       const [items, , editor] = arraySignal<string>(['A', 'B', 'C', 'D', 'E', 'F', 'G']);
       const c = doc.getElementById('app')!;
       const destroy = render(() => (
@@ -129,8 +129,8 @@ describe('editor.move index subscription', () => {
   });
 
   it('move then push', async () => {
-    const { useContext } = await import('@knno/jsx');
-    await useContext(dom.window as any, async () => {
+    const { useWindowContext } = await import('@knno/jsx');
+    await useWindowContext(dom.window as any, async () => {
       const [items, , editor] = arraySignal<string>(['A', 'B', 'C']);
       const c = doc.getElementById('app')!;
       const destroy = render(() => (
@@ -166,8 +166,8 @@ describe('editor.move index subscription', () => {
 
   // Fixed by level-based ordering in flushExecutionQueue.
   it('move after insert', async () => {
-    const { useContext } = await import('@knno/jsx');
-    await useContext(dom.window as any, async () => {
+    const { useWindowContext } = await import('@knno/jsx');
+    await useWindowContext(dom.window as any, async () => {
       const [items, , editor] = arraySignal<string>(['A', 'B', 'C']);
       const c = doc.getElementById('app')!;
       const destroy = render(() => (

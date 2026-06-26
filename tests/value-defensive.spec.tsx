@@ -17,8 +17,8 @@ describe('value() defensive: direct usage must not crash', () => {
   // {value()} 直接使用——不应死循环或崩溃
   // 正确写法是 {() => value()}，但误写不应导致无限递归
   it('value() direct in JSX children — no stack overflow', async () => {
-    const { useContext } = await import('@knno/jsx');
-    await useContext(dom.window as any, async () => {
+    const { useWindowContext } = await import('@knno/jsx');
+    await useWindowContext(dom.window as any, async () => {
       const [items, setData] = arraySignal(
         [{ id: 1, name: 'A' }, { id: 2, name: 'B' }],
         (item) => item.id
@@ -47,8 +47,8 @@ describe('value() defensive: direct usage must not crash', () => {
 
   // value(key, getter) 直接使用——同样不应崩溃
   it('value(key, getter) direct in JSX — no stack overflow', async () => {
-    const { useContext } = await import('@knno/jsx');
-    await useContext(dom.window as any, async () => {
+    const { useWindowContext } = await import('@knno/jsx');
+    await useWindowContext(dom.window as any, async () => {
       const [items, setData] = arraySignal(
         [{ id: 1, name: 'A' }, { id: 2, name: 'B' }],
         (item) => item.id
