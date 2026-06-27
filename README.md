@@ -2,7 +2,6 @@
 
 [![npm version](https://img.shields.io/npm/v/@knno/jsx)](https://www.npmjs.com/package/@knno/jsx)
 [![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](https://opensource.org/licenses/MIT)
-[![CI](https://gitee.com/thor.qin/knno-jsx/badge.svg)](https://gitee.com/thor.qin/knno-jsx/actions)
 [![Bundle Size](https://img.shields.io/bundlephobia/minzip/@knno/jsx)](https://bundlephobia.com/package/@knno/jsx)
 
 A lightweight JSX runtime with fine-grained reactivity — no virtual DOM.
