@@ -247,11 +247,11 @@ describe('transform', () => {
 
 	// ─── Style edge cases ─────────────────────────────────────────────
 
-	it('should handle style as object literal (non-function): uses setAttr', () => {
+	it('should handle style as object literal (non-function): uses setCSS', () => {
 		const result = transform('<div style={{ color: "red" }}>text</div>', 'test.tsx');
 		expect(result).not.toBeNull();
-		// Object literal → setAttr binding (non-reactive, just setAttribute)
-		expect(result!.code).toContain('setAttr');
+		// Object literal → setCSS (non-reactive), NOT setAttr which would stringify to "[object Object]"
+		expect(result!.code).toContain('setCSS');
 		expect(result!.code).toContain('color');
 	});
 

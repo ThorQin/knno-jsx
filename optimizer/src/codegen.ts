@@ -164,10 +164,15 @@ export function generateBinding(binding: Binding, helperImports: Set<string>): s
 		}
 
 		case 'style': {
-			helperImports.add('setCSS');
-			helperImports.add('track');
 			const exprStr = exprToString(binding.expr);
-			return `track(${binding.nodeVar}, (ctx) => { ctx.skipUpdateDOM = true; setCSS(${binding.nodeVar}, (${exprStr})()); return [${binding.nodeVar}]; });`;
+			if (binding.reactive) {
+				helperImports.add('setCSS');
+				helperImports.add('track');
+				return `track(${binding.nodeVar}, (ctx) => { ctx.skipUpdateDOM = true; setCSS(${binding.nodeVar}, (${exprStr})()); return [${binding.nodeVar}]; });`;
+			}
+			// Non-reactive style (ObjectExpression, Identifier, etc.) — one-time setCSS
+			helperImports.add('setCSS');
+			return `setCSS(${binding.nodeVar}, ${exprStr});`;
 		}
 
 		case 'prop': {
@@ -205,9 +210,34 @@ export function generateOptimizedCode(
 	lines.push(`const _root = ${templateName}();`);
 	const navLines = generateNavigation(result.elements, result.singleRoot, result.bindings);
 	lines.push(...navLines);
+	// Group styleProps bindings by nodeVar for a single track call per element
+	const stylePropsByNode = new Map<string, { property: string; expr: any }[]>();
+	const bindingsToEmit: Binding[] = [];
 	for (const binding of result.bindings) {
+		if (binding.type === 'styleProps') {
+			const group = stylePropsByNode.get(binding.nodeVar) || [];
+			group.push(...binding.props);
+			stylePropsByNode.set(binding.nodeVar, group);
+		} else {
+			bindingsToEmit.push(binding);
+		}
+	}
+
+	for (const binding of bindingsToEmit) {
 		lines.push(generateBinding(binding, helperImports));
 	}
+
+	// Generate grouped style property bindings as single track call per element
+	for (const [nodeVar, props] of stylePropsByNode) {
+		helperImports.add('track');
+		const propSetters = props.map(
+			(p) => `${nodeVar}.style.setProperty(${JSON.stringify(p.property)}, ${exprToString(p.expr)})`,
+		);
+		lines.push(
+			`track(${nodeVar}, (ctx) => { ctx.skipUpdateDOM = true; ${propSetters.join('; ')}; return [${nodeVar}]; });`,
+		);
+	}
+
 	lines.push('return _root;');
 	return lines.join('\n');
 }

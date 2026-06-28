@@ -19,7 +19,8 @@ export interface ElementDesc {
 export type Binding =
 	| { type: 'attr'; nodeVar: string; attr: string; expr: t.Expression }
 	| { type: 'class'; nodeVar: string; expr: t.Expression }
-	| { type: 'style'; nodeVar: string; expr: t.Expression }
+	| { type: 'style'; nodeVar: string; expr: t.Expression; reactive: boolean }
+	| { type: 'styleProps'; nodeVar: string; props: { property: string; expr: t.Expression }[] }
 	| { type: 'prop'; nodeVar: string; prop: string; expr: t.Expression }
 	| { type: 'event'; nodeVar: string; event: string; expr: t.Expression; capture: boolean }
 	| { type: 'ref'; nodeVar: string; expr: t.Expression }
@@ -71,6 +72,10 @@ function escapeAttr(str: string): string {
 
 function escapeText(str: string): string {
 	return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+}
+
+function camelToKebab(str: string): string {
+	return str.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 }
 
 // ─── Context ─────────────────────────────────────────────────────────────────
@@ -249,7 +254,45 @@ function handleStyleAttr(varName: string, value: t.JSXAttribute['value'], static
 		const expr = value.expression;
 		if (!bt.isExpression(expr)) return;
 		if (bt.isArrowFunctionExpression(expr) || bt.isFunctionExpression(expr)) {
-			ctx.bindings.push({ type: 'style', nodeVar: varName, expr });
+			// Try to split static/dynamic for () => ({ ... }) pattern
+			const body = (bt.isArrowFunctionExpression(expr) || bt.isFunctionExpression(expr)) ? expr.body : null;
+			const objExpr = bt.isObjectExpression(body) ? body : null;
+			if (objExpr) {
+				const staticParts: string[] = [];
+				const dynamicProps: { property: string; expr: t.Expression }[] = [];
+				for (const prop of objExpr.properties) {
+					// Skip spread elements and computed keys — can't split
+					if (!bt.isObjectProperty(prop) || prop.computed) {
+						// Fallback: whole style as reactive binding
+						ctx.bindings.push({ type: 'style', nodeVar: varName, expr, reactive: true });
+						return;
+					}
+					const propName = bt.isIdentifier(prop.key)
+						? camelToKebab(prop.key.name)
+						: bt.isStringLiteral(prop.key) ? prop.key.value : null;
+					if (!propName) {
+						ctx.bindings.push({ type: 'style', nodeVar: varName, expr, reactive: true });
+						return;
+					}
+					const pVal = prop.value as t.Expression;
+					if (bt.isStringLiteral(pVal)) {
+						staticParts.push(`${propName}: ${pVal.value}`);
+					} else if (bt.isNumericLiteral(pVal)) {
+						staticParts.push(`${propName}: ${pVal.value}`);
+					} else {
+						dynamicProps.push({ property: propName, expr: pVal });
+					}
+				}
+				if (staticParts.length > 0) {
+					staticAttrs.push(`style="${escapeAttr(staticParts.join('; '))}"`);
+				}
+				if (dynamicProps.length > 0) {
+					ctx.bindings.push({ type: 'styleProps', nodeVar: varName, props: dynamicProps });
+				}
+				return;
+			}
+			// Can't split (BlockStatement body etc.) — reactive style binding via setCSS
+			ctx.bindings.push({ type: 'style', nodeVar: varName, expr, reactive: true });
 		} else if (bt.isBooleanLiteral(expr)) {
 			if (expr.value) staticAttrs.push('style="true"');
 		} else if (bt.isNullLiteral(expr)) {
@@ -259,7 +302,9 @@ function handleStyleAttr(varName: string, value: t.JSXAttribute['value'], static
 		} else if (bt.isNumericLiteral(expr)) {
 			staticAttrs.push(`style="${String(expr.value)}"`);
 		} else {
-			ctx.bindings.push({ type: 'attr', nodeVar: varName, attr: 'style', expr });
+			// Non-function expression (ObjectExpression, Identifier, etc.)
+			// → use setCSS (non-reactive), NOT setAttr which would stringify objects to "[object Object]"
+			ctx.bindings.push({ type: 'style', nodeVar: varName, expr, reactive: false });
 		}
 	}
 }

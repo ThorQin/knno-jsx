@@ -119,6 +119,14 @@ export function arraySignal<T>(initialValue: T[], keyFn?: (item: T) => string | 
 		if (keyFn) {
 			// 有 key 函数：智能 reconciliation
 			const oldValue = getter.value;
+			// 全量替换场景（空数组↔非空）跳过 reconcile，避免逐个 insert/remove 的 O(n²) 开销
+			if (oldValue.length === 0 || newValue.length === 0) {
+				setter(newValue, {
+					changed: options?.changed ?? { type: 'replace' },
+					force: options?.force ?? true,
+				});
+				return;
+			}
 			const isReactive = reactiveFlags.get(getter) ?? false;
 			reconcile(oldValue, newValue, editor, keyFn, getter, isReactive);
 		} else {
@@ -295,13 +303,6 @@ export function each<T>(
 		};
 	}
 
-	/** Sync all rows' index field to match their position in the rows array */
-	function updateRowIndices(): void {
-		for (let i = 0; i < rows.length; i++) {
-			rows[i].index = i;
-		}
-	}
-
 	/** Create a row: renderItem → transfer eachSub.children to row.subs → clear */
 	function createRow(item: T, _ctx: RenderCtx, insertIndex = -1): RowRecord {
 		const row: RowRecord = {
@@ -379,7 +380,9 @@ export function each<T>(
 				}
 				// 单次 splice 代替循环内多次 splice（O(n+k) 代替 O(k·n)）
 				rows.splice(change.index, 0, ...newRows);
-				updateRowIndices();
+				// Only update indices of rows that shifted (those after the insert point).
+				// For append/push, change.index + inserted === rows.length — loop body is zero iterations.
+				for (let i = change.index + change.items.length; i < rows.length; i++) rows[i].index = i;
 				const refNode = rows[change.index + change.items.length]?.node as ChildNode | undefined;
 				if (refNode) {
 					refNode.before(frag);
@@ -392,7 +395,9 @@ export function each<T>(
 			case 'remove': {
 				const change = ctx.changed as Extract<ArrayChangeDescriptor<T>, { type: 'remove' }>;
 				const removed = rows.splice(change.index, change.count);
-				updateRowIndices();
+				// Only update indices of rows that shifted (those after the remove point).
+				// For pop from end, change.index === rows.length — loop body is zero iterations.
+				for (let i = change.index; i < rows.length; i++) rows[i].index = i;
 				for (const row of removed) destroyRow(row);
 				break;
 			}
@@ -424,7 +429,9 @@ export function each<T>(
 
 				// 插入到新位置
 				rows.splice(to, 0, ...movedRows);
-				updateRowIndices();
+				// Only update indices in the affected range [min(from,to), end)
+				const moveStart = Math.min(from, to);
+				for (let i = moveStart; i < rows.length; i++) rows[i].index = i;
 
 				// 移动 DOM 节点
 				const refNode = rows[to + count]?.node as ChildNode | undefined;
@@ -496,14 +503,12 @@ export function each<T>(
 					} else {
 						for (const row of rows) (row.node as ChildNode).remove();
 					}
-					rows.length = 0;
-
-					// 再创建新行（用 fragment 批量追加）
+					// 再创建新行（用 fragment 批量追加，预分配避免 push 扩容）
 					const frag = owner.ownerDocument.createDocumentFragment();
+					rows.length = items.length;
 					for (let i = 0; i < items.length; i++) {
-						const row = createRow(items[i], ctx, i);
-						rows.push(row);
-						frag.appendChild(row.node);
+						rows[i] = createRow(items[i], ctx, i);
+						frag.appendChild(rows[i].node);
 					}
 					owner.appendChild(frag);
 				}
@@ -605,19 +610,30 @@ export function reconcile<T>(
 	const lisPositions = longestIncreasingSubsequence(existingCurrent);
 	const lisSet = new Set(lisPositions);
 
-	// 5. 从左到右处理新数组，执行 insert / move
+	// 5. 从左到右处理新数组，执行 insert / move（连续新项批量插入，避免 O(n²)）
 	let existingIdx = 0;
-	for (let i = 0; i < newData.length; i++) {
+	let i = 0;
+	while (i < newData.length) {
 		if (newToCurrent[i] === -1) {
-			// 新项，插入
-			editor.insert(i, newData[i]);
-			// 更新 idxToKey 和 currentKeyIdx：在 i 处插入新 key
-			idxToKey.splice(i, 0, newKeys[i]);
-			// 插入位置及之后的 key 索引 +1
-			for (let j = i + 1; j < idxToKey.length; j++) {
+			// 新项：找到连续的新项范围，批量插入
+			let end = i + 1;
+			while (end < newData.length && newToCurrent[end] === -1) end++;
+			if (end - i > 1) {
+				editor.insert(i, ...newData.slice(i, end));
+				idxToKey.splice(i, 0, ...newKeys.slice(i, end));
+			} else {
+				editor.insert(i, newData[i]);
+				idxToKey.splice(i, 0, newKeys[i]);
+			}
+			// 更新被推移的 key 索引
+			for (let j = end; j < idxToKey.length; j++) {
 				currentKeyIdx.set(idxToKey[j], j);
 			}
-			currentKeyIdx.set(newKeys[i], i);
+			// 设置新插入的 key
+			for (let k = i; k < end; k++) {
+				currentKeyIdx.set(newKeys[k], k);
+			}
+			i = end;
 		} else {
 			// 已有项
 			if (!lisSet.has(existingIdx)) {
@@ -634,6 +650,7 @@ export function reconcile<T>(
 				}
 			}
 			existingIdx++;
+			i++;
 		}
 	}
 

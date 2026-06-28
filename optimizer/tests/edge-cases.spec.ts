@@ -183,13 +183,58 @@ describe('edge cases', () => {
 		expect(result!.code).toContain('color: red');
 	});
 
-	it('dynamic style function: uses setCSS+track', () => {
+	it('dynamic style function: splits into individual style.setProperty bindings', () => {
 		const result = transform(
 			'<div style={() => ({ color: theme() })}>text</div>',
 			'test.tsx',
 		);
 		expect(result).not.toBeNull();
+		// All-dynamic ObjectExpression → style.setProperty per property (better than full setCSS)
+		expect(result!.code).toContain('style.setProperty');
+		expect(result!.code).toContain('color');
+		expect(result!.code).toContain('theme()');
+	});
+
+	it('style with all-static ObjectExpression: all properties in template, zero bindings', () => {
+		const result = transform(
+			'<div style={() => ({ color: "red", fontSize: 14 })}>text</div>',
+			'test.tsx',
+		);
+		expect(result).not.toBeNull();
+		const tmpls = getTemplates(result!.code);
+		expect(tmpls.length).toBe(1);
+		expect(tmpls[0]).toContain('color: red');
+		expect(tmpls[0]).toContain('font-size: 14');
+		// Zero runtime cost — no setCSS, setProperty, or track
+		expect(result!.code).not.toContain('setCSS');
+		expect(result!.code).not.toContain('setProperty');
+		expect(result!.code).not.toContain('track(');
+	});
+
+	it('style with mixed static/dynamic: static in template, dynamic as setProperty', () => {
+		const result = transform(
+			'<div style={() => ({ color: "red", fontSize: dynamicSize })}>text</div>',
+			'test.tsx',
+		);
+		expect(result).not.toBeNull();
+		const tmpls = getTemplates(result!.code);
+		// Static part in template
+		expect(tmpls[0]).toContain('color: red');
+		// Dynamic part as individual setProperty (not full setCSS)
+		expect(result!.code).toContain('style.setProperty');
+		expect(result!.code).toContain('dynamicSize');
+		expect(result!.code).not.toContain('setCSS');
+	});
+
+	it('style ObjectExpression with computed key: falls back to reactive setCSS', () => {
+		const result = transform(
+			'<div style={() => ({ [dynamicKey]: "red" })}>text</div>',
+			'test.tsx',
+		);
+		expect(result).not.toBeNull();
+		// Computed key → can't split, fall back to reactive style binding
 		expect(result!.code).toContain('setCSS');
+		expect(result!.code).toContain('track(');
 	});
 
 	// ─── 9. Deep nesting ───────────────────────────────────────────────

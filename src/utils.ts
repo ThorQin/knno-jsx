@@ -39,14 +39,33 @@ function camelToKebabCase(str: string): string {
 	return str.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 }
 
+/** Tracks the CSS property keys last set by setCSS() on each element.
+ * Used to clean up stale properties without clearing cssText (which breaks transitions).
+ * WeakMap ensures entries are GC'd when the element is removed from DOM. */
+const _prevStyleKeys = new WeakMap<Element, Set<string>>();
+
 export function setCSS(element: BaseElement, object: CSSStyle | string) {
 	const style = element.style;
 	if (typeof object === 'string') {
+		// String mode: replace all, clear tracked keys
 		style.cssText = object;
+		_prevStyleKeys.delete(element);
 		return;
 	}
-	// 先清空所有内联样式，防止上次设置的 key 在本轮不存在时残留
-	style.cssText = '';
+	// Build new key set and compute which old keys to clean up
+	const newKeys = new Set<string>();
+	for (const [key] of Object.entries(object)) {
+		newKeys.add(key.startsWith('--') ? key : camelToKebabCase(key));
+	}
+	// Remove stale properties: keys set last time but not in this update
+	const prevKeys = _prevStyleKeys.get(element);
+	if (prevKeys) {
+		for (const k of prevKeys) {
+			if (!newKeys.has(k)) style.removeProperty(k);
+		}
+	}
+	// Cache new keys for next diff
+	_prevStyleKeys.set(element, newKeys);
 	function setCSSProperty(k: string, value: unknown) {
 		if (value !== null && value !== undefined) {
 			const v = `${value}`.trim();
