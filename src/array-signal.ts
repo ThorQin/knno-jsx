@@ -1,14 +1,14 @@
 import {
 	type ChangeDescriptor,
-	REF_CLEANUP,
 	destroySubscription,
 	getCurrentSub,
 	popTracking,
 	pushTracking,
+	REF_CLEANUP,
 	type RenderCtx,
+	signal,
 	type SignalGetter,
 	type Subscription,
-	signal,
 	updateDOM,
 } from './signal.js';
 
@@ -348,7 +348,10 @@ export function each<T>(
 		row.subs.clear();
 		row.fieldSubs.clear();
 		const cleanup = (row.node as any)[REF_CLEANUP];
-		if (cleanup) { cleanup(); (row.node as any)[REF_CLEANUP] = undefined; }
+		if (cleanup) {
+			cleanup();
+			(row.node as any)[REF_CLEANUP] = undefined;
+		}
 		(row.node as ChildNode).remove();
 	}
 
@@ -411,7 +414,10 @@ export function each<T>(
 					oldRow.subs.clear();
 					oldRow.fieldSubs.clear();
 					const cleanup = (oldRow.node as any)[REF_CLEANUP];
-					if (cleanup) { cleanup(); (oldRow.node as any)[REF_CLEANUP] = undefined; }
+					if (cleanup) {
+						cleanup();
+						(oldRow.node as any)[REF_CLEANUP] = undefined;
+					}
 				}
 				const row = createRow(change.item, ctx, idx);
 				(oldRow?.node as ChildNode)?.replaceWith(row.node);
@@ -479,39 +485,40 @@ export function each<T>(
 				// case 'replace'：全量重建
 				const owner = ctx.owner!;
 
-				// 批量清理所有行订阅的 JS 状态
-				for (const row of rows) {
-					for (const sub of row.subs) destroySubscription(sub);
-				}
-
+				// Clear fast path：跳过逐行 destroySubscription，仅从信号 Maps 移除
 				if (items.length === 0 && rows.length > 0) {
-					// Clear：批量移除 DOM 节点
-					if (owner.childNodes.length === rows.length) {
-						// owner 的所有子节点都是 our rows，安全批量清除
-						owner.replaceChildren();
-					} else {
-						// 有其他子节点，逐行删除
-						for (const row of rows) {
-							(row.node as ChildNode).remove();
-						}
+					for (const row of rows) {
+						for (const sub of row.subs) destroySubscription(sub);
 					}
-					rows.length = 0;
-				} else {
-					// 先删旧行
+					// 安全清除 DOM：确认 owner 里没有其他子节点再批量清除
 					if (owner.childNodes.length === rows.length) {
 						owner.replaceChildren();
 					} else {
 						for (const row of rows) (row.node as ChildNode).remove();
 					}
-					// 再创建新行（用 fragment 批量追加，预分配避免 push 扩容）
-					const frag = owner.ownerDocument.createDocumentFragment();
-					rows.length = items.length;
-					for (let i = 0; i < items.length; i++) {
-						rows[i] = createRow(items[i], ctx, i);
-						frag.appendChild(rows[i].node);
-					}
-					owner.appendChild(frag);
+					rows.length = 0;
+					break;
 				}
+
+				// 批量清理所有行订阅的 JS 状态
+				for (const row of rows) {
+					for (const sub of row.subs) destroySubscription(sub);
+				}
+
+				// 先删旧行
+				if (owner.childNodes.length === rows.length) {
+					owner.replaceChildren();
+				} else {
+					for (const row of rows) (row.node as ChildNode).remove();
+				}
+				// 再创建新行（用 fragment 批量追加，预分配避免 push 扩容）
+				const frag = owner.ownerDocument.createDocumentFragment();
+				rows.length = items.length;
+				for (let i = 0; i < items.length; i++) {
+					rows[i] = createRow(items[i], ctx, i);
+					frag.appendChild(rows[i].node);
+				}
+				owner.appendChild(frag);
 				break;
 			}
 		}
