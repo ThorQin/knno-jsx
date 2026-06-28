@@ -10,6 +10,10 @@ scripts/results
 .clinerules
 .marscode
 # optimizer — stale declaration files emitted by accidental tsc run
+/src/*.d.ts
+/router/*.d.ts
+/router/src/*.d.ts
+/router/tests/*.d.ts
 /optimizer/*.d.ts
 /optimizer/src/*.d.ts
 /optimizer/tests/*.d.ts
