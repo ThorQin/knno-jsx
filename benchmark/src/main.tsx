@@ -49,7 +49,7 @@ render(() => {
 		<div class="container">
 			<div class="jumbotron">
 				<div class="row">
-					<div class="col-md-6"><h1>knno-jsx</h1></div>
+					<div class="col-md-6"><h1>knno-jsx-keyed</h1></div>
 					<div class="col-md-6">
 						<div class="row">
 							<Button id="run" text="Create 1,000 rows" fn={run} />
