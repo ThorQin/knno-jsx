@@ -591,7 +591,8 @@ export function updateDOM(sub: Subscription, value: unknown): void {
 	if (
 		(typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') &&
 		sub._domNodes.length === 1 &&
-		sub._domNodes[0].nodeType === Node.TEXT_NODE
+		sub._domNodes[0].nodeType === Node.TEXT_NODE &&
+		sub._domNodes[0].parentNode  // ← 确保节点仍在文档中
 	) {
 		sub._domNodes[0].nodeValue = String(value);
 		return;
@@ -604,6 +605,7 @@ export function updateDOM(sub: Subscription, value: unknown): void {
 		// This guard prevents errors if DOM nodes are manually removed outside the framework lifecycle.
 		// Note: This does NOT auto-unsubscribe; it only prevents runtime crashes.
 		if (!firstNode.parentNode) {
+			sub._domNodes = [];  // ← 清理引用，避免后续持续命中快速路径修改游离节点
 			return;
 		}
 	}
@@ -619,7 +621,7 @@ export function updateDOM(sub: Subscription, value: unknown): void {
 	if (value === null || value === undefined) {
 		const anchor = ctx.document.createComment('knno');
 		if (sub._domNodes.length > 0) {
-			(sub._domNodes[0] as ChildNode).replaceWith(anchor);
+			syncReplace(sub, sub._domNodes[0] as ChildNode, anchor);
 		} else {
 			parent.appendChild(anchor);
 		}
@@ -633,21 +635,21 @@ export function updateDOM(sub: Subscription, value: unknown): void {
 	if (newNodes.length === 0) {
 		const anchor = ctx.document.createComment('knno');
 		if (sub._domNodes.length > 0) {
-			(sub._domNodes[0] as ChildNode).replaceWith(anchor);
+			syncReplace(sub, sub._domNodes[0] as ChildNode, anchor);
 		} else {
 			parent.appendChild(anchor);
 		}
 		sub._domNodes = [anchor];
 	} else if (newNodes.length === 1) {
 		if (sub._domNodes.length > 0) {
-			(sub._domNodes[0] as ChildNode).replaceWith(newNodes[0]);
+			syncReplace(sub, sub._domNodes[0] as ChildNode, newNodes[0]);
 		} else {
 			parent.appendChild(newNodes[0]);
 		}
 		sub._domNodes = [newNodes[0]];
 	} else {
 		if (sub._domNodes.length > 0) {
-			(sub._domNodes[0] as ChildNode).replaceWith(newNodes[0]);
+			syncReplace(sub, sub._domNodes[0] as ChildNode, newNodes[0]);
 			let refNode = newNodes[0] as ChildNode;
 			for (let i = 1; i < newNodes.length; i++) {
 				refNode.after(newNodes[i]);
@@ -659,6 +661,23 @@ export function updateDOM(sub: Subscription, value: unknown): void {
 			}
 		}
 		sub._domNodes = newNodes;
+	}
+}
+
+/**
+ * Replace oldNode with newNode and sync the change up the subscription chain.
+ * Fixes the issue where an inner track() replaces a COMMENT anchor with a real element,
+ * but parent subscriptions' _domNodes arrays still reference the old COMMENT node,
+ * causing the new element to be missed during cleanup on route change.
+ */
+function syncReplace(sub: Subscription, oldNode: ChildNode, newNode: Node): void {
+	oldNode.replaceWith(newNode);
+	// Sync parent subscriptions' _domNodes so they track the new node
+	let parent = sub.parent;
+	while (parent) {
+		const idx = parent._domNodes.indexOf(oldNode);
+		if (idx !== -1) parent._domNodes[idx] = newNode;
+		parent = parent.parent;
 	}
 }
 
@@ -686,7 +705,9 @@ function valueToNodes(value: unknown, ctx: ReturnType<typeof getWindowContext>):
 		return nodes;
 	}
 
-	// Functions — same handling as appendAll: wrap in track, return resulting nodes
+	// Functions — evaluate inside a reactive context.
+	// Use appendAll with a temp fragment to get the correct reactive context
+	// for JSX components that need provide() or other context APIs.
 	if (typeof value === 'function') {
 		const frag = ctx.document.createDocumentFragment();
 		appendAll(frag, value);
