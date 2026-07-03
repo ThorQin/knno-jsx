@@ -3,14 +3,14 @@
 import { getWindowContext, noWindowFound } from '@context';
 import { Component } from './component.js';
 import {
-	REF_CLEANUP,
 	destroySubscriptions,
+	REF_CLEANUP,
 	type RenderCtx,
 	startRootCollection,
 	stopRootCollection,
 	track,
 	updateDOM,
-} from './signal.js';
+} from './signal/signal.js';
 
 import type {
 	BaseElement,
@@ -20,8 +20,10 @@ import type {
 	EventHandler,
 	EventMap,
 	JSXClass,
+	JSXNode,
 	ObjectProps,
 } from './types.js';
+import { VNODE } from './vnode.js';
 
 export function isHTMLElement(obj: any): obj is HTMLElement {
 	return obj?.nodeType === 1;
@@ -91,15 +93,18 @@ export function setCSS(element: BaseElement, object: CSSStyle | string) {
 	});
 }
 
-export function appendAll(parent: ParentNode, children: ChildType | ChildType[] | undefined) {
+export function appendAll(parent: ParentNode, children: JSXNode | undefined, realOwner?: Element | null) {
 	if (children === undefined || children === null || typeof children === 'boolean') return;
 	if (typeof children === 'function') {
+		const key = (children as any)._key as string | undefined;
+		const owner = realOwner ?? (parent as Element);
 		const [sub, result, skipUpdateDOM] = track(
-			parent as Element,
+			owner,
 			children as (ctx?: RenderCtx) => unknown,
+			key,
 		);
 		if (!skipUpdateDOM) {
-			updateDOM(sub, result);
+			updateDOM(sub, result, parent);
 		} else {
 			if (Array.isArray(result)) {
 				sub._domNodes = result;
@@ -111,9 +116,16 @@ export function appendAll(parent: ParentNode, children: ChildType | ChildType[] 
 		}
 	} else if (typeof children === 'string' || isNode(children)) {
 		parent.append(children as string | Node);
+	} else if (typeof children === 'object' && VNODE in children) {
+		// ... skip
+	} else if (Array.isArray(children)) {
+		const len = children.length;
+		for (let i = 0; i < len; i++) {
+			appendAll(parent, children[i], realOwner);
+		}
 	} else if (isIterable(children)) {
 		for (const child of children) {
-			appendAll(parent, child);
+			appendAll(parent, child, realOwner);
 		}
 	} else {
 		parent.append(`${children}`);
@@ -279,16 +291,10 @@ function resolveTarget(selectorOrElement?: string | HTMLElement): HTMLElement | 
 	return ctx.document.body;
 }
 
-export function render(renderFunc: () => Node | (() => unknown)): () => void;
-export function render(renderFunc: () => Node | (() => unknown), selector: string): () => void;
-export function render(
-	renderFunc: () => Node | (() => unknown),
-	parentElement: HTMLElement,
-): () => void;
-export function render(
-	renderFunc: () => Node | (() => unknown),
-	selectorOrElement?: string | HTMLElement,
-) {
+export function render(renderFunc: () => JSXNode): () => void;
+export function render(renderFunc: () => JSXNode, selector: string): () => void;
+export function render(renderFunc: () => JSXNode, parentElement: HTMLElement): () => void;
+export function render(renderFunc: () => JSXNode, selectorOrElement?: string | HTMLElement) {
 	const target = resolveTarget(selectorOrElement);
 	if (!target) return () => {};
 
@@ -313,23 +319,24 @@ function cleanupRefInSubtree(root: Node): void {
 	let node: Node | null;
 	while ((node = walker.nextNode())) {
 		const c = (node as any)[REF_CLEANUP];
-		if (c) { c(); (node as any)[REF_CLEANUP] = undefined; }
+		if (c) {
+			c();
+			(node as any)[REF_CLEANUP] = undefined;
+		}
 	}
 }
 
+export async function renderAsync(renderFunc: () => Promise<JSXNode>): Promise<() => void>;
 export async function renderAsync(
-	renderFunc: () => Promise<Node | (() => unknown)>,
-): Promise<() => void>;
-export async function renderAsync(
-	renderFunc: () => Promise<Node | (() => unknown)>,
+	renderFunc: () => Promise<JSXNode>,
 	selector: string,
 ): Promise<() => void>;
 export async function renderAsync(
-	renderFunc: () => Promise<Node | (() => unknown)>,
+	renderFunc: () => Promise<JSXNode>,
 	parentElement: HTMLElement,
 ): Promise<() => void>;
 export async function renderAsync(
-	renderFunc: () => Promise<Node | (() => unknown)>,
+	renderFunc: () => Promise<JSXNode>,
 	selectorOrElement?: string | HTMLElement,
 ) {
 	const target = resolveTarget(selectorOrElement);

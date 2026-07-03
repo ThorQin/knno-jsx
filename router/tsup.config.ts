@@ -1,21 +1,15 @@
-import { execSync } from 'child_process';
 import { defineConfig } from 'tsup';
 
 export default defineConfig({
 	entry: ['src/index.ts'],
-	format: ['esm', 'cjs'],
+	format: ['esm'],
+	platform: 'browser',
 	clean: true,
 	splitting: false,
 	sourcemap: true,
-	onSuccess: () => {
-		try {
-			execSync('tsc --project tsconfig.build.json --emitDeclarationOnly', {
-				stdio: 'pipe',
-			});
-		} catch {
-			// declaration generation may fail in watch/dev mode if
-			// @knno/jsx framework types haven't been built yet.
-			// Run `pnpm run build` in root first for production.
-		}
+	dts: {
+		entry: 'src/index.ts',
+		resolve: true,
 	},
+	external: ['@knno/jsx'],
 });

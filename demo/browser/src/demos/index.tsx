@@ -1,5 +1,6 @@
 export { Basic } from './Basic';
 export { RouterDemo } from './RouterDemo';
+export { HistoryModeDemo } from './HistoryModeDemo';
 export { SignalText } from './SignalText';
 export { SignalAttribute } from './SignalAttribute';
 export { SignalStyle } from './SignalStyle';

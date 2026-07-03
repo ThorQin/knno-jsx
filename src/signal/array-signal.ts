@@ -1,15 +1,14 @@
+import type { JSXNode } from '../types.js';
 import {
 	type ChangeDescriptor,
 	destroySubscription,
+	executeSubscription,
 	getCurrentSub,
-	popTracking,
-	pushTracking,
 	REF_CLEANUP,
 	type RenderCtx,
-	signal,
 	type SignalGetter,
 	type Subscription,
-	updateDOM,
+	signal,
 } from './signal.js';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
@@ -225,7 +224,7 @@ type RowRecord = {
 	node: Node;
 	rid: number;
 	subs: Set<Subscription>;
-	fieldSubs: Map<string | symbol, Subscription>;
+	fieldSubs: Map<string | symbol, Set<Subscription>>;
 	/** Current index in the rows array, maintained by each */
 	index: number;
 	/** renderItem returned a function (reactive expression). Row needs full rebuild on data change. */
@@ -234,8 +233,8 @@ type RowRecord = {
 
 export function each<T>(
 	getter: SignalGetter<T[]>,
-	renderItem: (item: T, value: ValueAccessor<T>, index: IndexAccessor) => Node,
-): (ctx: RenderCtx) => Node[] {
+	renderItem: (item: T, value: ValueAccessor<T>, index: IndexAccessor) => JSXNode,
+): (ctx: RenderCtx) => JSXNode {
 	let rid = 0;
 	const rows: RowRecord[] = [];
 
@@ -254,14 +253,16 @@ export function each<T>(
 			if (key === undefined) {
 				// 无参：订阅整行，返回当前行数据
 				if (shouldRegister) {
-					row.fieldSubs.set(ROW_KEY, sub!);
+					if (!row.fieldSubs.has(ROW_KEY)) row.fieldSubs.set(ROW_KEY, new Set());
+					row.fieldSubs.get(ROW_KEY)!.add(sub!);
 					row.subs.add(sub!);
 				}
 				return getter.value[row.index];
 			}
 			// 指定字段：订阅字段，返回字段值
 			if (shouldRegister) {
-				row.fieldSubs.set(key, sub!);
+				if (!row.fieldSubs.has(key)) row.fieldSubs.set(key, new Set());
+				row.fieldSubs.get(key)!.add(sub!);
 				row.subs.add(sub!);
 			}
 			return innerGetter!(getter.value[row.index]);
@@ -360,12 +361,7 @@ export function each<T>(
 
 		// 设置 cleanup 回调：当 eachSub 被外层销毁时，精准清理所有行
 		eachSub.cleanup = () => {
-			for (const row of rows) {
-				for (const sub of row.subs) {
-					destroySubscription(sub);
-				}
-				(row.node as ChildNode).remove();
-			}
+			for (const row of rows) destroyRow(row);
 			rows.length = 0;
 		};
 
@@ -459,20 +455,35 @@ export function each<T>(
 						const fields = Array.isArray(field) ? field : [field];
 						for (const f of fields) {
 							if (f === ROW_KEY) {
-								// ROW_KEY 触发该行所有 field 订阅
-								for (const [, sub] of row.fieldSubs) {
-									pushTracking(sub);
-									const result = sub.fn();
-									popTracking();
-									updateDOM(sub, result);
+								// ROW_KEY: 快照所有 subs → 清理旧注册 → 执行（执行中 value() 自动注册新 key）
+								const allSubs: Subscription[] = [];
+								for (const subs of row.fieldSubs.values()) {
+									for (const sub of subs) {
+										allSubs.push(sub);
+									}
+								}
+								for (const sub of allSubs) {
+									for (const [k, s] of row.fieldSubs) {
+										if (s.has(sub)) {
+											s.delete(sub);
+											if (s.size === 0) row.fieldSubs.delete(k);
+										}
+									}
+									executeSubscription(sub);
 								}
 							} else {
-								const sub = row.fieldSubs.get(f);
-								if (sub) {
-									pushTracking(sub);
-									const result = sub.fn();
-									popTracking();
-									updateDOM(sub, result);
+								const subs = row.fieldSubs.get(f);
+								if (subs) {
+									const snapshot = Array.from(subs);
+									for (const sub of snapshot) {
+										for (const [k, s] of row.fieldSubs) {
+											if (s.has(sub)) {
+												s.delete(sub);
+												if (s.size === 0) row.fieldSubs.delete(k);
+											}
+										}
+										executeSubscription(sub);
+									}
 								}
 							}
 						}

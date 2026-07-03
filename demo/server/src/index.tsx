@@ -1,5 +1,6 @@
 import { Fragment, render, Component, type ObjectProps, type CSSStyle, WebComponents, useWindowContext } from '@knno/jsx';
 import { parseHTML } from 'linkedom';
+import { h } from '@knno/jsx';
 
 const window = parseHTML('<html><body></body></html>');
 
@@ -8,11 +9,11 @@ class MyWebComponent extends window.HTMLElement {
 	constructor() {
 		super();
 		this.attachShadow({ mode: 'open' });
-		this.shadowRoot?.append(<h2>MyWebComponent</h2>);
+		this.shadowRoot?.append(<h2>MyWebComponent</h2> as Element);
 	}
 	connectedCallback() {
 		console.log('MyWebComponent connectedCallback');
-		this.shadowRoot?.append(<div>connectedCallback: {this.childNodes}</div>);
+		this.shadowRoot?.append(<div>connectedCallback: {this.childNodes}</div> as Element);
 	}
 }
 

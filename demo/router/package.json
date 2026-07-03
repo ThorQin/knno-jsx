@@ -1,0 +1,19 @@
+{
+	"name": "@knno/jsx-router-demo",
+	"version": "1.0.0",
+	"private": true,
+	"scripts": {
+		"dev": "vite",
+		"build": "vite build",
+		"preview": "vite preview"
+	},
+	"dependencies": {
+		"@knno/jsx": "link:../..",
+		"@knno/jsx-router": "link:../../router"
+	},
+	"devDependencies": {
+		"@playwright/test": "^1.61.1",
+		"playwright": "^1.60.0",
+		"vite": "^8.0.13"
+	}
+}

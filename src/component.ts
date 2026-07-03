@@ -3,7 +3,7 @@
 import { getWindowContext } from '@context';
 import { jsxs } from './jsx-runtime.js';
 
-import type { BaseElement, ElementProps, ObjectProps } from './types.js';
+import type { BaseElement, ElementProps, JSXNode, ObjectProps } from './types.js';
 
 export type Fn<T> = Omit<
 	{
@@ -24,7 +24,7 @@ export abstract class Component<P extends ObjectProps<C>, C extends Component<P>
 	/**
 	 * Render and return root element of the component.
 	 */
-	protected abstract render(): Node | (() => unknown);
+	protected abstract render(): JSXNode;
 
 	/**
 	 * Set property of the component(this.props).

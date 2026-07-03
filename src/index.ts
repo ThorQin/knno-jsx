@@ -1,36 +1,33 @@
 export { getWindowContext, noWindowFound, useWindowContext, useWindowContextAsync } from '@context';
-export * from './array-signal.js';
 export * from './component.js';
-export * from './window-context-type.js';
 export * from './factory.js';
 export { Fragment, jsx, jsxDEV, jsxs } from './jsx-runtime.js';
 export * from './namespace.js';
-export { createContext, Context, ProviderProps } from './reactive-context.js';
+export * from './signal/array-signal.js';
+export { Context, createContext, ProviderProps } from './signal/reactive-context.js';
 export {
 	// Types
 	ChangeDescriptor,
-	KeyType,
-	SignalSetterOptions,
+	derived,
+	effect,
 	GetterOptions,
+	getCurrentSub,
+	KeyType,
+	keepAlive,
+	onError,
+	// Symbol
+	REF_CLEANUP,
+	RenderCtx,
+	Signal,
 	SignalGetter,
 	SignalSetter,
-	Signal,
-	RenderCtx,
+	SignalSetterOptions,
 	Subscription,
 	// Functions
 	signal,
-	effect,
-	derived,
-	onError,
 	track,
-	flushExecutionQueue,
-	getCurrentSub,
-	getPendingCount,
-	isScheduled,
-	getSubscriptionTree,
-	updateDOM,
-	// Symbol
-	REF_CLEANUP,
-} from './signal.js';
+} from './signal/signal.js';
 export * from './types.js';
 export * from './utils.js';
+export * from './vnode.js';
+export * from './window-context-type.js';

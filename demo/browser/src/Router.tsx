@@ -1,5 +1,5 @@
 import type { ChildType } from '@knno/jsx';
-import { Router, Route } from '@knno/jsx-router';
+import { Router, Route, Outlet } from '@knno/jsx-router';
 import type { RouteParams } from '@knno/jsx-router';
 import { Home } from './Home';
 import { DemoPage } from './Demo';
@@ -21,23 +21,27 @@ function AppLayout(child: unknown) {
 	);
 }
 
+/** Posts list or child post. */
+function UserPosts({ id }: { id: string }) {
+	return (
+		<Outlet>
+			<div>
+				<h2>Posts by user {id}</h2>
+				<p><a href={'#/users/' + id + '/posts/first-post'} style={{ color: '#0070f3', cursor: 'pointer' }}>First post</a></p>
+				<p><a href={'#/users/' + id} style={{ color: '#0070f3', cursor: 'pointer' }}>← Back to user</a></p>
+			</div>
+		</Outlet>
+	);
+}
+
 export function AppRouter() {
 	return (
 		<Router layout={AppLayout}>
 			<Route path="/" element={() => <Home />} />
 			<Route path="/demo/:demoKey" element={({ demoKey }: RouteParams) => <DemoPage demoKey={demoKey} />} />
 			<Route path="/users" element={() => <UsersLayout />}>
-				<Route path="/:id" element={({ id }: RouteParams) => <UserProfile id={id} />}>
-					<Route path="/posts" element={(p: RouteParams & { outlet?: unknown }) => {
-						if (p.outlet) return (p.outlet as () => unknown)();
-						return (
-							<div>
-								<h2>Posts by user {p.id}</h2>
-								<p><a href={'#/users/' + p.id + '/posts/first-post'} style={{ color: '#0070f3', cursor: 'pointer' }}>First post</a></p>
-								<p><a href={'#/users/' + p.id} style={{ color: '#0070f3', cursor: 'pointer' }}>← Back to user</a></p>
-							</div>
-						);
-					}}>
+				<Route path="/:id" element={({ id }: RouteParams) => <UserProfile id={id} />} enterClass="fade-in" leaveClass="fade-out">
+					<Route path="/posts" element={(p: RouteParams) => <UserPosts id={p.id} />}>
 						<Route path="/:slug" element={({ id, slug }: RouteParams) => <UserPost id={id} slug={slug} />} />
 					</Route>
 				</Route>

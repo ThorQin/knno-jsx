@@ -1,10 +1,11 @@
+import { JSXNode } from '@knno/jsx';
 import * as Demos from './demos';
 
 export interface NavItem {
 	key: string;
 	title: string;
 	desc: string;
-	component: (props: Record<string, never>) => Node;
+	component: (props: Record<string, never>) => JSXNode;
 }
 
 export const navItems: NavItem[] = [
@@ -30,6 +31,7 @@ export const navItems: NavItem[] = [
 	{ key: 'render-destroy', title: 'render() Destroy', desc: 'Cleanup function from render()', component: Demos.RenderDestroy },
 	{ key: 'reactive-context', title: 'Reactive Context', desc: 'createContext, provide, use — subscription tree context', component: Demos.ReactiveContext },
 	{ key: 'router', title: 'Router Demo', desc: 'Nested routes with params and wildcard', component: Demos.RouterDemo },
+	{ key: 'history', title: 'History Mode Demo', desc: 'HTML5 History API routing with pushState', component: Demos.HistoryModeDemo },
 ];
 
 export function DemoPage({ demoKey }: { demoKey: string }) {

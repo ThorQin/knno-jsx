@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { describe, expect, test } from 'vitest';
-import { signal, effect, track, flushExecutionQueue } from '../src/signal.js';
-import { createContext } from '../src/reactive-context.js';
+import { signal, effect, track, flushExecutionQueue } from '../src/signal/signal.js';
+import { createContext } from '../src/signal/reactive-context.js';
 import { useWindowContext } from '../src/window-context-node.js';
 
 const { JSDOM } = require('jsdom');

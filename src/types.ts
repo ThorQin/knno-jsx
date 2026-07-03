@@ -1,9 +1,9 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 /** biome-ignore-all lint/complexity/noBannedTypes: <> */
 import type { Properties as CSSProperties } from 'csstype';
-// import { _isReactiveList } from './array-signal.js';
 import type { Component } from './component.js';
 import type { JSXElementEventMap, JSXGlobalEventHandlersEventMap } from './event-map.js';
+import type { VNode } from './vnode.js';
 
 type CSSObj = CSSProperties | CSSStyleDeclaration;
 export type CSSStyle = CSSObj | Record<keyof CSSObj, () => CSSObj[keyof CSSObj]>;
@@ -23,11 +23,14 @@ export type ChildType =
 	| Date
 	| Node
 	| Iterable<ChildType>
-	| undefined
-	| Function;
+	| VNode
+	| Function
+	| undefined;
+
+export type JSXNode = ChildType | ChildType[];
 
 export type BaseProps = {
-	children?: ChildType | ChildType[];
+	children?: JSXNode;
 };
 
 export type ObjectProps<T> = BaseProps & {
@@ -82,14 +85,12 @@ export type ComponentProps<
 	? ElementPropsWithoutRef<ExtendElement> & { ref?: (elem: T) => void }
 	: ObjectProps<T>;
 
-export type JSXFunction = (
-	props: Record<string, any> & { children?: ChildType | ChildType[] },
-) => ChildType | ChildType[] | Node | (() => unknown);
+export type JSXFunction = (props: Record<string, any> & { children?: JSXNode }) => JSXNode;
 
 export interface JSXClass<T> {
 	// biome-ignore lint/suspicious/noMisleadingInstantiator: <>
 	new (props: ObjectProps<T>): this;
-	render(): Node | (() => unknown);
+	render(): JSXNode;
 }
 
 declare global {
@@ -326,6 +327,6 @@ declare global {
 		};
 
 		type ElementClass = JSXFunction | Component<any>;
-		type Element = Node;
+		type Element = JSXNode;
 	}
 }

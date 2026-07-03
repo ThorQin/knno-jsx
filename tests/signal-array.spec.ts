@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { describe, expect, test } from 'vitest';
-import { flushExecutionQueue, track } from '../src/signal.js';
-import { arraySignal, each, type ArrayChangeDescriptor } from '../src/array-signal.js';
+import { flushExecutionQueue, track } from '../src/signal/signal.js';
+import { arraySignal, each, type ArrayChangeDescriptor } from '../src/signal/array-signal.js';
 import { useWindowContext } from '../src/window-context-node.js';
 
 const { JSDOM } = require('jsdom');
@@ -211,3 +211,4 @@ describe('arrayEditor', () => {
 		});
 	});
 });
+

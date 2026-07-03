@@ -1,3 +1,5 @@
+import { pathParams, searchParams } from '@knno/jsx-router';
+
 export function RouterDemo() {
 	return (
 		<div>
@@ -10,10 +12,12 @@ export function RouterDemo() {
 				<li><a href="#/users/42" style={{ color: '#0070f3', cursor: 'pointer' }}>/users/42 — User profile</a></li>
 				<li><a href="#/users/99" style={{ color: '#0070f3', cursor: 'pointer' }}>/users/99 — User profile</a></li>
 				<li><a href="#/users/42/posts/first-post" style={{ color: '#0070f3', cursor: 'pointer' }}>/users/42/posts/first-post — User post (3 levels deep)</a></li>
+				<li><a href="#/users?tab=active&sort=asc" style={{ color: '#0070f3', cursor: 'pointer' }}>/users?tab=active&amp;sort=asc — Search params demo</a></li>
 			</ul>
 
 			<div style={{ marginTop: '12px', padding: '12px', background: '#f9f9f9', borderRadius: '6px', fontSize: '13px', fontFamily: 'monospace', lineHeight: '1.6' }}>
-				{`Route config:  /users  →  children: [ /:id ]  →  children: [ /posts/:slug ]`}
+				<div>Route config: /users → /:id → /posts/:slug</div>
+				<div style={{ marginTop: '8px', color: '#0070f3' }}>Search params: {() => JSON.stringify(searchParams())}</div>
 			</div>
 		</div>
 	);

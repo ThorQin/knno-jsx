@@ -1,11 +1,11 @@
-import { signal, Component, type ObjectProps, type BaseProps } from '@knno/jsx';
+import { signal, Component, type ObjectProps, type BaseProps, type JSXNode } from '@knno/jsx';
 
 type GreetingProps = ObjectProps<GreetingComp> & {
 	name: string;
 };
 
 class GreetingComp extends Component<GreetingProps> {
-	protected render(): Node {
+	protected render(): JSXNode {
 		return <span>Hello, {this.props.name}!</span>;
 	}
 	sayHello() {

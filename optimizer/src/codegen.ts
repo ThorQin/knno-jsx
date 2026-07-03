@@ -187,8 +187,9 @@ export function generateBinding(binding: Binding, helperImports: Set<string>): s
 		}
 
 		case 'ref': {
+			helperImports.add('REF_CLEANUP');
 			const exprStr = exprToString(binding.expr);
-			return `${exprStr}(${binding.nodeVar});`;
+			return `${binding.nodeVar}[REF_CLEANUP] = (${exprStr})(${binding.nodeVar}) ?? undefined;`;
 		}
 
 		case 'child': {
@@ -196,6 +197,8 @@ export function generateBinding(binding: Binding, helperImports: Set<string>): s
 			const exprStr = exprToString(binding.expr);
 			return `appendAll(${binding.nodeVar}, ${exprStr});`;
 		}
+		default:
+			return '';
 	}
 }
 

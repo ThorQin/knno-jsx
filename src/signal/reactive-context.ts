@@ -1,6 +1,6 @@
+import type { JSXNode } from '../types.js';
 import type { SignalGetter } from './signal.js';
 import { getCurrentSub } from './signal.js';
-import type { ChildType } from './types.js';
 
 /** Props for the context Provider component. */
 export type ProviderProps<T> = {
@@ -15,7 +15,7 @@ export type Context<T> = {
 	/** JSX form: `<Theme.Provider value={val}>{() => <Comp />}</Theme.Provider>` */
 	Provider: (props: ProviderProps<T>) => Node;
 	/** Function form. Value pushes onto a stack for `renderChildren`. */
-	provide(value: T | SignalGetter<T>, renderChildren: () => unknown): ChildType | ChildType[];
+	provide(value: T | SignalGetter<T>, renderChildren: () => unknown): JSXNode;
 	/**
 	 * Returns a getter that reads from the top of the context stack at call time.
 	 * Use in JSX: `{theme}` or `{() => theme()}` — always call the getter.
@@ -28,10 +28,7 @@ const contextStack: Map<symbol, unknown>[] = [];
 export function createContext<T>(defaultValue: T): Context<T> {
 	const id = Symbol('context');
 
-	function provide(
-		value: T | SignalGetter<T>,
-		renderChildren: () => unknown,
-	): ChildType | ChildType[] {
+	function provide(value: T | SignalGetter<T>, renderChildren: () => unknown): JSXNode {
 		const sub = getCurrentSub();
 		if (!sub) throw new Error('context.provide() must be called in a reactive context');
 
@@ -44,7 +41,7 @@ export function createContext<T>(defaultValue: T): Context<T> {
 		entry.set(id, typeof value === 'function' ? value : () => value);
 		contextStack.push(entry);
 		try {
-			return renderChildren() as ChildType | ChildType[];
+			return renderChildren() as JSXNode;
 		} finally {
 			contextStack.pop();
 		}

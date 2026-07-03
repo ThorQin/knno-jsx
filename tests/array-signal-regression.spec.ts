@@ -1,0 +1,63 @@
+import { describe, expect, test } from 'vitest';
+import { JSDOM } from 'jsdom';
+import { destroySubscription, track, REF_CLEANUP, flushExecutionQueue } from '../src/signal/signal';
+import { arraySignal, each } from '../src/signal/array-signal';
+import { useWindowContext } from '../src/window-context-node';
+
+const dom = new JSDOM('<!DOCTYPE html><html><body></body></html>', { url: 'http://localhost' });
+
+describe('arrayEditor regression', () => {
+	test('REF_CLEANUP is called when row is destroyed via eachSub.cleanup', () => {
+		useWindowContext(dom.window as any, () => {
+			const [getter, , editor] = arraySignal([{ name: 'a' }]);
+			const parent = document.createElement('div');
+			const cleanupLog: string[] = [];
+
+			const renderFn = each(getter as any, (item: any) => {
+				const div = document.createElement('div');
+				(div as any)[REF_CLEANUP] = () => cleanupLog.push('cleanup:' + item.name);
+				return div;
+			});
+
+			const ctx = { changed: undefined, owner: parent, skipUpdateDOM: false };
+			const [sub] = track(parent, () => renderFn(ctx));
+
+			expect(parent.children.length).toBe(1);
+
+			// Destroy the tracking subscription → eachSub.cleanup → destroyRow → REF_CLEANUP
+			destroySubscription(sub);
+
+			expect(cleanupLog).toEqual(['cleanup:a']);
+		});
+	});
+
+	test('multiple fieldSubs for same key both update on setField', () => {
+		useWindowContext(dom.window as any, () => {
+			const [getter, , editor] = arraySignal([{ name: 'a' }]);
+			const parent = document.createElement('div');
+			const updates: string[] = [];
+
+			const renderFn = each(getter as any, (item: any, value) => {
+				const div = document.createElement('div');
+				track(div, () => {
+					const name = value('name2', (row: any) => row.name);
+					updates.push('v:' + name);
+					return name;
+				});
+				return div;
+			});
+
+			const ctx = { changed: undefined, owner: parent, skipUpdateDOM: false };
+			track(parent, () => renderFn(ctx));
+
+			// Start with cleared log
+			updates.length = 0;
+
+			// Use a custom key not used by anything else
+			editor.update(0, (row: any) => { row.name = 'updated'; }, ['name2']);
+			flushExecutionQueue();
+
+			expect(updates).toEqual(['v:updated']);
+		});
+	});
+});

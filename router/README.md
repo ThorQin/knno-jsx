@@ -1,19 +1,17 @@
 # @knno/jsx-router
 
-[![CI](https://gitee.com/thor.qin/knno-jsx/badge.svg)](https://gitee.com/thor.qin/knno-jsx/actions)
-
-Hash-based reactive router for `@knno/jsx`. Single-router-per-app, no virtual DOM, fine-grained reactive updates.
+Reactive router for `@knno/jsx`. Hash mode (default) or HTML5 history. Single instance per app, fine-grained reactive updates.
 
 ```tsx
 import { Router, Route, Outlet } from '@knno/jsx-router';
 
 render(() => (
-	<Router>
-		<Route path="/" element={() => <Home />} />
-		<Route path="/users" element={() => <UsersLayout />}>
-			<Route path="/:id" element={({ id }) => <UserProfile id={id} />} />
-		</Route>
-	</Router>
+  <Router>
+    <Route path="/" element={() => <Home />} />
+    <Route path="/users" element={() => <UsersLayout />}>
+      <Route path="/:id" element={({ id }) => <UserProfile id={id} />} />
+    </Route>
+  </Router>
 ), '#app');
 ```
 
@@ -23,71 +21,91 @@ render(() => (
 npm install @knno/jsx-router
 ```
 
-Requires `@knno/jsx` as a peer dependency.
+Requires `@knno/jsx` as peer dependency.
+
+---
 
 ## API
 
 ### `<Router>`
 
-Root router component. Must be a single instance per app.
+Root component. One per app.
 
 ```tsx
 <Router>
-	<Route path="/" element={() => <Home />} />
-	<Route path="/about" element={() => <About />} />
+  <Route path="/" element={() => <Home />} />
 </Router>
 ```
 
-Optional `layout` prop wraps every matched route:
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `mode` | `'hash' \| 'history'` | `'hash'` | Hash fragment or HTML5 History API |
+| `base` | `string` | — | Base path prefix, e.g. `'/app'` |
+| `layout` | `(child) => unknown` | — | Global layout wrapped around every matched route |
+| `beforeEach` | `GuardFn \| GuardFn[]` | — | Global guard(s) — run before navigation |
+| `afterEach` | `GuardFn \| GuardFn[]` | — | Global guard(s) — run after successful navigation |
 
-```tsx
-<Router layout={(child) => <AppShell>{child}</AppShell>}>
-	<Route path="/" element={() => <Home />} />
-</Router>
-```
+**History mode:** clean URLs (`/users/42`), requires server-side SPA fallback (serve `index.html` for all routes).
+
+**`base` prefix:** all routes are matched under the prefix. Use for apps mounted under a sub-path.
+
+---
 
 ### `<Route>`
 
-Defines a route. Used only inside `<Router>` or nested in another `<Route>`.
+Defines a route. `element` must be a **function** (knno JSX creates DOM immediately — function defers to match time).
 
-```tsx
-<Route path="/users/:id" element={({ id }: RouteParams) => <User id={id} />} />
-```
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `path` | `string` | — | URL pattern. `:param` segments, `*` wildcard |
+| `element` | `(() => unknown) \| ((params) => unknown)` | — | Called when route matches, receives merged URL params |
+| `children` | `Route[]` (via JSX nesting) | — | Nested child routes |
+| `title` | `string \| (params) => string` | — | Set `document.title` on match |
+| `beforeEnter` | `GuardFn` | — | Route-level guard |
+| `meta` | `Record<string, unknown>` | — | Custom metadata |
 
-| Prop | Type | Description |
-|------|------|-------------|
-| `path` | `string` | URL pattern. Supports `:param` segments and `*` wildcard |
-| `element` | `unknown` \| `(params: RouteParams) => unknown` | Static JSX or function called on match with merged params |
-| `children` | `RouteConfig[]` (via JSX nesting) | Nested child routes |
+#### KeepAlive
 
-**`element` 必须是函数**（不是 `<Component />` 直接写），因为 knno 的 JSX 会立即创建 DOM。函数形式延迟到匹配时才创建：
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `keepAlive` | `boolean` | — | Cache page DOM in memory. Preserves subscriptions and scroll position across navigation |
 
-```tsx
-// ✅ 正确
-<Route path="/:id" element={({ id }: RouteParams) => <User id={id} />} />
+#### Transition
 
-// ❌ 错误 —— 路由还没匹配就创建了 DOM
-<Route path="/:id" element={<User id="??" />} />
-```
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `enterClass` | `string` | — | CSS class added to entering content |
+| `leaveClass` | `string` | — | CSS class added to leaving content |
 
-无参数的静态路由也可以用函数：
+#### Data Loading
 
-```tsx
-<Route path="/" element={() => <Home />} />
-```
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `loader` | `(params) => Promise<Record<string, unknown>>` | — | Fetch data before rendering. Result merged into `element` params |
+| `loading` | `() => unknown` | — | Component shown while loader is pending |
+| `refresh` | `boolean \| number` | — | Stale strategy: `true` = always refresh, number = stale after N seconds. Buffered routes only |
+| `errorElement` | `() => unknown` | — | Component shown when loader rejects |
+
+#### Scroll
+
+| Prop | Type | Default | Description |
+|------|------|---------|-------------|
+| `scrollRestore` | `boolean` | `true` | Restore scroll position when navigating back |
+
+---
 
 ### `<Outlet>`
 
-Renders the matched child route. Use inside a route component that has children.
+Renders the matched child route. No props needed.
 
 ```tsx
 function UsersLayout() {
-	return (
-		<div>
-			<nav>...</nav>
-			<section><Outlet /></section>
-		</div>
-	);
+  return (
+    <div>
+      <nav>Users</nav>
+      <section><Outlet /></section>
+    </div>
+  );
 }
 ```
 
@@ -97,168 +115,309 @@ Optional fallback when no child matches:
 <Outlet><p>Select an item</p></Outlet>
 ```
 
-### `navigate()`, `params()`, `path()`
+---
 
-Module-level helpers for the active router instance.
+### `<Navigate>`
 
-```tsx
-import { navigate, params, path } from '@knno/jsx-router';
-
-// Navigate programmatically
-<button onClick={() => navigate('/about')}>Go</button>
-
-// Read current params/path reactively in JSX
-<span>Current: {path}</span>
-<span>ID: {params}</span>
-```
-
-`params` and `path` are reactive `SignalGetter`s — pass them directly in JSX for fine-grained updates.
-
-### `createRouter()`
-
-Low-level API. Use `<Router>` instead unless you need programmatic control.
+Redirect component. Creates an effect that navigates on first render.
 
 ```tsx
-import { createRouter } from '@knno/jsx-router';
-
-const router = createRouter({
-	routes: [
-		{ path: '/', element: () => <Home /> },
-		{ path: '/users/:id', element: ({ id }) => <User id={id} /> },
-	],
-	layout: (child) => <AppShell>{child}</AppShell>,
-});
-
-// In your component:
-<div>{router.outlet}</div>
+<Route path="/old-path" element={() => <Navigate to="/new-path" />} />
+<Route path="/login" element={() => <Navigate to="/dashboard" replace />} />
 ```
 
-Returns `{ outlet, path, params, navigate }`.
+---
+
+### `navigate()` · `push()` · `replace()` · `reload()`
+
+Programmatic navigation. Available before Router is created (falls back to setting URL directly).
+
+```tsx
+import { navigate, push, replace, reload } from '@knno/jsx-router';
+
+<button onClick={() => navigate('/users/42')}>Go</button>
+<button onClick={() => navigate('/users/42', { replace: true })}>Go (replace)</button>
+<button onClick={() => replace('/users/99')}>Replace</button>
+<button onClick={() => reload()}>Reload current route (re-runs loaders)</button>
+```
+
+> **`reload()`**: Re-executes the current route's rendering — useful for re-running loaders.
+> Same-path `navigate()` doesn't trigger a re-render (hash doesn't change). Use `reload()`
+> when you need to refresh the current page's data.
+
+---
+
+### `path()` · `pathParams()` · `searchParams()`
+
+Read current URL reactively. Wrap in arrow function for JSX reactivity.
+
+```tsx
+import { path, pathParams, searchParams } from '@knno/jsx-router';
+
+<span>{() => path()}</span>               {/* /users/42 */}
+<span>{() => pathParams().id}</span>       {/* 42 */}
+<span>{() => searchParams().page}</span>   {/* 1 (from ?page=1) */}
+```
+
+All three return plain values (not signals) — wrap in `{() => ...}` for reactivity.
+
+---
+
+### `isLoading()`
+
+Reactive getter — `true` when any route loader is pending. Use in global layout:
+
+```tsx
+import { isLoading } from '@knno/jsx-router';
+
+function AppLayout({}, children: () => unknown) {
+  return (
+    <div>
+      {() => isLoading() ? <div class="loading-bar" /> : null}
+      <Outlet />
+    </div>
+  );
+}
+```
+
+Subscriptions clean up automatically when the element is removed from DOM.
+
+---
+
+### `requiresAuth()`
+
+Guard factory — redirects to `/login` if `check()` returns false.
+
+```tsx
+import { requiresAuth } from '@knno/jsx-router';
+
+<Route
+  path="/admin"
+  element={() => <Admin />}
+  beforeEnter={requiresAuth(() => userStore.isLoggedIn)}
+/>
+```
+
+---
+
+## Navigation Guards
+
+Control navigation by returning `false` (cancel) or a string (redirect path).
+
+### Global `beforeEach`
+
+```tsx
+<Router
+  beforeEach={(to, from) => {
+    if (!store.isLoggedIn && to !== '/login') return '/login';
+  }}
+>
+```
+
+Multiple guards run in order — first returned value short-circuits:
+
+```tsx
+<Router beforeEach={[authGuard, roleGuard]}>
+```
+
+### Global `afterEach`
+
+Runs after every successful navigation. Cannot cancel.
+
+```tsx
+<Router afterEach={(to, from) => analytics.track('pageview', { page: to })}>
+```
+
+### Route-level `beforeEnter`
+
+```tsx
+<Route path="/admin" element={() => <Admin />}
+  beforeEnter={(to, from) => store.isAdmin ? undefined : '/login'}
+/>
+```
+
+### Execution order
+
+1. `beforeEach` (global, array order)
+2. `beforeEnter` (route-level, bottom-up through matched chain)
+3. Navigation executes (URL updates)
+4. Routing effect fires (trie → chain → Outlet rendering)
+5. `afterEach` (global)
+
+---
+
+## KeepAlive (`keepAlive`)
+
+Preserves page DOM in memory. Scroll position, signal subscriptions, and loaded data all persist.
+
+```tsx
+<Route path="/users" element={() => <Users />} keepAlive>
+  <Route path="/:id" element={({ id }) => <User id={id} />} keepAlive />
+</Route>
+```
+
+Navigating `/users/42` → `/users/99`: both pages cached in the same-depth outlet. Navigating up to `/about`: parent-level cache handles swap.
+
+Scroll position is automatically saved and restored (opt out with `scrollRestore={false}`).
+
+---
+
+## Transitions (`enterClass` / `leaveClass`)
+
+CSS-driven enter/leave animations on route changes.
+
+```tsx
+<Route
+  path="/users/:id"
+  element={({ id }) => <Profile id={id} />}
+  enterClass="fade-in"
+  leaveClass="fade-out"
+/>
+```
+
+```css
+.fade-in {
+  animation: fadeIn 0.3s ease;
+  position: absolute; top: 0; left: 0; width: 100%;
+}
+.fade-out {
+  animation: fadeOut 0.3s ease;
+  position: absolute; top: 0; left: 0; width: 100%;
+}
+@keyframes fadeIn { from { opacity: 0; } to { opacity: 1; } }
+@keyframes fadeOut { from { opacity: 1; } to { opacity: 0; } }
+```
+
+Old and new content coexist during animation. Framework detects animation via `getComputedStyle` and resolves immediately if no animation is defined.
+
+---
+
+## Data Loading (`loader` / `refresh` / `errorElement`)
+
+Fetch data before rendering. Result is merged into `element` params.
+
+```tsx
+<Route
+  path="/users/:id"
+  element={({ id, profile }) => <Profile id={id} data={profile} />}
+  loader={({ id }) => fetch(`/api/users/${id}`).then(r => r.json())}
+  loading={() => <Spinner />}
+  errorElement={() => <ErrorPage />}
+/>
+```
+
+**Non-buffered routes:** loader runs every time the route is entered. Shows `loading` component while pending, then renders `element` with merged data.
+
+**Buffered routes:** loader runs once on first visit. On return, `refresh` controls whether to re-fetch:
+
+| `refresh` | Behavior |
+|-----------|----------|
+| `false` (default) | Never re-fetch — use cached data |
+| `true` | Always re-fetch on return |
+| `30` | Re-fetch if data is older than 30 seconds |
+
+Background refresh shows old content while loading — no flash. Use `isLoading()` to show a global indicator.
+
+---
+
+## Scroll Restoration
+
+Enabled by default. Saves `window.scrollY` when leaving a route, restores on return. Works best with `keepAlive`.
+
+```tsx
+// Disable for specific routes
+<Route path="/" element={() => <Home />} scrollRestore={false} />
+```
+
+---
 
 ## Route Patterns
-
-### URL params
-
-```tsx
-<Route path="/users/:id/posts/:slug" element={({ id, slug }: RouteParams) => (
-	<Post id={id} slug={slug} />
-)} />
-```
-
-### Wildcard
-
-```tsx
-<Route path="/files/*" element={({ '*': rest }: RouteParams) => (
-	<FileBrowser path={rest} />
-)} />
-```
 
 ### Nested routes with layout
 
 ```tsx
 <Route path="/dashboard" element={() => <DashboardLayout />}>
-	<Route path="/" element={() => <Overview />} />
-	<Route path="/settings" element={() => <Settings />} />
-	<Route path="/users" element={() => <UsersLayout />}>
-		<Route path="/:id" element={({ id }: RouteParams) => <UserProfile id={id} />}>
-			<Route path="/posts" element={({ outlet }: Record<string, unknown>) =>
-				outlet ? (outlet as () => unknown)() : <PostsList />
-			}>
-				<Route path="/:slug" element={({ id, slug }: RouteParams) => (
-					<Post id={id} slug={slug} />
-				)} />
-			</Route>
-		</Route>
-	</Route>
+  <Route path="/" element={() => <Overview />} />
+  <Route path="/settings" element={() => <Settings />} />
 </Route>
 ```
 
-Each parent renders its child via `<Outlet />`. The chain resolves bottom-up — leaf renders first, then wraps in each parent.
+`DashboardLayout` renders its child via `<Outlet />`.
 
-### Splitting route config across files
+### Switch pattern (child replaces parent)
+
+```tsx
+<Route path="/items" element={(p: RouteParams & { outlet?: unknown }) => {
+  if (p.outlet) return (p.outlet as () => unknown)();
+  return <ItemList />;
+}}>
+  <Route path="/:id" element={({ id }) => <ItemDetail id={id} />} />
+</Route>
+```
+
+### URL params & wildcard
+
+```tsx
+<Route path="/users/:id/posts/:slug" element={({ id, slug }) => <Post id={id} slug={slug} />} />
+<Route path="/files/*" element={({ '*': rest }) => <FileBrowser path={rest} />} />
+```
+
+### Splitting routes across files
 
 ```tsx
 // routes/users.tsx
-import { Route } from '@knno/jsx-router';
-
 export const userRoutes = [
-	<Route path="/users" element={() => <UsersLayout />}>
-		<Route path="/:id" element={({ id }: RouteParams) => <User id={id} />} />
-	</Route>,
+  <Route path="/users" element={() => <UsersLayout />}>
+    <Route path="/:id" element={({ id }) => <User id={id} />} />
+  </Route>,
 ];
 ```
 
 ```tsx
 // Router.tsx
-import { Route, Router } from '@knno/jsx-router';
-import { userRoutes } from './routes/users';
-import { postRoutes } from './routes/posts';
-
-export function AppRouter() {
-	return (
-		<Router>
-			<Route path="/" element={() => <Home />} />
-			{userRoutes}
-			{postRoutes}
-		</Router>
-	);
-}
+<Router>
+  <Route path="/" element={() => <Home />} />
+  {userRoutes}
+</Router>
 ```
 
-### Conditional rendering (switch vs layout)
+---
 
-**Layout pattern** — always show parent, child renders inside `<Outlet />`:
+## History Mode & Base Path
 
 ```tsx
-function DashboardLayout() {
-	return (
-		<div>
-			<Sidebar />
-			<main><Outlet /></main>
-		</div>
-	);
-}
+// History mode — clean URLs
+<Router mode="history">
+  <Route path="/about" element={() => <About />} />
+</Router>
 ```
-
-**Switch pattern** — child replaces parent content entirely:
 
 ```tsx
-<Route path="/items" element={({ outlet }: Record<string, unknown>) => {
-	if (outlet) return (outlet as () => unknown)();
-	return <ItemList />;
-}}>
-	<Route path="/:id" element={({ id }: RouteParams) => <ItemDetail id={id} />} />
-</Route>
+// Base path prefix
+<Router base="/app">
+  <Route path="/dashboard" element={() => <Dash />} />
+</Router>
+// Matches: /app/dashboard
 ```
 
-### Programming navigation
+History mode requires server-side SPA fallback (serve `index.html` for all paths).
 
-```tsx
-import { navigate } from '@knno/jsx-router';
-
-<button onClick={() => navigate('/')}>Logout</button>
-```
-
-Also works before Router is created (falls back to setting `location.hash` directly).
+---
 
 ## TypeScript
 
 ```tsx
-import type { RouteParams } from '@knno/jsx-router';
+import type { RouteParams, GuardFn } from '@knno/jsx-router';
 
-// Element function receives RouteParams
+// Element function
 <Route path="/:id" element={({ id }: RouteParams) => <User id={id} />} />
 
-// When also accessing outlet in params
+// Outlet + params
 <Route path="/items" element={(p: RouteParams & { outlet?: unknown }) => {
-	if (p.outlet) return (p.outlet as () => unknown)();
-	return <ItemList />;
+  if (p.outlet) return (p.outlet as () => unknown)();
+  return <ItemList />;
 }} />
+
+// Guard
+const guard: GuardFn = (to, from) => { /* ... */ };
 ```
-
-## Design Notes
-
-- **One router per app.** Module-level state (`navigate`, `params`, `path`) reads from the single active router instance.
-- **Hash-based.** Uses `hashchange` event. No server-side support. URLs look like `#/users/42`.
-- **Bottom-up rendering.** Nested route chain renders from leaf to root. Each level stores its output in a signal, parent subscribes via `<Outlet />`.
-- **Stable signal references.** Outlet signals are allocated once per depth index and reused across navigation — track subscriptions stay valid.

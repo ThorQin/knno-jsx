@@ -97,21 +97,17 @@ describe('Factory', () => {
 	describe('fragment()', () => {
 		test('Create fragment from array', () => {
 			useWindowContext(dom.window as any, () => {
-				const children = [
-					document.createTextNode('Hello'),
-					document.createTextNode(' World')
-				];
-				const result = fragment(null, children);
-				expect(result).toBeInstanceOf(dom.window.DocumentFragment);
-				expect((result as DocumentFragment).childNodes.length).toBe(2);
+				const result = fragment(null, ['Hello', ' World']);
+				expect(Array.isArray(result)).toBe(true);
+				expect((result as string[]).length).toBe(2);
 			});
 		});
 
 		test('Create empty fragment', () => {
 			useWindowContext(dom.window as any, () => {
 				const result = fragment(null, []);
-				expect(result).toBeInstanceOf(dom.window.DocumentFragment);
-				expect((result as DocumentFragment).childNodes.length).toBe(0);
+				expect(Array.isArray(result)).toBe(true);
+				expect((result as []).length).toBe(0);
 			});
 		});
 	});

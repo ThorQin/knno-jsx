@@ -1,7 +1,7 @@
 /** @vitest-environment jsdom */
 import { describe, expect, test } from 'vitest';
 import { Component } from '../src/component.js';
-import { signal } from '../src/signal.js';
+import { signal } from '../src/signal/signal.js';
 import { useWindowContext } from '../src/window-context-node.js';
 
 const { JSDOM } = require('jsdom');

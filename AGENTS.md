@@ -47,31 +47,44 @@ setCount(0);
 setCount(count.value + 1);  // read old value with .value, no subscription created
 ```
 
-### ❌ Don't create subscriptions in event handlers
+### ✅ Event handlers don't create subscriptions
 
 ```tsx
 const [count, setCount] = signal(0);
 
-// WRONG — count() creates a subscription here (wasteful, event handlers are imperative)
+// Both are fine — event handlers run outside reactive tracking scope,
+// so count() / count.value both just read the value without subscribing.
 <button onClick={() => setCount(count() + 1)}>+1</button>
-
-// CORRECT — use .value for side-effect-free reads
 <button onClick={() => setCount(count.value + 1)}>+1</button>
 ```
 
-**Rule:** In event handlers, callbacks, `requestAnimationFrame`, timers — use `getter.value` (no subscription). Only use `getter()` inside reactive expressions (JSX children/attributes, `track()`, `effect()`).
+**Note:** `.value` is preferred for clarity — it signals "this is a plain read, not a subscription." But `count()` works identically in imperative contexts (event handlers, timers, `requestAnimationFrame`). Subscriptions are only created when a signal getter is called inside `track()`, `effect()`, or a reactive JSX expression.
 
-### ❌ Don't use effect for DOM updates
+### ❌ Don't use effect for manual DOM updates
+
+An `effect()` subscription has no DOM owner (`owner = null`), so its lifecycle must be managed manually. If your side effect touches the DOM, use a reactive JSX expression with `ctx.skipUpdateDOM` instead.
 
 ```tsx
-// WRONG — effect runs asynchronously, may cause flicker
+// WRONG — effect has no DOM owner, must manually clean up lifecycle
 effect(() => {
   document.getElementById('output').textContent = String(count());
 });
 
-// CORRECT — use a reactive JSX expression
+// CORRECT — reactive JSX expression, framework manages lifecycle
 <span>{count}</span>
+
+// If you MUST manually control DOM but want lifecycle tracking:
+// Use ctx.skipUpdateDOM in a reactive expression
+<div>{ctx => {
+  ctx.skipUpdateDOM = true;
+  // ctx.owner is the parent <div>; this subscription auto-destroys with it
+  ctx.owner.textContent = String(count());
+  // Optional: return a cleanup function (called before re-run or on destroy)
+  return () => { /* cleanup */ };
+}}</div>
 ```
+
+**Why:** An `effect` subscription has `owner = null`, so it's not tied to any DOM element's lifecycle. A JSX reactive expression uses `track()` which binds the subscription to its parent element — when the parent is removed from DOM, the subscription is automatically cleaned up.
 
 ## Core Patterns
 

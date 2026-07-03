@@ -14,6 +14,9 @@ const [b, setB] = signal(2);
 const sum = derived(() => a() + b());            // non-JSX reusable getter
 ```
 
+> **Note**: `derived()` internally creates an `effect` subscription. If called outside `render()`,
+> the effect is a root subscription that will be cleaned up when the app's `destroy()` function runs.
+
 ### Is `getter.value` read-only?
 
 Yes. `count.value = 1` is invalid. Always use the setter: `setCount(1)`.
@@ -61,6 +64,10 @@ setSelected(newId, { key: [oldId, newId] }); // triggers oldId + newId
 
 Keys must be `string | number`. No special naming constraints.
 
+> **Note**: `key` and `filter` are mutually exclusive — you cannot use both in the same getter call.
+> Keyed subscriptions use a separate lookup map for O(1) key-based dispatch, while filter
+> subscriptions use the standard broadcast path. Passing both is a TypeScript type error.
+
 ## `each()` and `value()`
 
 ### What does `value('name', (row) => row.name)` do?
@@ -74,6 +81,23 @@ each(items, (item, value) => (
 ```
 
 The first argument is a subscription label (any `string | symbol`), not a property path. The label just needs to match between getter and setter.
+
+### ⚠️ Field subscriptions should be simple expressions
+
+The `innerGetter` callback in `value(key, innerGetter)` is executed in a **fast path** that skips full subscription cleanup for performance. It should contain only a simple field read — no nested reactive bindings, no `effect()` calls, no additional `track()` calls:
+
+```tsx
+// ✅ Correct: simple field read
+{() => value('name', (row) => row.name)}
+
+// ❌ Wrong: nested subscription inside the callback
+{() => value('name', (row) => {
+  someOtherSignal();  // ← creates a new subscription each time — LEAK!
+  return row.name;
+})}
+```
+
+If you need complex logic, use a full row expression or a derived signal instead of `value()`.
 
 ### Can `value()` be used outside `each()`?
 
@@ -113,6 +137,25 @@ effect(() => {
   return () => clearInterval(timer);
 });
 ```
+
+### Cleanup lifecycle when a subscription is destroyed
+
+When a subscription is destroyed, the cleanup order is:
+
+1. **Children first** — all child subscriptions are destroyed recursively
+2. **Own signal bindings** — subscription is removed from all signal maps
+3. **Own ref cleanups** — `ref` cleanup functions on DOM nodes are called
+4. **Own cleanup function** — `sub.cleanup()` is called (may include DOM removal)
+5. **DOM node removal** — nodes not yet removed from the DOM are removed here
+
+The relationship between step 4 and step 5:
+
+- If your `sub.cleanup()` already removes DOM nodes (e.g., `each`'s `destroyRow` calls
+  `row.node.remove()`), step 5 is a no-op — the nodes are already detached.
+- If your `sub.cleanup()` only does non-DOM cleanup (e.g., dispose WebGL context),
+  step 5 handles DOM removal for you.
+- If you didn't set `sub.cleanup` (normal JSX), step 4 is skipped; DOM removal is handled
+  entirely by step 5.
 
 ## Component Props
 
@@ -267,14 +310,19 @@ All major types are exported:
 
 ```tsx
 import type {
-  Signal,           // [SignalGetter<T>, SignalSetter<T>]
-  SignalGetter<T>,  // () => T
-  SignalSetter<T>,  // (value: T, options?) => void
-  Subscription,     // raw subscription object
-  ChangeDescriptor, // change descriptor union
-  RenderCtx,        // render context
-  ArrayEditor<T>,   // editor returned by arraySignal
-  Context<T>,       // context handle
+  Signal,                // [SignalGetter<T>, SignalSetter<T>]
+  SignalGetter<T>,       // () => T
+  SignalSetter<T>,       // (value: T, options?) => void
+  Subscription,          // raw subscription object
+  ChangeDescriptor,      // change descriptor union
+  RenderCtx,             // render context
+  ArrayEditor<T>,        // editor returned by arraySignal
+  Context<T>,            // context handle
+  KeyType,               // key for keyed subscriptions (string | number)
+  GetterOptions,         // getter options: { key } | { filter }
+  SignalSetterOptions,   // setter options: { changed?, key? }
+  ValueAccessor,         // value() function type (from arraySignal)
+  ArrayChangeDescriptor, // array change descriptor
 } from '@knno/jsx';
 ```
 
@@ -388,3 +436,105 @@ The callback's inner JSX is optimized. The `each()` call itself is a runtime API
 ### Should I use the optimizer in development?
 
 Not necessary. It adds build time. Use it for production builds only.
+
+## `skipUpdateDOM` — Risks & Best Practices
+
+`skipUpdateDOM` lets you subscribe to signals while handling all DOM mutations yourself. This is useful for Canvas, WebGL, or third-party library integration — but it bypasses the framework's automatic DOM management and cleanup.
+
+### Basic usage: just return your nodes or a cleanup function
+
+Framework automatically tracks nodes you return — no extra work needed:
+
+```tsx
+track(canvasEl, (ctx) => {
+  ctx.skipUpdateDOM = true;
+  drawChart(ctx, data());
+
+  // Return a single node → framework tracks it
+  return canvasEl;
+  // Or return a cleanup function → framework calls it on destroy
+  // return () => cleanupChart();
+});
+```
+
+### ⚠️ You must clean up children
+
+With `skipUpdateDOM = true`, `cleanChildren` is skipped. If your code creates child subscriptions (via `track()`, `effect()`, or signal getters in JSX), you must clean them up manually:
+
+```tsx
+track(container, (ctx) => {
+  ctx.skipUpdateDOM = true;
+  if (sub.children && sub.children.size > 0) {
+    cleanChildren(sub);
+  }
+  return [updatedNode];
+});
+```
+
+### ⚠️ Toggling `skipUpdateDOM` on the same subscription
+
+Once set to `true`, `skipUpdateDOM` persists. Toggling it back to `false` can cause incorrect DOM cleanup.
+
+### Summary
+
+| Risk | Consequence | Mitigation |
+|------|-------------|------------|
+| Nodes not returned | Framework can't track this subscription's DOM | Return a Node, Node[], or cleanup function |
+| Children not cleaned | Subscription leak, signals keep firing | Call `cleanChildren(sub)` before re-execute |
+| Effect cleanup not called | Resource leak (timers, listeners) | Handle in your own `sub.cleanup` or manual code |
+
+### keepAlive — surviving parent re-renders
+
+The `keepAlive()` helper creates a render function that survives parent re-renders.
+It sets `ctx.keepAlive = true` and wires the cache key — no manual `fn._key` needed:
+
+```tsx
+import { keepAlive, signal } from '@knno/jsx';
+
+function KeepAliveWidget() {
+	const [count, setCount] = signal(0);
+
+	return keepAlive('my-widget', (ctx) => {
+		// Signal getters create working subscriptions — content stays reactive
+		return <p>count: {count}</p>;
+	}) as unknown as Node;
+}
+```
+
+If you also need to manage your own DOM (Canvas, etc.), combine with `ctx.skipUpdateDOM`:
+
+```tsx
+keepAlive('chart', (ctx) => {
+	ctx.skipUpdateDOM = true;
+	const chart = createChart(canvas, data);
+	return () => chart.destroy();
+})
+```
+>
+> **Reactivity inside keepAlive**: Signal getters inside the function create
+> working subscriptions. The function re-executes when signals change.
+> Only avoid capturing plain (non-signal) values in the closure.
+
+The framework automatically tracks returned nodes. No need to touch internal fields:
+
+```tsx
+ctx.skipUpdateDOM = true;
+return rows.map(r => r.node);
+```
+
+To return nodes **and** provide custom cleanup, set `sub.cleanup` manually inside the callback:
+
+```tsx
+ctx.skipUpdateDOM = true;
+
+// Set cleanup function (framework calls it on destroy)
+eachSub.cleanup = () => {
+    for (const row of rows) destroyRow(row);
+    rows.length = 0;
+};
+
+// Then return nodes via return
+return rows.map(r => r.node);
+```
+
+Both cleanup approaches are equivalent — `destroySubscription` always calls `sub.cleanup()`.

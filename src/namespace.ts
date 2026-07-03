@@ -1,3 +1,5 @@
+import type { JSXNode } from './types.js';
+
 const _URL = 'http://www.w3.org/';
 const MATH_NS = `${_URL}1998/Math/MathML`;
 const HTML_NS = `${_URL}1999/xhtml`;
@@ -22,7 +24,7 @@ export let ns = HTML_NS;
  * @returns A function that executes a callback within the specified namespace
  */
 export function useNS(namespace: string) {
-	return (proc: () => Node) => {
+	return (proc: () => JSXNode) => {
 		const previousNs = ns;
 		ns = namespace;
 		try {

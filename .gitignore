@@ -17,3 +17,4 @@ scripts/results
 /optimizer/*.d.ts
 /optimizer/src/*.d.ts
 /optimizer/tests/*.d.ts
+.mimocode

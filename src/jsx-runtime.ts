@@ -1,11 +1,10 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { getWindowContext, noWindowFound } from '@context';
 import { NS, ns } from './namespace.js';
-import { REF_CLEANUP } from './signal.js';
+import { REF_CLEANUP } from './signal/signal.js';
 
-import type { BaseElement, ChildType, JSXClass, JSXFunction, ObjectProps } from './types.js';
+import type { BaseElement, JSXClass, JSXFunction, JSXNode, ObjectProps } from './types.js';
 import {
-	appendAll,
 	isComponentClass,
 	isHTMLElementClass,
 	isMathMLElementClass,
@@ -17,28 +16,24 @@ function jx<T extends HTMLElement>(
 	tag: JSXClass<any> | (new () => T) | string,
 	props: ObjectProps<any> | null,
 	key?: string,
-): ChildType | ChildType[];
-function jx(tag: typeof Fragment, props: ObjectProps<any> | null): ChildType | ChildType[];
-function jx(
-	tag: JSXFunction,
-	props: ObjectProps<any> | null,
-	key?: string,
-): ChildType | ChildType[];
+): JSXNode;
+function jx(tag: typeof Fragment, props: ObjectProps<any> | null): JSXNode;
+function jx(tag: JSXFunction, props: ObjectProps<any> | null, key?: string): JSXNode;
 function jx<T extends HTMLElement>(
 	tag: JSXFunction | JSXClass<any> | (new () => T) | string,
 	props: ObjectProps<any> | null,
 	key?: string,
-): ChildType | ChildType[];
+): JSXNode;
 function jx<T extends HTMLElement>(
 	tag: JSXFunction | JSXClass<any> | (new () => T) | string,
 	props: Record<string, any> | null,
 	key?: string,
-): ChildType | ChildType[] {
+): JSXNode {
 	props = props ?? {};
 	if (key !== undefined) {
 		props.key = key;
 	}
-	let elm: ChildType | ChildType[];
+	let elm: JSXNode;
 	if (typeof tag === 'function') {
 		if (isComponentClass(tag)) {
 			const obj = new tag(props);
@@ -90,12 +85,6 @@ function jx<T extends HTMLElement>(
 
 export { jx as jsxs, jx as jsx, jx as jsxDEV };
 
-export function Fragment(props: { children?: ChildType | ChildType[] }) {
-	const ctx = getWindowContext();
-	if (!ctx) {
-		noWindowFound();
-	}
-	const fragment = ctx.document.createDocumentFragment();
-	appendAll(fragment, props.children);
-	return fragment;
+export function Fragment(props: { children?: JSXNode }) {
+	return props.children ?? [];
 }

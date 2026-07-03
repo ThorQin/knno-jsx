@@ -1,4 +1,4 @@
-import { signal, Component, ObjectProps, BaseProps } from '@knno/jsx';
+import { signal, Component, ObjectProps, BaseProps, JSXNode } from '@knno/jsx';
 
 type TimerProps = ObjectProps<Timer> & {
 	speed?: number;
@@ -13,7 +13,7 @@ class Timer extends Component<TimerProps> {
 	setRunning = this._running[1];
 	private _interval: ReturnType<typeof setInterval> | null = null;
 
-	protected render(): Node {
+	protected render(): JSXNode {
 		return (
 			<div>
 				<p>Elapsed: {this.seconds} seconds</p>

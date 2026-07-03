@@ -245,14 +245,15 @@ unsafe('<strong>bold</strong>')                      // DocumentFragment
 |----------|-----------|-------|
 | `signal(v)` | `<T, C>(v: T) => [SignalGetter<T>, SignalSetter<T, C>]` | `C` is the change descriptor type for typed editors |
 | `effect(fn)` | `(fn: () => T \| (() => void)) => void` | Cleanup returned from `fn` runs before re-execute or on destroy |
-| `derived(fn)` | `<T>(fn: () => T) => SignalGetter<T>` | Purely computational — no cleanup support |
+| `derived(fn)` | `<T>(fn: () => T) => SignalGetter<T>` | Purely computational — no cleanup support. Use for computed values from multiple signals. |
 | `track(owner, fn)` | `(owner: Element, fn: (ctx?: RenderCtx) => unknown) => [Subscription, unknown, boolean]` | Returns `[sub, firstResult, skipUpdateDOM]`. Unlike `effect()`, `track()` runs synchronously and returns the result. |
-| `render(fn, target?)` | `(fn, target?: string \| HTMLElement) => () => void` | `target` is a CSS selector or `HTMLElement`. Returns a destroy function that removes all DOM and subscriptions. |
+| `keepAlive(key, render)` | `<T>(key: string, render: (ctx: RenderCtx) => T) => () => unknown` | Creates a subscription that survives parent re-renders. See FAQ.md for details and best practices. |
+| `onError(handler)` | `(handler: ((error: unknown, info: { owner: Element \| null; sub: Subscription }) => void) \| null) => void` | Global error handler for subscription execution errors. |
+| `render(fn, target?)` | `(fn, target?: string \| HTMLElement) => () => void` | Returns a destroy function that removes all DOM and subscriptions. |
 | `arraySignal(v, keyFn?)` | `<T>(v: T[], keyFn?: (item: T) => string \| number) => [SignalGetter<T[]>, setter, ArrayEditor<T>]` | `keyFn` enables reconciliation on `setData(newArray)` |
 | `each(getter, renderFn)` | `<T>(getter: SignalGetter<T[]>, renderItem: (item: T, value: ValueAccessor<T>, index: IndexAccessor) => Node) => (ctx: RenderCtx) => Node[]` | `index()` is reactive — updates on insert/remove/move |
 | `createContext(v)` | `<T>(v: T) => Context<T>` | Returns `{ id, defaultValue, Provider, provide, use }` |
-| `onError(handler)` | `(handler: ((error: unknown, info: { owner: Element \| null; sub: Subscription }) => void) \| null) => void` | `info.owner` is the DOM element owning the subscription; `info.sub` is the raw Subscription object |
-| `useWindowContext(ctx, fn)` | `<R>(ctx: WindowContext, fn: () => R) => R` | Restores previous context on return (try/finally). Nested calls work. No hydration support — SSR renders static HTML only. |
+| `useWindowContext(ctx, fn)` | `<R>(ctx: WindowContext, fn: () => R) => R` | Restores previous context on return (try/finally). Nested calls work. |
 | `cls(...args)` | `(...args: (string \| number \| boolean \| null \| undefined \| string[] \| Record<string, boolean \| null \| undefined>)[]) => string` | Does NOT support nested arrays. `cls(['a', ['b']])` flattens one level only. |
 
 ## License

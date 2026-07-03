@@ -103,19 +103,19 @@ describe('JSX Runtime', () => {
 	});
 
 	describe('Fragment', () => {
-		test('Fragment returns DocumentFragment with children', () => {
+		test('Fragment returns children as-is', () => {
 			useWindowContext(dom.window as any, () => {
 				const result = Fragment({ children: ['Hello', ' World'] });
-				expect(result).toBeInstanceOf(dom.window.DocumentFragment);
-				expect((result as DocumentFragment).childNodes.length).toBe(2);
+				expect(Array.isArray(result)).toBe(true);
+				expect((result as string[]).length).toBe(2);
 			});
 		});
 
-		test('Fragment returns empty DocumentFragment when no children', () => {
+		test('Fragment returns empty array when no children', () => {
 			useWindowContext(dom.window as any, () => {
 				const result = Fragment({});
-				expect(result).toBeInstanceOf(dom.window.DocumentFragment);
-				expect((result as DocumentFragment).childNodes.length).toBe(0);
+				expect(Array.isArray(result)).toBe(true);
+				expect((result as []).length).toBe(0);
 			});
 		});
 	});

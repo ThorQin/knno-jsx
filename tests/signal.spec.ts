@@ -1,6 +1,6 @@
 /** @vitest-environment jsdom */
 import { describe, expect, test } from 'vitest';
-import { signal, effect, track, updateDOM, destroySubscription, getPendingCount, isScheduled, flushExecutionQueue } from '../src/signal.js';
+import { signal, effect, track, updateDOM, destroySubscription, getPendingCount, isScheduled, flushExecutionQueue } from '../src/signal/signal.js';
 import { appendAll } from '../src/utils.js';
 import { useWindowContext } from '../src/window-context-node.js';
 
