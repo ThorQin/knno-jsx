@@ -93,7 +93,11 @@ export function setCSS(element: BaseElement, object: CSSStyle | string) {
 	});
 }
 
-export function appendAll(parent: ParentNode, children: JSXNode | undefined, realOwner?: Element | null) {
+export function appendAll(
+	parent: ParentNode,
+	children: JSXNode | undefined,
+	realOwner?: Element | null,
+) {
 	if (children === undefined || children === null || typeof children === 'boolean') return;
 	if (typeof children === 'function') {
 		const key = (children as any)._key as string | undefined;
@@ -214,20 +218,6 @@ export function isComponentClass<T>(
 	children: ChildType,
 ) => JSXClass<T> {
 	return Object.prototype.isPrototypeOf.call(Component, func);
-}
-
-export function isHTMLElementClass<T extends HTMLElement>(func: object): func is new () => T {
-	return Object.prototype.isPrototypeOf.call(getWindowContext().HTMLElement, func);
-}
-
-export function isSVGElementClass<T extends HTMLElement>(func: object): func is new () => T {
-	return Object.prototype.isPrototypeOf.call(getWindowContext().SVGElement, func);
-}
-
-export function isMathMLElementClass<T extends HTMLElement>(func: object): func is new () => T {
-	const ctx = getWindowContext();
-	if (!ctx.MathMLElement) return false;
-	return Object.prototype.isPrototypeOf.call(ctx.MathMLElement, func);
 }
 
 export function unsafe(html: string): DocumentFragment {

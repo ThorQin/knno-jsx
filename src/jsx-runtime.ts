@@ -3,29 +3,11 @@ import { getWindowContext, noWindowFound } from '@context';
 import { NS, ns } from './namespace.js';
 import { REF_CLEANUP } from './signal/signal.js';
 
-import type { BaseElement, JSXClass, JSXFunction, JSXNode, ObjectProps } from './types.js';
-import {
-	isComponentClass,
-	isHTMLElementClass,
-	isMathMLElementClass,
-	isSVGElementClass,
-	jsxGen,
-} from './utils.js';
+import type { BaseElement, JSXClass, JSXFunction, JSXNode } from './types.js';
+import { isComponentClass, jsxGen } from './utils.js';
 
-function jx<T extends HTMLElement>(
-	tag: JSXClass<any> | (new () => T) | string,
-	props: ObjectProps<any> | null,
-	key?: string,
-): JSXNode;
-function jx(tag: typeof Fragment, props: ObjectProps<any> | null): JSXNode;
-function jx(tag: JSXFunction, props: ObjectProps<any> | null, key?: string): JSXNode;
-function jx<T extends HTMLElement>(
-	tag: JSXFunction | JSXClass<any> | (new () => T) | string,
-	props: ObjectProps<any> | null,
-	key?: string,
-): JSXNode;
-function jx<T extends HTMLElement>(
-	tag: JSXFunction | JSXClass<any> | (new () => T) | string,
+function jx(
+	tag: JSXFunction | JSXClass<any> | string,
 	props: Record<string, any> | null,
 	key?: string,
 ): JSXNode {
@@ -39,14 +21,6 @@ function jx<T extends HTMLElement>(
 			const obj = new tag(props);
 			elm = obj.render();
 			(obj as any)[REF_CLEANUP] = props.ref?.(obj) ?? undefined;
-		} else if (
-			isHTMLElementClass<T>(tag) ||
-			isSVGElementClass<T>(tag) ||
-			isMathMLElementClass<T>(tag)
-		) {
-			elm = new tag();
-			jsxGen(elm as BaseElement, props);
-			(elm as any)[REF_CLEANUP] = props.ref?.(elm) ?? undefined;
 		} else {
 			elm = tag(props);
 		}
@@ -58,16 +32,19 @@ function jx<T extends HTMLElement>(
 		const extendFrom = props.is as string | undefined;
 		props.is = undefined;
 		const doc = ctx.document;
-		if (tag.startsWith('math:')) {
-			elm = doc.createElementNS(NS.MATH, tag.substring(5));
-		} else if (tag.startsWith('svg:')) {
-			elm = doc.createElementNS(NS.SVG, tag.substring(4));
-		} else if (tag.startsWith('html:')) {
-			elm = doc.createElementNS(
-				NS.HTML,
-				tag.substring(5),
-				extendFrom ? { is: extendFrom } : undefined,
-			) as BaseElement;
+		const colonIdx = tag.indexOf(':');
+		if (colonIdx > 0) {
+			const prefix = tag.slice(0, colonIdx);
+			const local = tag.slice(colonIdx + 1);
+			if (prefix === 'math') {
+				elm = doc.createElementNS(NS.MATH, local);
+			} else if (prefix === 'svg') {
+				elm = doc.createElementNS(NS.SVG, local);
+			} else if (prefix === 'html') {
+				elm = doc.createElementNS(NS.HTML, local, extendFrom ? { is: extendFrom } : undefined);
+			} else {
+				elm = doc.createElementNS(ns, tag, extendFrom ? { is: extendFrom } : undefined);
+			}
 		} else if (ns === NS.HTML) {
 			elm = doc.createElement(tag, extendFrom ? { is: extendFrom } : undefined) as BaseElement;
 		} else {
