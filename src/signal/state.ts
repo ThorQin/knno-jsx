@@ -10,7 +10,7 @@ export const REF_CLEANUP = Symbol('refCleanup');
 // ─── Execution Stack ─────────────────────────────────────────────────────────
 
 /** Execution stack: the top is the currently executing/creating subscription */
-export const executionStack: Subscription[] = [];
+export const executionStack: (Subscription | null)[] = [];
 
 // ─── Signal Maps ─────────────────────────────────────────────────────────────
 
@@ -32,7 +32,6 @@ export let scheduled = false;
 export function _setScheduled(v: boolean): void {
 	scheduled = v;
 }
-
 
 export let _onError:
 	| ((error: unknown, info: { owner: Element | null; sub: Subscription }) => void)
@@ -134,14 +133,16 @@ export function destroySubscriptions(rootSubs: Iterable<Subscription>): void {
 export function pushTracking(sub: Subscription | null): void {
 	if (sub !== null) {
 		sub._executing = true;
-		executionStack.push(sub);
 	}
+	executionStack.push(sub);
 }
 
 export function popTracking(): void {
 	if (executionStack.length > 0) {
-		executionStack[executionStack.length - 1]._executing = false;
-		executionStack.pop();
+		const sub = executionStack.pop()!;
+		if (sub !== null) {
+			sub._executing = false;
+		}
 	}
 }
 
@@ -188,7 +189,7 @@ export function cleanupSubscription(sub: Subscription): void {
 }
 
 export function getCurrentSub(): Subscription | undefined {
-	return executionStack[executionStack.length - 1];
+	return executionStack[executionStack.length - 1] ?? undefined;
 }
 
 export function cleanChildren(sub: Subscription, force: boolean = false): void {

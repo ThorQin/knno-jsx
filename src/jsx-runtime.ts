@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { getWindowContext, noWindowFound } from '@context';
 import { NS, ns } from './namespace.js';
-import { REF_CLEANUP } from './signal/signal.js';
+import { popTracking, pushTracking, REF_CLEANUP } from './signal/signal.js';
 
 import type { BaseElement, JSXClass, JSXFunction, JSXNode } from './types.js';
 import { isComponentClass, jsxGen } from './utils.js';
@@ -20,7 +20,14 @@ function jx(
 		if (isComponentClass(tag)) {
 			const obj = new tag(props);
 			elm = obj.render();
-			(obj as any)[REF_CLEANUP] = props.ref?.(obj) ?? undefined;
+			if (typeof props.ref === 'function') {
+				pushTracking(null);
+				try {
+					(obj as any)[REF_CLEANUP] = props.ref(obj) ?? undefined;
+				} finally {
+					popTracking();
+				}
+			}
 		} else {
 			elm = tag(props);
 		}
@@ -55,7 +62,14 @@ function jx(
 			) as BaseElement;
 		}
 		jsxGen(elm as BaseElement, props);
-		(elm as any)[REF_CLEANUP] = props.ref?.(elm) ?? undefined;
+		if (typeof props.ref === 'function') {
+			pushTracking(null);
+			try {
+				(elm as any)[REF_CLEANUP] = props.ref(elm) ?? undefined;
+			} finally {
+				popTracking();
+			}
+		}
 	}
 	return elm;
 }
