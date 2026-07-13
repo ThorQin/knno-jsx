@@ -40,7 +40,7 @@ export type ObjectProps<T> = BaseProps & {
 
 export type StyledPropsWithoutRef = {
 	style?: string | CSSStyle | (() => unknown);
-	class?: string | string[] | (() => unknown);
+	class?: string | (() => unknown);
 };
 
 export type StyledProps<T> = ObjectProps<T> & StyledPropsWithoutRef;
