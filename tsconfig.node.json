@@ -2,6 +2,7 @@
 	"extends": "./tsconfig.json",
 	"compilerOptions": {
 		"ignoreDeprecations": "6.0",
+		"baseUrl": "./",
 		"paths": {
 			"@context": [
 				"./src/window-context-node.ts"

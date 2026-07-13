@@ -274,7 +274,7 @@ export function track(
 			} finally {
 				popTracking();
 			}
-			if (typeof result === 'function') {
+			if (typeof result === 'function' && ctx.skipUpdateDOM) {
 				if (cached.cleanup) {
 					cached.cleanup();
 					cached.cleanup = undefined;
@@ -302,7 +302,7 @@ export function track(
 	} finally {
 		popTracking();
 	}
-	if (typeof result === 'function') {
+	if (typeof result === 'function' && ctx.skipUpdateDOM) {
 		sub.cleanup = result as () => void;
 	}
 	tryCollectRoot(sub);
