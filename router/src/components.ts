@@ -27,6 +27,8 @@ export function Route(props: {
 	scrollRestore?: boolean;
 	/**@see RouteConfig.title */
 	title?: string | ((params: Record<string, string>) => string);
+	/**@see RouteConfig.breadcrumb */
+	breadcrumb?: string | ((params: Record<string, string>) => string);
 	/**@see RouteConfig.errorElement */
 	errorElement?: () => JSXNode;
 }): RouteConfig {
@@ -48,6 +50,7 @@ export function Route(props: {
 		refresh: props.refresh,
 		scrollRestore: props.scrollRestore,
 		title: props.title,
+		breadcrumb: props.breadcrumb,
 		errorElement: props.errorElement,
 	};
 }

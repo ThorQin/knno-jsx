@@ -23,6 +23,8 @@ export interface RouteMeta {
 	scrollRestore?: boolean;
 	/** Page title. String or function receiving merged URL params. */
 	title?: string | ((params: Record<string, string>) => string);
+	/** Breadcrumb label. Falls back to `title` if not set. String or function receiving merged URL params. */
+	breadcrumb?: string | ((params: Record<string, string>) => string);
 	/** Component shown when loader rejects. */
 	errorElement?: () => JSXNode;
 }
@@ -54,7 +56,9 @@ export type RouterOptions = {
 
 // ─── Internal types ───────────────────────────────────────────────────────
 
-export type ChainItem = RouteMeta & { element?: ((params: RouteParams) => JSXNode) | JSXNode; params: Record<string, string>; _children?: boolean; };
+export type ChainItem = RouteMeta & { element?: ((params: RouteParams) => JSXNode) | JSXNode; params: Record<string, string>; _children?: boolean; path: string; };
+
+export type BreadcrumbItem = { label: string; path: string };
 
 export type RouterState = { chain: ChainItem[]; path: string };
 

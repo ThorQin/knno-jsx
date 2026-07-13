@@ -17,12 +17,13 @@ export function assignRouteMeta(
 	target.refresh = src.refresh;
 	target.scrollRestore = src.scrollRestore;
 	target.title = src.title;
+	target.breadcrumb = src.breadcrumb;
 	target.errorElement = src.errorElement;
 }
 
 /** Build a ChainItem from a TrieNode, copying RouteMeta fields plus element/params. */
-export function trieToChainItem(n: TrieNode, params: Record<string, string>): ChainItem {
-	const item: ChainItem = { element: n.element, params: { ...params } };
+export function trieToChainItem(n: TrieNode, params: Record<string, string>, path: string): ChainItem {
+	const item: ChainItem = { element: n.element, params: { ...params }, path };
 	assignRouteMeta(item, n);
 	item._children = n._children;
 	return item;
@@ -80,30 +81,30 @@ export function buildTrie(routes: RouteConfig[]): TrieNode {
  * The chain is ordered from root to leaf.
  */
 export function collectChain(root: TrieNode, segments: string[]): ChainItem[] {
-	function walk(n: TrieNode, segs: string[], params: Record<string, string>, isRoot: boolean): ChainItem[] | null {
+	function walk(n: TrieNode, segs: string[], params: Record<string, string>, isRoot: boolean, prefix: string): ChainItem[] | null {
 		if (segs.length === 0) {
 			return n.element !== undefined
-				? [trieToChainItem(n, params)]
+				? [trieToChainItem(n, params, prefix || '/')]
 				: null;
 		}
 		const [seg, ...rest] = segs;
-		const tryWalk = (child: TrieNode | undefined, nextSegs: string[], nextParams: Record<string, string>) => {
+		const tryWalk = (child: TrieNode | undefined, nextSegs: string[], nextParams: Record<string, string>, nextPrefix: string) => {
 			if (!child) return null;
-			const sub = walk(child, nextSegs, nextParams, false);
+			const sub = walk(child, nextSegs, nextParams, false, nextPrefix);
 			if (sub && n.element !== undefined && !isRoot) {
-				sub.unshift(trieToChainItem(n, params));
+				sub.unshift(trieToChainItem(n, params, prefix || '/'));
 			}
 			return sub;
 		};
-		return tryWalk(n.children.get(seg), rest, params)
+		return tryWalk(n.children.get(seg), rest, params, prefix + '/' + seg)
 			?? (() => {
 				const pchild = n.children.get('');
-				if (pchild?.param) return tryWalk(pchild, rest, { ...params, [pchild.param]: seg });
+				if (pchild?.param) return tryWalk(pchild, rest, { ...params, [pchild.param]: seg }, prefix + '/' + seg);
 				return null;
 			})()
-			?? (n.wildcard ? tryWalk(n.wildcard, [], { ...params, '*': segs.join('/') }) : null);
+			?? (n.wildcard ? tryWalk(n.wildcard, [], { ...params, '*': segs.join('/') }, prefix + '/' + segs.join('/')) : null);
 	}
-	return walk(root, segments, {}, true) ?? [];
+	return walk(root, segments, {}, true, '') ?? [];
 }
 
 /** Run guard(s) in order. Returns first non-undefined result. */

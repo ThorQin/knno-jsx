@@ -1,6 +1,6 @@
 import { signal, createContext } from '@knno/jsx';
 import type { SignalGetter } from '@knno/jsx';
-import type { RouterMode, RouterState, NavigateOptions } from './types';
+import type { RouterMode, RouterState, NavigateOptions, BreadcrumbItem } from './types';
 
 // ─── Module-level state (singleton, single-router assumption) ───────────
 
@@ -74,6 +74,28 @@ export function _endLoading(): void { if (--_pendingLoads <= 0) { _pendingLoads 
 
 /** Returns true when any route loader is still pending. Subscribe in reactive JSX via `{isLoading}`. */
 export function isLoading(): boolean { return _isLoading(); }
+
+/**
+ * Get breadcrumb items for current route chain.
+ * Rule: include a route if it has `breadcrumb` or `title`. Label = breadcrumb ?? title.
+ * The list is ordered from root to the current route.
+ */
+export function breadcrumbs(): BreadcrumbItem[] {
+	const state = _routerState?.();
+	if (!state) return [];
+	const result: BreadcrumbItem[] = [];
+	const merged: Record<string, string> = {};
+	for (const item of state.chain) {
+		Object.assign(merged, item.params);
+		const labelRaw = item.breadcrumb ?? item.title;
+		if (labelRaw === undefined) continue;
+		const label = typeof labelRaw === 'function' ? labelRaw(merged) : labelRaw;
+		if (label) {
+			result.push({ label, path: item.path });
+		}
+	}
+	return result;
+}
 
 // ─── Outlet depth context ─────────────────────────────────────────────
 

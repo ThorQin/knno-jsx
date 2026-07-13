@@ -61,6 +61,7 @@ Defines a route. `element` must be a **function** (knno JSX creates DOM immediat
 | `element` | `(() => unknown) \| ((params) => unknown)` | — | Called when route matches, receives merged URL params |
 | `children` | `Route[]` (via JSX nesting) | — | Nested child routes |
 | `title` | `string \| (params) => string` | — | Set `document.title` on match |
+| `breadcrumb` | `string \| (params) => string` | — | Breadcrumb label. Falls back to `title` if not set |
 | `beforeEnter` | `GuardFn` | — | Route-level guard |
 | `meta` | `Record<string, unknown>` | — | Custom metadata |
 
@@ -160,6 +161,49 @@ import { path, pathParams, searchParams } from '@knno/jsx-router';
 ```
 
 All three return plain values (not signals) — wrap in `{() => ...}` for reactivity.
+
+---
+
+### `breadcrumbs()`
+
+Returns breadcrumb items for the current route chain. Each item has `{ label, path }`. A route is included if it has `breadcrumb` or `title` — `breadcrumb` takes priority.
+
+```tsx
+import { breadcrumbs } from '@knno/jsx-router';
+
+// In reactive JSX
+<nav>
+  {() => breadcrumbs().map(item => (
+    <a href={`#${item.path}`}>{item.label}</a>
+  ))}
+</nav>
+```
+
+Define breadcrumbs on routes:
+
+```tsx
+<Route path="/" element={() => <Home />} breadcrumb="Home">
+  <Route path="/users" element={() => <Users />} breadcrumb="Users">
+    <Route path="/:id" element={({ id }) => <User id={id} />} title={({ id }) => `User ${id}`} />
+  </Route>
+</Route>
+```
+
+Navigating to `/users/42` returns:
+
+```ts
+[
+  { label: 'Home', path: '/' },
+  { label: 'Users', path: '/users' },
+  { label: 'User 42', path: '/users/42' },
+]
+```
+
+**Rules:**
+- `breadcrumb` is checked first; if undefined, falls back to `title`
+- If both are undefined, the route is skipped
+- Function form receives merged URL params (same as `title`)
+- Returns empty array if router is not mounted yet
 
 ---
 
@@ -407,7 +451,7 @@ History mode requires server-side SPA fallback (serve `index.html` for all paths
 ## TypeScript
 
 ```tsx
-import type { RouteParams, GuardFn } from '@knno/jsx-router';
+import type { RouteParams, GuardFn, BreadcrumbItem } from '@knno/jsx-router';
 
 // Element function
 <Route path="/:id" element={({ id }: RouteParams) => <User id={id} />} />
@@ -420,4 +464,8 @@ import type { RouteParams, GuardFn } from '@knno/jsx-router';
 
 // Guard
 const guard: GuardFn = (to, from) => { /* ... */ };
+
+// Breadcrumbs
+const items: BreadcrumbItem[] = breadcrumbs();
+// { label: string; path: string }
 ```

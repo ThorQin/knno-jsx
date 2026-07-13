@@ -1,14 +1,14 @@
 // Types
 export type {
 	RouteParams, RouterMode, GuardFn, RouteMeta, RouteConfig,
-	NavigateOptions, RouterOptions,
+	NavigateOptions, RouterOptions, BreadcrumbItem,
 } from './types';
 
 // Public helpers
 export {
 	navigate, push, replace,
 	pathParams, searchParams, path,
-	isLoading, reload, _resetModuleState,
+	isLoading, reload, breadcrumbs, _resetModuleState,
 } from './signals';
 
 // Components
