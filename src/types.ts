@@ -6,7 +6,7 @@ import type { JSXElementEventMap, JSXGlobalEventHandlersEventMap } from './event
 import type { VNode } from './vnode.js';
 
 type CSSObj = CSSProperties | CSSStyleDeclaration;
-export type CSSStyle = CSSObj | Record<keyof CSSObj, () => CSSObj[keyof CSSObj]>;
+export type CSSStyle = CSSObj | { [K in keyof CSSObj]?: CSSObj[K] | (() => CSSObj[K]) };
 export type EventMap = JSXElementEventMap & JSXGlobalEventHandlersEventMap;
 export type EventKey = keyof EventMap;
 export type EventHandler<T extends EventKey, O extends Element> = (

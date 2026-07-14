@@ -120,7 +120,22 @@ const [items, setItems, editor] = arraySignal<string>([]);
 </ul>
 ```
 
+### Reconciliation
+
+Pass a `keyFn` for smart diffing via `setData(newArray)`:
+
+```tsx
+const [items, setItems] = arraySignal<User>([], (u) => u.id);
+
+// Items with same keys are moved, not rebuilt
+setItems(fetchUsers());
+```
+
+Without `keyFn`, `setData` does a full replace (destroy all, create all).
+
 ### Editor Methods
+
+> For manual fine-grained array updates, use the array editor.
 
 | Method | Description |
 |--------|-------------|
@@ -146,19 +161,6 @@ const [users, , editor] = arraySignal<User>([{ name: 'Alice', age: 25 }]);
 // Triggers only the 'age' subscription — no DOM rebuild
 editor.update(0, (u) => { u.age++ }, ['age']);
 ```
-
-### Reconciliation
-
-Pass a `keyFn` for smart diffing via `setData(newArray)`:
-
-```tsx
-const [items, setItems] = arraySignal<User>([], (u) => u.id);
-
-// Items with same keys are moved, not rebuilt
-setItems(fetchUsers());
-```
-
-Without `keyFn`, `setData` does a full replace (destroy all, create all).
 
 ## ref Cleanup
 
