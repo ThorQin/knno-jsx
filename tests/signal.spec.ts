@@ -208,7 +208,8 @@ describe('Effect', () => {
 			const parent = document.createElement('div');
 			let cleaned = false;
 
-			const [sub] = track(parent, () => {
+			const [sub] = track(parent, (ctx) => {
+				ctx.skipUpdateDOM = true;
 				return () => { cleaned = true; };
 			});
 

@@ -50,13 +50,13 @@ function jx(
 			} else if (prefix === 'html') {
 				elm = doc.createElementNS(NS.HTML, local, extendFrom ? { is: extendFrom } : undefined);
 			} else {
-				elm = doc.createElementNS(ns, tag, extendFrom ? { is: extendFrom } : undefined);
+				elm = doc.createElementNS(ns ?? null, tag, extendFrom ? { is: extendFrom } : undefined);
 			}
-		} else if (ns === NS.HTML) {
+		} else if (!ns) {
 			elm = doc.createElement(tag, extendFrom ? { is: extendFrom } : undefined) as BaseElement;
 		} else {
 			elm = doc.createElementNS(
-				ns,
+				ns ?? null,
 				tag,
 				extendFrom ? { is: extendFrom } : undefined,
 			) as BaseElement;
@@ -79,3 +79,4 @@ export { jx as jsxs, jx as jsx, jx as jsxDEV };
 export function Fragment(props: { children?: JSXNode }) {
 	return props.children ?? [];
 }
+

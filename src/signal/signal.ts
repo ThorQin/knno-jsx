@@ -255,7 +255,7 @@ export function flushExecutionQueue(): void {
  */
 export function track(
 	owner: Element,
-	fn: (ctx?: RenderCtx) => unknown,
+	fn: (ctx: RenderCtx) => unknown,
 	key?: string,
 ): [Subscription, unknown, boolean] {
 	const cacheKey = key;
@@ -288,7 +288,8 @@ export function track(
 		}
 	}
 
-	const sub = subscribe(owner, fn);
+	// track always passes ctx; subscribe accepts optional ctx for effect() compatibility
+	const sub = subscribe(owner, fn as (ctx?: RenderCtx) => unknown);
 	const ctx: RenderCtx = {
 		changed: undefined,
 		owner,

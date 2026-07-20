@@ -77,7 +77,7 @@ describe('edge cases', () => {
 		);
 		expect(result).not.toBeNull();
 		// Falls back to jsx() — no template, no appendAll
-		expect(result!.code).toContain('jsx(');
+		expect(result!.code).toContain('_ce(');
 	});
 
 	it('element after dynamic child: falls back to runtime', () => {
@@ -86,7 +86,7 @@ describe('edge cases', () => {
 			'test.tsx',
 		);
 		expect(result).not.toBeNull();
-		expect(result!.code).toContain('jsx(');
+		expect(result!.code).toContain('_ce(');
 	});
 
 	it('static text then dynamic at end: still optimizable', () => {
@@ -105,18 +105,19 @@ describe('edge cases', () => {
 			'test.tsx',
 		);
 		expect(result).not.toBeNull();
-		expect(result!.code).toContain('jsx(');
+		expect(result!.code).toContain('_ce(');
 	});
 
 	// ─── 4. Components as children ─────────────────────────────────────
 
-	it('components as children: parent falls back to jsx()', () => {
+	it('components as children: parent uses inline createElement', () => {
 		const result = transform(
 			'<div><Header /><Main /><Footer /></div>',
 			'test.tsx',
 		);
 		expect(result).not.toBeNull();
-		expect(result!.code).toContain('jsx(');
+		expect(result!.code).toContain('_ce(');
+		expect(result!.code).toContain('jsx(Header');
 	});
 
 	// ─── 5. Complex expression attributes ──────────────────────────────
@@ -271,7 +272,7 @@ describe('edge cases', () => {
 		);
 		expect(result).not.toBeNull();
 		// Falls back to runtime jsx() which uses createElementNS
-		expect(result!.code).toContain('jsx("svg:svg"');
+		expect(result!.code).toContain('_ceNS(');
 		expect(result!.code).not.toContain('document.createElement("template")');
 	});
 
@@ -384,7 +385,7 @@ describe('edge cases', () => {
 			'test.tsx',
 		);
 		expect(result).not.toBeNull();
-		expect(result!.code).toContain('jsx(');
+		expect(result!.code).toContain('_ce(');
 	});
 
 	it('two dynamics then text: falls back (text after all dynamics)', () => {
@@ -393,7 +394,7 @@ describe('edge cases', () => {
 			'test.tsx',
 		);
 		expect(result).not.toBeNull();
-		expect(result!.code).toContain('jsx(');
+		expect(result!.code).toContain('_ce(');
 	});
 
 	it('text then single dynamic at end: optimizable', () => {
@@ -422,7 +423,7 @@ describe('edge cases', () => {
 			'test.tsx',
 		);
 		expect(result).not.toBeNull();
-		expect(result!.code).toContain('jsx(');
+		expect(result!.code).toContain('_ce(');
 	});
 
 	// ─── 18. Boolean attr function value ───────────────────────────────

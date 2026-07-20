@@ -68,6 +68,7 @@ describe('transform', () => {
 	it('should transform element with reactive function child', () => {
 		const result = transform('<span>{() => count()}</span>', 'test.tsx');
 		expect(result).not.toBeNull();
+		// Function child uses appendAll (track + updateDOM)
 		expect(result!.code).toContain('appendAll');
 	});
 
@@ -235,7 +236,7 @@ describe('transform', () => {
 		expect(result).not.toBeNull();
 		expect(result!.code).toContain('jsx(');
 		// Inner <span> should be in the fallback output as jsx()
-		expect(result!.code).toContain('jsx("span"');
+		expect(result!.code).toContain('_ce("span"');
 	});
 
 	it('should handle conditional && with component', () => {

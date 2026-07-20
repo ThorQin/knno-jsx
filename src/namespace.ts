@@ -6,10 +6,11 @@ const HTML_NS = `${_URL}1999/xhtml`;
 const SVG_NS = `${_URL}2000/svg`;
 
 /**
- * Current namespace for element creation. Defaults to HTML namespace.
- * Modified by `NS.svg()`, `NS.math()`, `NS.html()` during their callback execution.
+ * Current namespace for element creation. `undefined` means HTML namespace (default).
+ * Set by `NS.svg()`, `NS.math()`, `NS.html()` during their callback execution.
+ * Check with `if (ns)` rather than `ns === HTML_NS` for faster branching.
  */
-export let ns = HTML_NS;
+export let ns: string | undefined;
 
 /**
  * Create a namespace-scoped function that temporarily switches the namespace.

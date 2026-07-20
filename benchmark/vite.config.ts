@@ -8,6 +8,7 @@ export default defineConfig({
 		optimizer(),
 	],
 	build: {
+		minify: false,
 		outDir: 'dist',
 		rollupOptions: {
 			input: resolve(__dirname, 'index.html'),

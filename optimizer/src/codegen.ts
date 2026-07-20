@@ -19,7 +19,8 @@ export function generateTemplateDecl(name: string, html: string, singleRoot: boo
 	const returnExpr = singleRoot
 		? '() => _t.content.firstElementChild.cloneNode(true)'
 		: '() => _t.content.cloneNode(true)';
-	return `const ${name} = /* @__PURE__ */ (() => {\n  const _t = document.createElement("template");\n  _t.innerHTML = ${JSON.stringify(html)};\n  return ${returnExpr};\n})();`;
+	// Use _ce (hoisted createElement alias) when available; fallback to document.createElement
+	return `const ${name} = /* @__PURE__ */ (() => {\n  const _t = typeof _ce !== 'undefined' ? _ce("template") : document.createElement("template");\n  _t.innerHTML = ${JSON.stringify(html)};\n  return ${returnExpr};\n})();`;
 }
 
 // ─── Node Navigation ─────────────────────────────────────────────────────────
@@ -143,9 +144,29 @@ function findPrevSibling(elements: ElementDesc[], el: ElementDesc): string | nul
 	return null;
 }
 
+// ─── Child Expression Type Classification ─────────────────────────────────────
+
+/** Classify a child expression's runtime type (same logic as transform.ts). */
+type ChildKind = 'string' | 'number' | 'null' | 'function' | 'node' | 'unknown';
+
+function classifyChildExpr(expr: any, typeMap?: Map<string, number>): ChildKind {
+	if (bt.isStringLiteral(expr)) return 'string';
+	if (bt.isNumericLiteral(expr)) return 'number';
+	if (bt.isNullLiteral(expr) || bt.isBooleanLiteral(expr)) return 'null';
+	if (bt.isArrowFunctionExpression(expr) || bt.isFunctionExpression(expr)) return 'function';
+	if (bt.isIdentifier(expr) && typeMap?.has(expr.name)) return 'function';
+	if (bt.isTemplateLiteral(expr)) return 'string';
+	if (bt.isUnaryExpression(expr)) {
+		if (expr.operator === '!') return 'null';
+		return 'string';
+	}
+	if (bt.isBinaryExpression(expr)) return 'string';
+	return 'unknown';
+}
+
 // ─── Binding Code Generation ─────────────────────────────────────────────────
 
-export function generateBinding(binding: Binding, helperImports: Set<string>): string {
+export function generateBinding(binding: Binding, helperImports: Set<string>, typeMap?: Map<string, number>): string {
 	switch (binding.type) {
 		case 'attr': {
 			helperImports.add('setAttr');
@@ -193,9 +214,25 @@ export function generateBinding(binding: Binding, helperImports: Set<string>): s
 		}
 
 		case 'child': {
-			helperImports.add('appendAll');
 			const exprStr = exprToString(binding.expr);
-			return `appendAll(${binding.nodeVar}, ${exprStr});`;
+			const kind = classifyChildExpr(binding.expr, typeMap);
+			switch (kind) {
+				case 'string':
+					return `${binding.nodeVar}.append(${exprStr});`;
+				case 'number':
+					return `${binding.nodeVar}.append(String(${exprStr}));`;
+				case 'null':
+					return ''; // skip
+				case 'function':
+					// appendAll does track() + updateDOM() — can't inline
+					helperImports.add('appendAll');
+					return `appendAll(${binding.nodeVar}, ${exprStr});`;
+				case 'node':
+					return `${binding.nodeVar}.append(${exprStr});`;
+				default:
+					helperImports.add('appendAll');
+					return `appendAll(${binding.nodeVar}, ${exprStr});`;
+			}
 		}
 		default:
 			return '';
@@ -208,6 +245,7 @@ export function generateOptimizedCode(
 	templateName: string,
 	result: AnalysisResult,
 	helperImports: Set<string>,
+	typeMap?: Map<string, number>,
 ): string {
 	const lines: string[] = [];
 	lines.push(`const _root = ${templateName}();`);
@@ -227,7 +265,7 @@ export function generateOptimizedCode(
 	}
 
 	for (const binding of bindingsToEmit) {
-		lines.push(generateBinding(binding, helperImports));
+		lines.push(generateBinding(binding, helperImports, typeMap));
 	}
 
 	// Generate grouped style property bindings as single track call per element
