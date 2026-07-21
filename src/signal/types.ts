@@ -62,6 +62,18 @@ export type RenderCtx = {
 	skipUpdateDOM: boolean;
 };
 
+/** Lightweight proxy subscription for the execution stack.
+ *  Pushed during createRow to intercept linkParent: children → row.subs.
+ *  Signal registration redirects to realSub via targetSub = proxySub.realSub ?? proxySub.
+ *  Other subscriptions (e.g. skipUpdateDOM = true) can use the same pattern
+ *  to manage their own child subscription lifecycle without linkParent interference. */
+export type ProxySubscription = {
+	/** Real subscription that signal registration redirects to. */
+	realSub?: Subscription;
+	/** Children set that linkParent writes into (e.g. row.subs). */
+	children: Set<Subscription> | null;
+};
+
 export type Subscription = {
 	owner: Element | null;
 	fn: (ctx: RenderCtx) => unknown;

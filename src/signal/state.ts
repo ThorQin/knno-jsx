@@ -1,5 +1,5 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import type { ChangeDescriptor, KeyType, RenderCtx, SignalGetter, Subscription } from './types.js';
+import type { ChangeDescriptor, KeyType, ProxySubscription, RenderCtx, SignalGetter, Subscription } from './types.js';
 
 // ─── Symbol ──────────────────────────────────────────────────────────────────
 
@@ -10,7 +10,7 @@ export const REF_CLEANUP = Symbol('refCleanup');
 // ─── Execution Stack ─────────────────────────────────────────────────────────
 
 /** Execution stack: the top is the currently executing/creating subscription */
-export const executionStack: (Subscription | null)[] = [];
+export const executionStack: (Subscription | ProxySubscription | null)[] = [];
 
 // ─── Signal Maps ─────────────────────────────────────────────────────────────
 
@@ -58,16 +58,26 @@ export function subscribe(owner: Element | null, fn: (ctx?: RenderCtx) => unknow
 	};
 }
 
-export function ensureChildren(sub: Subscription): Set<Subscription> {
+export function ensureChildren(sub: Subscription | ProxySubscription): Set<Subscription> {
 	if (!sub.children) sub.children = new Set();
 	return sub.children;
+}
+
+/** Type guard: is this a real Subscription (not a ProxySubscription)? */
+export function isRealSub(sub: unknown): sub is Subscription {
+	return sub !== null && typeof sub === 'object' && 'owner' in sub && (sub as any).owner !== undefined;
 }
 
 export function linkParent(sub: Subscription): void {
 	const parentSub = executionStack[executionStack.length - 2];
 	if (parentSub && sub.parent === null) {
-		sub.parent = parentSub;
-		ensureChildren(parentSub).add(sub);
+		if (isRealSub(parentSub)) {
+			sub.parent = parentSub;
+			ensureChildren(parentSub).add(sub);
+		} else {
+			// ProxySubscription: redirect children, don't set sub.parent
+			parentSub.children?.add(sub);
+		}
 	}
 }
 
@@ -140,7 +150,7 @@ export function pushTracking(sub: Subscription | null): void {
 export function popTracking(): void {
 	if (executionStack.length > 0) {
 		const sub = executionStack.pop()!;
-		if (sub !== null) {
+		if (sub !== null && isRealSub(sub)) {
 			sub._executing = false;
 		}
 	}
@@ -192,7 +202,9 @@ export function cleanupSubscription(sub: Subscription): void {
 }
 
 export function getCurrentSub(): Subscription | undefined {
-	return executionStack[executionStack.length - 1] ?? undefined;
+	const sub = executionStack[executionStack.length - 1];
+	if (!sub) return undefined;
+	return isRealSub(sub) ? sub : (sub as ProxySubscription).realSub;
 }
 
 export function cleanChildren(sub: Subscription, force: boolean = false): void {

@@ -3,6 +3,7 @@ import {
 	type ChangeDescriptor,
 	destroySubscription,
 	executeSubscription,
+	executionStack,
 	getCurrentSub,
 	REF_CLEANUP,
 	type RenderCtx,
@@ -10,6 +11,7 @@ import {
 	type Subscription,
 	signal,
 } from './signal.js';
+import type { ProxySubscription } from './types.js';
 
 // ─── Types ───────────────────────────────────────────────────────────────────
 
@@ -238,6 +240,12 @@ export function each<T>(
 	let rid = 0;
 	const rows: RowRecord[] = [];
 
+	/** Proxy subscription — linkParent 写入 row.subs，realSub 重定向信号注册到 eachSub */
+	const proxySub: ProxySubscription = {
+		children: null,
+		realSub: undefined,
+	};
+
 	/** No-op index function, used when renderItem doesn't need the index parameter */
 	const NOOP_INDEX = () => -1;
 
@@ -304,7 +312,7 @@ export function each<T>(
 		};
 	}
 
-	/** Create a row: renderItem → transfer eachSub.children to row.subs → clear */
+	/** Create a row: proxySub 接管 linkParent + realSub 重定向信号注册 */
 	function createRow(item: T, _ctx: RenderCtx, insertIndex = -1): RowRecord {
 		const row: RowRecord = {
 			node: null!,
@@ -315,30 +323,28 @@ export function each<T>(
 			isReactive: false,
 		};
 
-		// indexAccessor 按需创建：renderItem.length < 3 表示用户没声明第三个参数
-		const eachSub = getCurrentSub();
 		const indexFn =
 			renderItem.length >= 3 ? createIndexAccessor(row) : (NOOP_INDEX as IndexAccessor);
-		let node = renderItem(item, createValueAccessor(row, eachSub), indexFn);
 
-		// renderItem 返回函数 → reactive 表达式，调用它获取 DOM 元素
+		const eachSub = getCurrentSub();
+		proxySub.realSub = eachSub;
+		proxySub.children = row.subs;
+		executionStack.push(proxySub);
+		let node: JSXNode;
+		try {
+			node = renderItem(item, createValueAccessor(row, eachSub), indexFn);
+		} finally {
+			executionStack.pop();
+			proxySub.realSub = undefined;
+			proxySub.children = null;
+		}
+
 		if (typeof node === 'function') {
 			row.isReactive = true;
-			// 所有行共用 renderItem，只需检测一次
 			if (!reactiveFlags.get(getter)) reactiveFlags.set(getter, true);
 			node = (node as () => Node)();
 		}
 		row.node = node as Node;
-
-		// 转移 eachSub.children 中 renderItem 期间新增的子订阅到 row.subs，然后清空
-		// 这样 eachSub.children 始终为空，外层 cleanChildren(eachSub) 永远是 no-op
-		if (eachSub?.children) {
-			for (const child of eachSub.children) {
-				row.subs.add(child);
-				child.parent = null;
-			}
-			eachSub.children.clear();
-		}
 
 		return row;
 	}

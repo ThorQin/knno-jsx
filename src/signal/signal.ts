@@ -8,6 +8,7 @@ import {
 	ensureMapSet,
 	ensureSet,
 	executionStack,
+	getCurrentSub,
 	keyedSubscriptionMap,
 	linkParent,
 	pendingQueue,
@@ -36,6 +37,7 @@ export {
 	cleanChildren,
 	destroySubscription,
 	destroySubscriptions,
+	executionStack,
 	getCurrentSub,
 	getPendingCount,
 	isScheduled,
@@ -122,7 +124,7 @@ export function signal<T, C = ChangeDescriptor>(initialValue: T): Signal<T, C> {
 	let value = initialValue;
 
 	const getter: SignalGetter<T> = ((options?: GetterOptions) => {
-		const currentSub = executionStack[executionStack.length - 1];
+		const currentSub = getCurrentSub();
 		if (currentSub) {
 			if (!currentSub.signals) currentSub.signals = new Set();
 			currentSub.signals.add(getter);
@@ -260,7 +262,7 @@ export function track(
 	key?: string,
 ): [Subscription, unknown, boolean] {
 	const cacheKey = key;
-	const parent = executionStack.length > 0 ? executionStack[executionStack.length - 1] : undefined;
+	const parent = getCurrentSub();
 	if (cacheKey !== undefined && parent?._keepAliveCache) {
 		const cached = parent._keepAliveCache.get(cacheKey);
 		if (cached) {
@@ -333,7 +335,7 @@ export function derived<T>(fn: () => T): SignalGetter<T> {
 
 export function keepAlive<T>(key: string, render: (ctx: RenderCtx) => T): () => unknown {
 	const fn = (ctx: RenderCtx) => {
-		const sub = executionStack[executionStack.length - 1];
+		const sub = getCurrentSub();
 		if (sub) sub.keepAlive = true;
 		return render(ctx);
 	};
