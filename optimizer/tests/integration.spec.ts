@@ -108,8 +108,8 @@ describe('integration', () => {
 		// Should have className binding
 		expect(code).toContain('.className =');
 
-		// Should have event listeners
-		expect(code).toContain('addEventListener("click"');
+		// Should have event handlers as DOM properties
+		expect(code).toContain('.onclick =');
 
 		// Should have appendAll for value child
 		expect(code).toContain('appendAll');

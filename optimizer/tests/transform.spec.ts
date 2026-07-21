@@ -28,7 +28,7 @@ describe('transform', () => {
 			'test.tsx',
 		);
 		expect(result).not.toBeNull();
-		expect(result!.code).toContain('addEventListener("click"');
+		expect(result!.code).toContain('.onclick =');
 	});
 
 	it('should transform element with dynamic class', () => {
@@ -206,14 +206,14 @@ describe('transform', () => {
 		const result = transform('<div onGotPointerCapture={handler}>text</div>', 'test.tsx');
 		expect(result).not.toBeNull();
 		// Should use addEventListener WITHOUT capture option
-		expect(result!.code).toContain('addEventListener("gotpointercapture"');
+		expect(result!.code).toContain('.ongotpointercapture =');
 		expect(result!.code).not.toContain('capture: true');
 	});
 
 	it('should handle onLostPointerCapture (NOT a capture event)', () => {
 		const result = transform('<div onLostPointerCapture={handler}>text</div>', 'test.tsx');
 		expect(result).not.toBeNull();
-		expect(result!.code).toContain('addEventListener("lostpointercapture"');
+		expect(result!.code).toContain('.onlostpointercapture =');
 		expect(result!.code).not.toContain('capture: true');
 	});
 

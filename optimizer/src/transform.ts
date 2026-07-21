@@ -106,7 +106,7 @@ export function transform(source: string, filename: string, options?: TransformO
 								catch (_e) { /* skip */ }
 							}
 						} else {
-							// HTML element → jx_node
+							// HTML element → inline DOM
 							const code = convertToNodeCall(el, typeMap, ast, nsUri);
 							if (code !== null) {
 								try { path.replaceWithSourceString(code); }
@@ -118,10 +118,9 @@ export function transform(source: string, filename: string, options?: TransformO
 							}
 						}
 					} else if (bt.isJSXNamespacedName(tagName)) {
-						// Namespace element → jx_node_ns
+						// Namespace element → inline DOM
 						const code = convertToNodeNsCall(el, typeMap, ast);
 						if (code !== null) {
-							helperImports.add('jx_node_ns');
 							try { path.replaceWithSourceString(code); }
 							catch (_e) { /* skip */ }
 						} else {
@@ -534,6 +533,16 @@ function hasSpreadAttribute(opening: bTypes.JSXOpeningElement): boolean {
 	return false;
 }
 
+/** Extract the value of the `is` attribute for custom element extension. Returns null if not present. */
+function extractIsAttr(opening: bTypes.JSXOpeningElement): string | null {
+	for (const attr of opening.attributes) {
+		if (!bt.isJSXAttribute(attr)) continue;
+		const name = resolveAttrName(attr.name);
+		if (name === 'is') return valueToExprStr(attr.value);
+	}
+	return null;
+}
+
 /** Get known namespace URI from prefix, or null if unknown. */
 function getNamespaceUri(prefix: string): string | null {
 	if (prefix === 'svg') return 'http://www.w3.org/2000/svg';
@@ -562,9 +571,8 @@ function resolveNSFromPath(path: any): string | undefined {
 	return undefined;
 }
 
-// ─── Phase 1: jx_node / jx_node_ns / jx_fn_comp / jx_cls_comp call codegen ─
+// ─── Phase 1: jx_cls_comp call codegen ─
 
-/** Generate a jx_node() call for a lowercase HTML tag. */
 /** Generate a single inline statement for a JSX attribute. */
 function generateAttrStmt(elVar: string, name: string, attr: bTypes.JSXAttribute, typeMap: Map<string, number>): string | null {
 	const value = attr.value;
@@ -572,17 +580,22 @@ function generateAttrStmt(elVar: string, name: string, attr: bTypes.JSXAttribute
 	// Event handler
 	const eventInfo = isEventAttr(name);
 	if (eventInfo) {
+		if (bt.isStringLiteral(value)) {
+			return `${elVar}.setAttribute(${JSON.stringify('on' + eventInfo.event)}, ${JSON.stringify(value.value)});`;
+		}
 		const exprStr = valueToExprStr(value);
 		if (exprStr === null) return null;
-		const capture = eventInfo.capture ? ', { capture: true }' : '';
-		return `${elVar}.addEventListener(${JSON.stringify(eventInfo.event)}, ${exprStr}${capture});`;
+		if (eventInfo.capture) {
+			return `${elVar}.addEventListener(${JSON.stringify(eventInfo.event)}, ${exprStr}, { capture: true });`;
+		}
+		return `${elVar}.on${eventInfo.event} = ${exprStr};`;
 	}
 
-	// ref
+	// ref — needs pushTracking(null)/popTracking() to isolate the callback from the current tracking context
 	if (name === 'ref') {
 		const exprStr = valueToExprStr(value);
 		if (exprStr === null) return null;
-		return `${elVar}[REF_CLEANUP] = (${exprStr})(${elVar}) ?? void 0;`;
+		return `pushTracking(null);\ntry { ${elVar}[REF_CLEANUP] = (${exprStr})(${elVar}) ?? void 0; }\nfinally { popTracking(); }`;
 	}
 
 	// className → class
@@ -598,7 +611,7 @@ function generateAttrStmt(elVar: string, name: string, attr: bTypes.JSXAttribute
 	// prop: prefix
 	if (name.startsWith('prop:')) {
 		const propKey = name.slice(5);
-		if (value === null || value === undefined) return null;
+		if (value === null || value === undefined) return `${elVar}.${propKey} = '';`;
 		if (bt.isStringLiteral(value)) {
 			return `${elVar}.${propKey} = ${JSON.stringify(value.value)};`;
 		}
@@ -651,25 +664,24 @@ function generateAttrStmt(elVar: string, name: string, attr: bTypes.JSXAttribute
 
 function generateClassStmt(elVar: string, value: bTypes.JSXAttribute['value'], typeMap: Map<string, number>): string | null {
 	if (bt.isStringLiteral(value)) {
-		return `${elVar}.className = ${JSON.stringify(value.value)};`;
+		return `${elVar}.setAttribute("class", ${JSON.stringify(value.value)});`;
 	}
 	if (value && bt.isJSXExpressionContainer(value) && bt.isExpression(value.expression)) {
 		const expr = value.expression;
 		const exprStr = exprToString(expr);
 		if (bt.isArrowFunctionExpression(expr) || bt.isFunctionExpression(expr)) {
-			return `track(${elVar}, () => { ${elVar}.className = (${exprStr})(); return [${elVar}]; });`;
+			return `track(${elVar}, () => { setAttr(${elVar}, "class", (${exprStr})()); return [${elVar}]; });`;
 		}
-		if (bt.isStringLiteral(expr)) return `${elVar}.className = ${JSON.stringify(expr.value)};`;
+		if (bt.isStringLiteral(expr)) return `${elVar}.setAttribute("class", ${JSON.stringify(expr.value)});`;
 		if (bt.isNullLiteral(expr)) return null;
-		// Reactive path
-		return `track(${elVar}, () => { ${elVar}.className = ${exprStr}; return [${elVar}]; });`;
+		return `track(${elVar}, () => { setAttr(${elVar}, "class", ${exprStr}); return [${elVar}]; });`;
 	}
 	return null;
 }
 
 function generateStyleStmt(elVar: string, value: bTypes.JSXAttribute['value']): string | null {
 	if (bt.isStringLiteral(value)) {
-		return `${elVar}.style.cssText = ${JSON.stringify(value.value)};`;
+		return `setCSS(${elVar}, ${JSON.stringify(value.value)});`;
 	}
 	if (value && bt.isJSXExpressionContainer(value) && bt.isExpression(value.expression)) {
 		const expr = value.expression;
@@ -677,7 +689,8 @@ function generateStyleStmt(elVar: string, value: bTypes.JSXAttribute['value']): 
 		if (bt.isArrowFunctionExpression(expr) || bt.isFunctionExpression(expr)) {
 			return `track(${elVar}, () => { setCSS(${elVar}, (${exprStr})()); return [${elVar}]; });`;
 		}
-		return `setCSS(${elVar}, ${exprStr});`;
+		// Runtime does typeof check: function → track+call, else → setCSS
+		return `track(${elVar}, () => { const _v = ${exprStr}; if (typeof _v === 'function') setCSS(${elVar}, _v()); else setCSS(${elVar}, _v); return [${elVar}]; });`;
 	}
 	return null;
 }
@@ -691,7 +704,7 @@ function generateReactiveAttrStmt(elVar: string, key: string, exprStr: string, t
 		case 5: /* REACTIVE_BOOL */
 			return `track(${elVar}, () => { (${exprStr}) ? ${elVar}.setAttribute(${JSON.stringify(key)}, ${JSON.stringify(key)}) : ${elVar}.removeAttribute(${JSON.stringify(key)}); return [${elVar}]; });`;
 		default:
-			return `track(${elVar}, () => { setAttr(${elVar}, ${JSON.stringify(key)}, ${exprStr}); return [${elVar}]; });`;
+			return `track(${elVar}, () => { const _v = ${exprStr}; setAttr(${elVar}, ${JSON.stringify(key)}, typeof _v === 'function' ? _v() : _v); return [${elVar}]; });`;
 	}
 }
 
@@ -715,8 +728,7 @@ function generateChildStmt(elVar: string, child: ChildCode): string | null {
 }
 
 /**
- * Inline element creation: generates direct DOM code instead of jx_node() calls.
- * Eliminates array/object allocation, for-loop, and switch dispatch.
+ * Inline element creation: generates direct DOM code, eliminating array/object allocation, for-loop, and switch dispatch.
  */
 function convertToNodeCall(
 	element: bTypes.JSXElement,
@@ -733,18 +745,24 @@ function convertToNodeCall(
 	const lines: string[] = [];
 	const elVar = '_el';
 
+	// Extract is= attribute for custom element extension (createElement option, not setAttribute)
+	const isValue = extractIsAttr(opening);
+	const createOptions = isValue ? `, { is: ${isValue} }` : '';
+
 	// Create element — namespace is resolved at compile time from nearest NS.svg/math/html()
 	if (nsUri) {
-		lines.push(`const ${elVar} = _ceNS(${JSON.stringify(nsUri)}, ${JSON.stringify(tagName)});`);
+		lines.push(`const ${elVar} = _ceNS(${JSON.stringify(nsUri)}, ${JSON.stringify(tagName)}${createOptions});`);
 	} else {
-		lines.push(`const ${elVar} = _ce(${JSON.stringify(tagName)});`);
+		lines.push(`const ${elVar} = _ce(${JSON.stringify(tagName)}${createOptions});`);
 	}
 
-	// Generate inline attr statements
+	// Generate inline attr statements (skip 'is'/'ref' — handled separately)
+	let refStmt: string | null = null;
 	for (const attr of opening.attributes) {
 		if (!bt.isJSXAttribute(attr)) continue;
 		const name = resolveAttrName(attr.name);
-		if (name === null || name === 'children' || name === 'key') continue;
+		if (name === null || name === 'children' || name === 'key' || name === 'is') continue;
+		if (name === 'ref') { refStmt = generateAttrStmt(elVar, name, attr, typeMap); continue; }
 		const stmt = generateAttrStmt(elVar, name, attr, typeMap);
 		if (stmt !== null) lines.push(stmt);
 	}
@@ -755,6 +773,9 @@ function convertToNodeCall(
 		const stmt = generateChildStmt(elVar, child);
 		if (stmt) lines.push(stmt);
 	}
+
+	// ref — after children, matching runtime order (jsxGen before ref in jx())
+	if (refStmt) lines.push(refStmt);
 
 	lines.push(`return ${elVar};`);
 	return `(() => {\n${lines.join('\n')}\n})()`;
@@ -780,12 +801,19 @@ function convertToNodeNsCall(
 	const lines: string[] = [];
 	const elVar = '_el';
 
-	lines.push(`const ${elVar} = _ceNS(${JSON.stringify(explicitNs)}, ${JSON.stringify(local)});`);
+	// Extract is= attribute for custom element extension (createElementNS option, not setAttribute)
+	const isValue = extractIsAttr(opening);
+	const createOptions = isValue ? `, { is: ${isValue} }` : '';
 
+	lines.push(`const ${elVar} = _ceNS(${JSON.stringify(explicitNs)}, ${JSON.stringify(local)}${createOptions});`);
+
+	// Generate inline attr statements (skip 'is'/'ref' — handled separately)
+	let refStmt: string | null = null;
 	for (const attr of opening.attributes) {
 		if (!bt.isJSXAttribute(attr)) continue;
 		const name = resolveAttrName(attr.name);
-		if (name === null || name === 'children' || name === 'key') continue;
+		if (name === null || name === 'children' || name === 'key' || name === 'is') continue;
+		if (name === 'ref') { refStmt = generateAttrStmt(elVar, name, attr, typeMap); continue; }
 		const stmt = generateAttrStmt(elVar, name, attr, typeMap);
 		if (stmt !== null) lines.push(stmt);
 	}
@@ -796,6 +824,9 @@ function convertToNodeNsCall(
 		const stmt = generateChildStmt(elVar, child);
 		if (stmt) lines.push(stmt);
 	}
+
+	// ref — after children, matching runtime order (jsxGen before ref in jx())
+	if (refStmt) lines.push(refStmt);
 
 	lines.push(`return ${elVar};`);
 	return `(() => {\n${lines.join('\n')}\n})()`;
@@ -899,7 +930,7 @@ interface ChildCode {
 	kind: ChildKind;
 }
 
-/** Phase 1 dispatch for a child JSXElement: generates jx_node / jx_fn_comp / jx_cls_comp / jsx (fallback). */
+/** Phase 1 dispatch for a child JSXElement: inline DOM / jx_cls_comp / jsx (fallback). */
 function convertChildJSX(
 	element: bTypes.JSXElement,
 	typeMap: Map<string, number>,
@@ -922,7 +953,7 @@ function convertChildJSX(
 			if (kind === 'class') return convertToClsCompCall(element, typeMap, ast);
 			return convertToJxCall(element, typeMap, ast); // unresolved → fallback
 		}
-		// Lowercase HTML element → jx_node
+		// Lowercase HTML element → inline DOM
 		const code = convertToNodeCall(element, typeMap, ast, nsUri);
 		if (code !== null) return code;
 		return convertToJxCall(element, typeMap, ast); // null (spread edge case) → fallback

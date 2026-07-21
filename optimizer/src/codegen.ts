@@ -203,8 +203,10 @@ export function generateBinding(binding: Binding, helperImports: Set<string>, ty
 
 		case 'event': {
 			const exprStr = exprToString(binding.expr);
-			const opts = binding.capture ? ', { capture: true }' : '';
-			return `${binding.nodeVar}.addEventListener(${JSON.stringify(binding.event)}, ${exprStr}${opts});`;
+			if (binding.capture) {
+				return `${binding.nodeVar}.addEventListener(${JSON.stringify(binding.event)}, ${exprStr}, { capture: true });`;
+			}
+			return `${binding.nodeVar}.on${binding.event} = ${exprStr};`;
 		}
 
 		case 'ref': {
