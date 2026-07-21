@@ -65,7 +65,7 @@ export type RenderCtx = {
 export type Subscription = {
 	owner: Element | null;
 	fn: (ctx: RenderCtx) => unknown;
-	signals: Set<SignalGetter>;
+	signals: Set<SignalGetter> | null;
 	parent: Subscription | null;
 	children: Set<Subscription> | null;
 	_domNodes: Node[];

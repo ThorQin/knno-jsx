@@ -243,6 +243,26 @@ export function generateBinding(binding: Binding, helperImports: Set<string>, ty
 
 // ─── Full Code Generation ────────────────────────────────────────────────────
 
+/** Extract the value expression from a reactive binding's expr.
+ *  Arrow: `() => expr` → `expr`.  Otherwise: `(expr)()`. */
+function extractValueExpr(expr: any): string {
+	if (bt.isArrowFunctionExpression(expr) && !bt.isBlockStatement(expr.body)) {
+		return exprToString(expr.body);
+	}
+	return `(${exprToString(expr)})()`;
+}
+
+/** Check if element has JSX element children (textContent would destroy them). */
+function hasChildElements(nodeVar: string, elements: ElementDesc[]): boolean {
+	return elements.some(el => el.parentVar === nodeVar);
+}
+
+function addToGroup(map: Map<string, Binding[]>, key: string, binding: Binding): void {
+	const group = map.get(key);
+	if (group) group.push(binding);
+	else map.set(key, [binding]);
+}
+
 export function generateOptimizedCode(
 	templateName: string,
 	result: AnalysisResult,
@@ -253,32 +273,109 @@ export function generateOptimizedCode(
 	lines.push(`const _root = ${templateName}();`);
 	const navLines = generateNavigation(result.elements, result.singleRoot, result.bindings);
 	lines.push(...navLines);
-	// Group styleProps bindings by nodeVar for a single track call per element
-	const stylePropsByNode = new Map<string, { property: string; expr: any }[]>();
-	const bindingsToEmit: Binding[] = [];
+
+	// Group bindings:
+	//   - oneTime: event, ref, child(non-function), non-reactive style, non-function attr
+	//   - byNode:  all reactive bindings grouped by nodeVar
+	const oneTime: Binding[] = [];
+	const byNode = new Map<string, Binding[]>();
+
 	for (const binding of result.bindings) {
-		if (binding.type === 'styleProps') {
-			const group = stylePropsByNode.get(binding.nodeVar) || [];
-			group.push(...binding.props);
-			stylePropsByNode.set(binding.nodeVar, group);
-		} else {
-			bindingsToEmit.push(binding);
+		switch (binding.type) {
+			case 'event':
+			case 'ref':
+				oneTime.push(binding);
+				break;
+			case 'style':
+				if (binding.reactive) addToGroup(byNode, binding.nodeVar, binding);
+				else oneTime.push(binding);
+				break;
+			case 'attr':
+				if (bt.isArrowFunctionExpression(binding.expr) || bt.isFunctionExpression(binding.expr)) {
+					addToGroup(byNode, binding.nodeVar, binding);
+				} else {
+					oneTime.push(binding);
+				}
+				break;
+			case 'child': {
+				const kind = classifyChildExpr(binding.expr, typeMap);
+				if (kind === 'function') addToGroup(byNode, binding.nodeVar, binding);
+				else oneTime.push(binding);
+				break;
+			}
+			case 'styleProps':
+				// Already a group of reactive .setProperty calls — merge into same-element track
+				addToGroup(byNode, binding.nodeVar, binding);
+				break;
+			default:
+				// class, prop → always reactive
+				addToGroup(byNode, binding.nodeVar, binding);
+				break;
 		}
 	}
 
-	for (const binding of bindingsToEmit) {
+	// Emit one-time bindings
+	for (const binding of oneTime) {
 		lines.push(generateBinding(binding, helperImports, typeMap));
 	}
 
-	// Generate grouped style property bindings as single track call per element
-	for (const [nodeVar, props] of stylePropsByNode) {
-		helperImports.add('track');
-		const propSetters = props.map(
-			(p) => `${nodeVar}.style.setProperty(${JSON.stringify(p.property)}, ${exprToString(p.expr)})`,
-		);
-		lines.push(
-			`track(${nodeVar}, (ctx) => { ctx.skipUpdateDOM = true; ${propSetters.join('; ')}; return [${nodeVar}]; });`,
-		);
+	// Emit reactive bindings, merging if ≥2 on same nodeVar
+	for (const [nodeVar, group] of byNode) {
+		if (group.length >= 2) {
+			// Merge ≥2 bindings on the same element into one track
+			helperImports.add('track');
+			const stmts: string[] = [];
+			for (const binding of group) {
+				switch (binding.type) {
+					case 'class':
+						stmts.push(`${binding.nodeVar}.className = ${extractValueExpr(binding.expr)};`);
+						break;
+					case 'child': {
+						// child(function): extract arrow body, use textContent when safe
+						const bodyStr = extractValueExpr(binding.expr);
+						if (hasChildElements(binding.nodeVar, result.elements)) {
+							helperImports.add('appendAll');
+							stmts.push(`appendAll(${binding.nodeVar}, ${exprToString(binding.expr)});`);
+						} else {
+							stmts.push(`${binding.nodeVar}.textContent = String(${bodyStr});`);
+						}
+						break;
+					}
+					case 'attr':
+						helperImports.add('setAttr');
+						stmts.push(`setAttr(${binding.nodeVar}, ${JSON.stringify(binding.attr)}, ${extractValueExpr(binding.expr)});`);
+						break;
+					case 'style':
+						helperImports.add('setCSS');
+						stmts.push(`setCSS(${binding.nodeVar}, ${extractValueExpr(binding.expr)});`);
+						break;
+					case 'styleProps':
+						for (const p of binding.props) {
+							stmts.push(`${binding.nodeVar}.style.setProperty(${JSON.stringify(p.property)}, ${exprToString(p.expr)});`);
+						}
+						break;
+					case 'prop':
+						stmts.push(`${binding.nodeVar}.${binding.prop} = ${exprToString(binding.expr)};`);
+						break;
+				}
+			}
+			const stmtBlock = stmts.join(' ');
+			lines.push(`track(${nodeVar}, (ctx) => { ctx.skipUpdateDOM = true; ${stmtBlock} return [${nodeVar}]; });`);
+		} else {
+			// Single binding on this node — emit as-is
+			const binding = group[0];
+			if (binding.type === 'styleProps') {
+				helperImports.add('track');
+				const propSetters = binding.props.map(
+					(p) => `${binding.nodeVar}.style.setProperty(${JSON.stringify(p.property)}, ${exprToString(p.expr)})`,
+				);
+				lines.push(
+					`track(${binding.nodeVar}, (ctx) => { ctx.skipUpdateDOM = true; ${propSetters.join('; ')}; return [${binding.nodeVar}]; });`,
+				);
+			} else {
+				lines.push(generateBinding(binding, helperImports, typeMap));
+			}
+		}
 	}
 
 	lines.push('return _root;');

@@ -150,30 +150,33 @@ export function popTracking(): void {
 
 export function cleanupSubscription(sub: Subscription): void {
 	if (sub.keys) {
-		const sigsToClean = sub._keyedSignals ?? sub.signals;
-		for (const sig of sigsToClean) {
-			const keyedMap = keyedSubscriptionMap.get(sig);
-			if (keyedMap) {
-				for (const k of sub.keys) {
-					const keySet = keyedMap.get(k);
-					if (keySet) {
-						keySet.delete(sub);
-						if (keySet.size === 0) keyedMap.delete(k);
+		if (sub._keyedSignals) {
+			for (const sig of sub._keyedSignals) {
+				const keyedMap = keyedSubscriptionMap.get(sig);
+				if (keyedMap) {
+					for (const k of sub.keys) {
+						const keySet = keyedMap.get(k);
+						if (keySet) {
+							keySet.delete(sub);
+							if (keySet.size === 0) keyedMap.delete(k);
+						}
 					}
+					if (keyedMap.size === 0) keyedSubscriptionMap.delete(sig);
 				}
-				if (keyedMap.size === 0) keyedSubscriptionMap.delete(sig);
 			}
 		}
 	}
 
-	for (const sig of sub.signals) {
-		const subs = subscriptionMap.get(sig);
-		if (subs) {
-			subs.delete(sub);
-			if (subs.size === 0) subscriptionMap.delete(sig);
+	if (sub.signals) {
+		for (const sig of sub.signals) {
+			const subs = subscriptionMap.get(sig);
+			if (subs) {
+				subs.delete(sub);
+				if (subs.size === 0) subscriptionMap.delete(sig);
+			}
 		}
+		sub.signals.clear();
 	}
-	sub.signals.clear();
 
 	for (const node of sub._domNodes) {
 		const cleanup = (node as any)[REF_CLEANUP];

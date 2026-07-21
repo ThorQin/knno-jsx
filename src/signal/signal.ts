@@ -124,6 +124,7 @@ export function signal<T, C = ChangeDescriptor>(initialValue: T): Signal<T, C> {
 	const getter: SignalGetter<T> = ((options?: GetterOptions) => {
 		const currentSub = executionStack[executionStack.length - 1];
 		if (currentSub) {
+			if (!currentSub.signals) currentSub.signals = new Set();
 			currentSub.signals.add(getter);
 			if (options && 'key' in options) {
 				const newKeys = Array.isArray(options.key) ? options.key : [options.key];
@@ -376,7 +377,7 @@ export function effect<T>(fn: () => T | (() => void)): void {
 export function getSubscriptionTree(sub: Subscription): object {
 	return {
 		owner: sub.owner?.tagName,
-		signals: sub.signals.size,
+		signals: sub.signals?.size ?? 0,
 		children: sub.children ? [...sub.children].map(getSubscriptionTree) : [],
 	};
 }

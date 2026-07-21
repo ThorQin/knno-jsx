@@ -118,7 +118,7 @@ export function appendAll(
 				sub._domNodes = [];
 			}
 		}
-	} else if (typeof children === 'string' || isNode(children)) {
+	} else if (typeof children === 'string' || typeof children === 'number' || isNode(children)) {
 		parent.append(children as string | Node);
 	} else if (typeof children === 'object' && VNODE in children) {
 		// ... skip
