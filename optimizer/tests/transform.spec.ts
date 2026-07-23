@@ -291,4 +291,43 @@ describe('transform', () => {
 		expect(result!.code).toContain('setAttr');
 		expect(result!.code).toContain('disabled');
 	});
+
+	// ─── cls() with reactive args ─────────────────────────────────
+
+	it('cls() static: class={cls("btn", "primary")} uses typeof guard', () => {
+		const result = transform(
+			'<button class={cls("btn", "primary")}>click</button>',
+			'test.tsx',
+		);
+		expect(result).not.toBeNull();
+		// Should use typeof guard, not bare (expr)()
+		expect(result!.code).toContain('typeof');
+		expect(result!.code).toContain('=== \'function\'');
+	});
+
+	it('cls() reactive: class={cls("btn", () => isActive && "active")} wraps in track', () => {
+		const result = transform(
+			'<button class={cls("btn", () => isActive && "active")}>click</button>',
+			'test.tsx',
+		);
+		expect(result).not.toBeNull();
+		// Should wrap in track()
+		expect(result!.code).toContain('track(');
+		// cls() will return a function at runtime, typeof guard handles it
+		expect(result!.code).toContain('typeof');
+	});
+
+	it('cls() inline path: class={cls("btn", () => reactiveClass)} in non-template element', () => {
+		// Attributes that prevent template optimization force inline path:
+		// e.g. spread attributes, unknown elements, etc.
+		// Use a custom element tag to force inline
+		const result = transform(
+			'<my-button class={cls("btn", () => isActive && "active")}>click</my-button>',
+			'test.tsx',
+		);
+		expect(result).not.toBeNull();
+		// Inline path should also have typeof guard for CallExpression
+		expect(result!.code).toContain('typeof');
+		expect(result!.code).toContain('track(');
+	});
 });

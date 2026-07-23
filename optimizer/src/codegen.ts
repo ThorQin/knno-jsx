@@ -181,7 +181,7 @@ export function generateBinding(binding: Binding, helperImports: Set<string>, ty
 		case 'class': {
 			helperImports.add('track');
 			const exprStr = exprToString(binding.expr);
-			return `track(${binding.nodeVar}, (ctx) => { ctx.skipUpdateDOM = true; ${binding.nodeVar}.className = (${exprStr})(); return [${binding.nodeVar}]; });`;
+			return `track(${binding.nodeVar}, (ctx) => { ctx.skipUpdateDOM = true; const _c = ${exprStr}; ${binding.nodeVar}.className = typeof _c === 'function' ? _c() : _c; return [${binding.nodeVar}]; });`;
 		}
 
 		case 'style': {
@@ -244,12 +244,13 @@ export function generateBinding(binding: Binding, helperImports: Set<string>, ty
 // ─── Full Code Generation ────────────────────────────────────────────────────
 
 /** Extract the value expression from a reactive binding's expr.
- *  Arrow: `() => expr` → `expr`.  Otherwise: `(expr)()`. */
+ *  Arrow: `() => expr` → `expr`.  Otherwise: `typeof expr === 'function' ? expr() : expr`. */
 function extractValueExpr(expr: any): string {
+	const exprStr = exprToString(expr);
 	if (bt.isArrowFunctionExpression(expr) && !bt.isBlockStatement(expr.body)) {
 		return exprToString(expr.body);
 	}
-	return `(${exprToString(expr)})()`;
+	return `typeof ${exprStr} === 'function' ? ${exprStr}() : ${exprStr}`;
 }
 
 /** Check if element has JSX element children (textContent would destroy them). */

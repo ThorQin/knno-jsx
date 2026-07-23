@@ -674,6 +674,10 @@ function generateClassStmt(elVar: string, value: bTypes.JSXAttribute['value'], t
 		}
 		if (bt.isStringLiteral(expr)) return `${elVar}.setAttribute("class", ${JSON.stringify(expr.value)});`;
 		if (bt.isNullLiteral(expr)) return null;
+		// CallExpression (e.g. cls()) may return a function — check at runtime
+		if (bt.isCallExpression(expr)) {
+			return `track(${elVar}, () => { const _c = ${exprStr}; setAttr(${elVar}, "class", typeof _c === 'function' ? _c() : _c); return [${elVar}]; });`;
+		}
 		return `track(${elVar}, () => { setAttr(${elVar}, "class", ${exprStr}); return [${elVar}]; });`;
 	}
 	return null;
