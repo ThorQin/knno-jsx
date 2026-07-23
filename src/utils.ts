@@ -15,6 +15,7 @@ import {
 import type {
 	BaseElement,
 	ChildType,
+	ClsArg,
 	CSSStyle,
 	ElementProps,
 	EventHandler,
@@ -229,16 +230,6 @@ export function unsafe(html: string): DocumentFragment {
 	return template.content;
 }
 
-type ClsArg =
-	| string
-	| number
-	| null
-	| undefined
-	| boolean
-	| string[]
-	| Record<string, boolean | null | undefined>
-	| (() => ClsArg);
-
 function joinClasses(...args: ClsArg[]): string {
 	const classes: string[] = [];
 	for (const arg of args) {
@@ -264,8 +255,8 @@ function joinClasses(...args: ClsArg[]): string {
 
 /** Merge CSS class names. Returns a function (reactive) if any argument is a function. */
 export function cls(...args: ClsArg[]): string | (() => string) {
-	if (args.some(a => typeof a === 'function')) {
-		return () => joinClasses(...args.map(a => (typeof a === 'function' ? a() : a)));
+	if (args.some((a) => typeof a === 'function')) {
+		return () => joinClasses(...args.map((a) => (typeof a === 'function' ? a() : a)));
 	}
 	return joinClasses(...args);
 }

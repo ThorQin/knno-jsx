@@ -38,9 +38,19 @@ export type ObjectProps<T> = BaseProps & {
 	ref?: (elem: T) => void;
 };
 
+export type ClsArg =
+	| string
+	| number
+	| null
+	| undefined
+	| boolean
+	| string[]
+	| Record<string, boolean | null | undefined>
+	| (() => ClsArg);
+
 export type StyledPropsWithoutRef = {
-	style?: string | CSSStyle | (() => unknown);
-	class?: string | (() => unknown);
+	style?: string | CSSStyle | (() => string | CSSStyle);
+	class?: string | (() => ClsArg);
 };
 
 export type StyledProps<T> = ObjectProps<T> & StyledPropsWithoutRef;
