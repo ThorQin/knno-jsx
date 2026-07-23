@@ -178,11 +178,7 @@ export function jsxGen<T extends BaseElement>(elem: T, props: ElementProps<T>) {
 			}
 			if (typeof v === 'function') {
 				const evt = eventName.substring(2).toLowerCase();
-				if (capture) {
-					elem.addEventListener(evt, v as EventHandler<keyof EventMap, T>, { capture: true });
-				} else {
-					(elem as any)[`on${evt}`] = v;
-				}
+				elem.addEventListener(evt, v as EventHandler<keyof EventMap, T>, { capture });
 			} else if (typeof v === 'string') {
 				elem.setAttribute(eventName.toLowerCase(), v);
 			}

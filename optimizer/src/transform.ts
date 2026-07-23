@@ -350,6 +350,25 @@ function resolveComponentKindSameFile(name: string, ast: bTypes.File): 'function
 
 // ─── Phase 1: Structured AttrEntry Codegen ──────────────────────────────────
 
+/** Events that have onxxx = handler property on all HTMLElement (GlobalEventHandlers mixin). */
+const KNOWN_EVENTS = /* @__PURE__ */ new Set([
+	'click','dblclick','mousedown','mouseup','mouseover','mousemove','mouseout',
+	'mouseenter','mouseleave','contextmenu','auxclick','wheel',
+	'keydown','keypress','keyup',
+	'focus','blur','focusin','focusout',
+	'input','beforeinput','change','select','invalid','formdata',
+	'touchstart','touchend','touchmove','touchcancel',
+	'pointerdown','pointerup','pointermove','pointerover','pointerout',
+	'pointerenter','pointerleave','pointercancel','gotpointercapture','lostpointercapture',
+	'drag','dragstart','dragend','dragenter','dragleave','dragover','drop',
+	'scroll','scrollend','resize','wheel','error','abort',
+	'animationstart','animationend','animationiteration','animationcancel',
+	'transitionstart','transitionend','transitionrun','transitioncancel',
+	'copy','cut','paste',
+	'compositionstart','compositionend','compositionupdate',
+	'toggle','slotchange','close',
+])
+
 /** Detect event handler attribute (onXxx → { event, capture }). */
 function isEventAttr(name: string): { event: string; capture: boolean } | null {
 	if (!name.startsWith('on')) return null;
@@ -588,7 +607,10 @@ function generateAttrStmt(elVar: string, name: string, attr: bTypes.JSXAttribute
 		if (eventInfo.capture) {
 			return `${elVar}.addEventListener(${JSON.stringify(eventInfo.event)}, ${exprStr}, { capture: true });`;
 		}
-		return `${elVar}.on${eventInfo.event} = ${exprStr};`;
+		if (KNOWN_EVENTS.has(eventInfo.event)) {
+			return `${elVar}.on${eventInfo.event} = ${exprStr};`;
+		}
+		return `${elVar}.addEventListener(${JSON.stringify(eventInfo.event)}, ${exprStr});`;
 	}
 
 	// ref — needs pushTracking(null)/popTracking() to isolate the callback from the current tracking context

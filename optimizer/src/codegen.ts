@@ -9,6 +9,25 @@ import type { AnalysisResult, Binding, ElementDesc } from './analyze.js';
 
 const generate = typeof _generate === 'function' ? _generate : (_generate as any).default;
 
+/** Events that have onxxx = handler property on all HTMLElement (GlobalEventHandlers mixin). */
+const KNOWN_EVENTS = /* @__PURE__ */ new Set([
+	'click','dblclick','mousedown','mouseup','mouseover','mousemove','mouseout',
+	'mouseenter','mouseleave','contextmenu','auxclick','wheel',
+	'keydown','keypress','keyup',
+	'focus','blur','focusin','focusout',
+	'input','beforeinput','change','select','invalid','formdata',
+	'touchstart','touchend','touchmove','touchcancel',
+	'pointerdown','pointerup','pointermove','pointerover','pointerout',
+	'pointerenter','pointerleave','pointercancel','gotpointercapture','lostpointercapture',
+	'drag','dragstart','dragend','dragenter','dragleave','dragover','drop',
+	'scroll','scrollend','resize','wheel','error','abort',
+	'animationstart','animationend','animationiteration','animationcancel',
+	'transitionstart','transitionend','transitionrun','transitioncancel',
+	'copy','cut','paste',
+	'compositionstart','compositionend','compositionupdate',
+	'toggle','slotchange','close',
+])
+
 export function exprToString(expr: any): string {
 	return generate(expr).code;
 }
@@ -206,7 +225,10 @@ export function generateBinding(binding: Binding, helperImports: Set<string>, ty
 			if (binding.capture) {
 				return `${binding.nodeVar}.addEventListener(${JSON.stringify(binding.event)}, ${exprStr}, { capture: true });`;
 			}
-			return `${binding.nodeVar}.on${binding.event} = ${exprStr};`;
+			if (KNOWN_EVENTS.has(binding.event)) {
+				return `${binding.nodeVar}.on${binding.event} = ${exprStr};`;
+			}
+			return `${binding.nodeVar}.addEventListener(${JSON.stringify(binding.event)}, ${exprStr});`;
 		}
 
 		case 'ref': {
