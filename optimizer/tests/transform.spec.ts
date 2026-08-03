@@ -330,4 +330,23 @@ describe('transform', () => {
 		expect(result!.code).toContain('typeof');
 		expect(result!.code).toContain('track(');
 	});
+
+	// ─── Navigation chain (prev-sibling BFS) ───────────────────────
+
+	it('navigation: deep sibling chain declares all intermediate prev siblings', () => {
+		// 4-level sibling chain; only the last element has bindings.
+		// All intermediate siblings must be declared for navigation.
+		const result = transform(
+			'<div><h1>title</h1><p>subtitle</p><button onClick={handler}>click</button></div>',
+			'test.tsx',
+		);
+		expect(result).not.toBeNull();
+		const code = result!.code;
+		// All navigation vars must be declared before use
+		expect(code).toContain('const _el1 = _el0.firstElementChild;');
+		expect(code).toContain('const _el2 = _el1.nextElementSibling;');
+		expect(code).toContain('const _el3 = _el2.nextElementSibling;');
+		// The button binding must reference a declared var
+		expect(code).toContain('_el3.onclick');
+	});
 });

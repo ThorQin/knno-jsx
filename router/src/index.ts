@@ -9,6 +9,7 @@ export {
 	navigate, push, replace,
 	pathParams, searchParams, path,
 	isLoading, reload, breadcrumbs, _resetModuleState,
+	routeMeta,
 } from './signals';
 
 // Components

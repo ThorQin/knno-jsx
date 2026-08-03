@@ -61,6 +61,13 @@ export function replace(to: string): void { navigate(to, { replace: true }); }
 // ─── Reactive URL helpers ──────────────────────────────────────────────
 
 export function pathParams(): Record<string, string> { return _pathParams ? _pathParams() : {}; }
+
+/** 当前路由的 meta（响应式），订阅后可响应导航变化 */
+export function routeMeta(): Record<string, unknown> {
+	const c = _routerState ? _routerState().chain : [];
+	const last = c[c.length - 1];
+	return last?.meta ?? {};
+}
 export function searchParams(): Record<string, string> { return _searchParams ? _searchParams() : {}; }
 export function path(): string { return _path ? _path() : '/'; }
 

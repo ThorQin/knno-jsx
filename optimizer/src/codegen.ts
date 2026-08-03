@@ -88,13 +88,16 @@ function computeNeededElements(
 		}
 	}
 
-	// Add previous siblings for navigation
+	// Add previous siblings for navigation (growing queue — prev siblings chain may be long)
 	const queue2 = [...needed];
-	for (const name of queue2) {
-		const el = byName.get(name);
+	for (let i = 0; i < queue2.length; i++) {
+		const el = byName.get(queue2[i]);
 		if (!el || el.parentVar === null || el.childIndex === 0) continue;
 		const prev = findPrevSibling(elements, el);
-		if (prev) needed.add(prev);
+		if (prev && !needed.has(prev)) {
+			needed.add(prev);
+			queue2.push(prev);
+		}
 	}
 
 	return needed;
