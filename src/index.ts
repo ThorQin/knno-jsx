@@ -15,6 +15,8 @@ export {
 	KeyType,
 	keepAlive,
 	onError,
+	popTracking,
+	pushTracking,
 	// Symbol
 	REF_CLEANUP,
 	RenderCtx,
@@ -23,7 +25,6 @@ export {
 	SignalSetter,
 	SignalSetterOptions,
 	Subscription,
-	// Functions
 	signal,
 	track,
 } from './signal/signal.js';
