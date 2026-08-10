@@ -1,5 +1,6 @@
 import { describe, it, expect, beforeEach, afterEach, vi } from 'vitest';
-import { createRouter, Route, navigate, push, replace, pathParams, path, searchParams, _resetModuleState } from '../src/index';
+import { h, render } from '@knno/jsx';
+import { createRouter, Route, navigate, push, replace, pathParams, path, searchParams, Router, _resetModuleState } from '../src/index';
 
 const tick = () => new Promise(r => setTimeout(r, 0));
 
@@ -344,5 +345,54 @@ describe('scroll restoration', () => {
 			routes: [{ path: '/', element: 'home' }],
 		});
 		expect(router._routerState().chain.length).toBe(1);
+	});
+});
+
+describe('Router component mount lifecycle', () => {
+	const routes = h(Route, { path: '/', element: () => 'home' });
+
+	it('re-mount (unmount then mount) does not warn', () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const host = document.createElement('div');
+		document.body.appendChild(host);
+		try {
+			render(() => h(Router, null, routes), host);
+			const destroy = render(() => h(Router, null, routes), host);
+			destroy(); // 卸载（模拟登出）→ disconnected 清理模块状态
+			render(() => h(Router, null, routes), host); // 重挂（模拟再登录）→ 不应误报
+			expect(warn).not.toHaveBeenCalled();
+		} finally {
+			warn.mockRestore();
+			document.body.removeChild(host);
+		}
+	});
+
+	it('renders route content inside router-host', () => {
+		const host = document.createElement('div');
+		document.body.appendChild(host);
+		try {
+			render(() => h(Router, null, routes), host);
+			expect(host.querySelector('router-host')).not.toBeNull();
+			expect(host.textContent).toContain('home');
+		} finally {
+			document.body.removeChild(host);
+		}
+	});
+
+	it('two routers mounted simultaneously warns', () => {
+		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+		const h1 = document.createElement('div');
+		const h2 = document.createElement('div');
+		document.body.appendChild(h1);
+		document.body.appendChild(h2);
+		try {
+			render(() => h(Router, null, routes), h1);
+			render(() => h(Router, null, routes), h2); // 第二个与第一个同时在 document
+			expect(warn).toHaveBeenCalledWith(expect.stringContaining('Only one <Router>'));
+		} finally {
+			warn.mockRestore();
+			document.body.removeChild(h1);
+			document.body.removeChild(h2);
+		}
 	});
 });

@@ -61,17 +61,17 @@ export function createRouter(options: RouterOptions) {
 	setModulePathParams(pathParamsSignal);
 	setModuleRouterStateSetter(setRouterState);
 
-	effect(() => {
-		if (mode === 'history') {
-			const onPop = () => setRawHash(location.pathname + location.search);
-			addEventListener('popstate', onPop);
-			return () => removeEventListener('popstate', onPop);
-		} else {
-			const onHash = () => setRawHash(location.hash.slice(1) || '/');
-			addEventListener('hashchange', onHash);
-			return () => removeEventListener('hashchange', onHash);
-		}
-	});
+	// window 监听手动管理（不用 effect）：Router 卸载时 dispose 可精确清理，避免重挂累积监听
+	const disposers: Array<() => void> = [];
+	if (mode === 'history') {
+		const onPop = () => setRawHash(location.pathname + location.search);
+		addEventListener('popstate', onPop);
+		disposers.push(() => removeEventListener('popstate', onPop));
+	} else {
+		const onHash = () => setRawHash(location.hash.slice(1) || '/');
+		addEventListener('hashchange', onHash);
+		disposers.push(() => removeEventListener('hashchange', onHash));
+	}
 
 	effect(() => {
 		const r = rawHash(); const [, sq] = splitPath(r);
@@ -151,5 +151,10 @@ export function createRouter(options: RouterOptions) {
 		_pathParams: pathParamsSignal,
 		_searchParams: searchParamsSignal,
 		_routerState: routerState,
+		/** 释放 window 监听（Router 卸载时调用；其余派生 effect 随闭包 GC） */
+		dispose: () => {
+			disposers.forEach((d) => d());
+			disposers.length = 0;
+		},
 	};
 }

@@ -1,9 +1,9 @@
-import { effect, getCurrentSub, VNODE } from '@knno/jsx';
+import { effect, getCurrentSub, VNODE, h, WebComponents } from '@knno/jsx';
 import type { JSXNode, ChildType, RenderCtx, VNode } from '@knno/jsx';
 import type { RouteConfig, RouterOptions, GuardFn, RouterMode, RouteParams } from './types';
 import { createRouter } from './create-router';
 import { renderAnimated, renderBuffered, renderElement } from './render';
-import { OutletDepthCtx, _animContexts, _routerState, saveScroll, restoreScroll, setModuleNavigate, setModulePath, setModulePathParams, setModuleSearchParams, setModuleRouterState, navigate } from './signals';
+import { OutletDepthCtx, _animContexts, _resetModuleState, _routerState, saveScroll, restoreScroll, setModuleNavigate, setModulePath, setModulePathParams, setModuleSearchParams, setModuleRouterState, navigate } from './signals';
 
 function toRouteArray(children: unknown): RouteConfig[] {
 	if (!children) return [];
@@ -145,6 +145,49 @@ export function requiresAuth(check: () => boolean): GuardFn {
 	return () => { if (!check()) return '/login'; };
 }
 
+/**
+ * 占位自定义元素（display: contents 透明容器）：
+ * 利用 connected/disconnected 生命周期精确管理 Router 单例——
+ * 重挂（登录态切换等）时旧元素先断开（清理模块状态），新元素挂载不再误报 duplicate；
+ * 两个 Router 同时在 document 时仍警告（真·重复实例）。
+ */
+let activeHost: RouterHostElement | null = null;
+
+/** 全局 tag 样式注入一次：router-host 默认 display: contents（透明容器，不破坏布局） */
+const STYLE_MARK = 'knno-data-router-host-style';
+function ensureHostStyle(): void {
+	if (typeof document === 'undefined') return;
+	if (document.head.querySelector(`[${STYLE_MARK}]`)) return;
+	const s = document.createElement('style');
+	s.setAttribute(STYLE_MARK, '');
+	s.textContent = 'router-host { display: contents; }';
+	document.head.appendChild(s);
+}
+
+class RouterHostElement extends HTMLElement {
+	/** Router 渲染时注入：本实例卸载时的清理（释放 window 监听 + 清模块状态） */
+	_cleanup: (() => void) | null = null;
+
+	connectedCallback() {
+		ensureHostStyle();
+		// 真·重复实例（两个 Router 同时在 document）——保留警告；重挂场景旧元素已断开，activeHost 为空
+		if (activeHost && activeHost !== this) {
+			console.warn('[router] Only one <Router> is supported per app. Ignoring duplicate instance.');
+		}
+		activeHost = this;
+	}
+
+	disconnectedCallback() {
+		if (activeHost === this) {
+			activeHost = null;
+			this._cleanup?.();
+			this._cleanup = null;
+		}
+	}
+}
+
+const RouterHost = WebComponents.register(RouterHostElement, 'router-host');
+
 export function Router(props: {
 	children?: unknown;
 	layout?: (child: Node) => JSXNode;
@@ -155,9 +198,6 @@ export function Router(props: {
 	base?: string;
 }): Node {
 	const routes = toRouteArray(props.children);
-	if (_routerState !== undefined && typeof console !== 'undefined') {
-		console.warn('[router] Only one <Router> is supported per app. Ignoring duplicate instance.');
-	}
 	const router = createRouter({
 		routes, layout: props.layout, mode: props.mode,
 		beforeEach: props.beforeEach, afterEach: props.afterEach, fallback: props.fallback,
@@ -172,6 +212,19 @@ export function Router(props: {
 	const rootContent = (() => {
 		return OutletDepthCtx.provide(0, () => Outlet({}));
 	}) as unknown as Node;
+	const layoutContent = (props.layout ? props.layout(rootContent) : rootContent) as unknown as JSXNode;
 
-	return (props.layout ? props.layout(rootContent) : rootContent) as Node;
+	return h(
+		RouterHost,
+		{
+			ref: (el: RouterHostElement) => {
+				el._cleanup = () => {
+					router.dispose();
+					_resetModuleState();
+				};
+			},
+		},
+		layoutContent,
+	) as unknown as Node;
 }
+
