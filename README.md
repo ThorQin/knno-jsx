@@ -173,6 +173,11 @@ Return a cleanup function from `ref` — it runs automatically when the element 
 }} />
 ```
 
+> ⚠️ Only a **function** return value is treated as the cleanup. An expression-body
+> ref like `ref={el => (this.textEl = el)}` returns the element itself — it is
+> safely ignored at destroy time (guarded since 2.6.11), but if you intend no
+> cleanup, prefer a block body: `ref={el => { this.textEl = el; }}`.
+
 ## Context
 
 ```tsx

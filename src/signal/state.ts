@@ -5,6 +5,8 @@ import type { ChangeDescriptor, KeyType, ProxySubscription, RenderCtx, SignalGet
 
 /** Symbol used to store ref cleanup functions on DOM elements / component instances.
  * Cleanup is called when the element's owning subscription is destroyed. */
+/** 元素/组件实例上存储 ref 回调的返回值：若为函数，在所属订阅销毁时调用（cleanup）。
+ * 非函数返回值会被忽略（typeof 防御，见 cleanupRefInSubtree / cleanupSubscription / destroyRow）。 */
 export const REF_CLEANUP = Symbol('refCleanup');
 
 // ─── Execution Stack ─────────────────────────────────────────────────────────

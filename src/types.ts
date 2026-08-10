@@ -29,13 +29,22 @@ export type ChildType =
 
 export type JSXNode = ChildType | ChildType[];
 
+/**
+ * ref 回调：参数为 DOM 元素或组件实例。
+ * 返回值若为函数，会在元素所属订阅销毁时作为 cleanup 调用；
+ * 非函数返回值会被忽略（防御性处理，避免表达式体误写导致运行时崩溃）。
+ * 注意：TS 的 void 赋值兼容规则允许箭头函数表达式体返回任意值，
+ * 因此请用花括号体（不 return）或显式返回清理函数。
+ */
+export type RefCallback<T> = (elem: T) => void | (() => void);
+
 export type BaseProps = {
 	children?: JSXNode;
 };
 
 export type ObjectProps<T> = BaseProps & {
 	key?: string;
-	ref?: (elem: T) => void;
+	ref?: RefCallback<T>;
 };
 
 export type ClsArg =
@@ -92,7 +101,7 @@ export type ComponentProps<
 	T extends Component<any>,
 	ExtendElement extends BaseElement | unknown = unknown,
 > = ExtendElement extends BaseElement
-	? ElementPropsWithoutRef<ExtendElement> & { ref?: (elem: T) => void }
+	? ElementPropsWithoutRef<ExtendElement> & { ref?: RefCallback<T> }
 	: ObjectProps<T>;
 
 export type JSXFunction = (props: Record<string, any> & { children?: JSXNode }) => JSXNode;
