@@ -355,7 +355,7 @@ export function each<T>(
 		row.subs.clear();
 		row.fieldSubs.clear();
 		const cleanup = (row.node as any)[REF_CLEANUP];
-		if (cleanup) {
+		if (typeof cleanup === 'function') {
 			cleanup();
 			(row.node as any)[REF_CLEANUP] = undefined;
 		}
@@ -416,7 +416,7 @@ export function each<T>(
 					oldRow.subs.clear();
 					oldRow.fieldSubs.clear();
 					const cleanup = (oldRow.node as any)[REF_CLEANUP];
-					if (cleanup) {
+					if (typeof cleanup === 'function') {
 						cleanup();
 						(oldRow.node as any)[REF_CLEANUP] = undefined;
 					}

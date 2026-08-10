@@ -303,7 +303,7 @@ function cleanupRefInSubtree(root: Node): void {
 	let node: Node | null;
 	while ((node = walker.nextNode())) {
 		const c = (node as any)[REF_CLEANUP];
-		if (c) {
+		if (typeof c === 'function') {
 			c();
 			(node as any)[REF_CLEANUP] = undefined;
 		}

@@ -190,7 +190,7 @@ export function cleanupSubscription(sub: Subscription): void {
 
 	for (const node of sub._domNodes) {
 		const cleanup = (node as any)[REF_CLEANUP];
-		if (cleanup) {
+		if (typeof cleanup === 'function') {
 			cleanup();
 			(node as any)[REF_CLEANUP] = undefined;
 		}
