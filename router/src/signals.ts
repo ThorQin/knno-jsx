@@ -45,6 +45,37 @@ export function _resetModuleState(): void {
 	_setIsLoading(false);
 }
 
+/**
+ * 实例作用域清理（Router dispose 时调用）：只清“仍指向该实例”的模块指针与共享缓存。
+ * Router 原地重建/卸载时，不会误清新实例刚注册的状态。
+ */
+export function _disposeModuleState(owner: {
+	navigate: (to: string, options?: NavigateOptions) => void;
+	path: SignalGetter<string>;
+	pathParams: SignalGetter<Record<string, string>>;
+	searchParams: SignalGetter<Record<string, string>>;
+	routerState: SignalGetter<RouterState>;
+	setRouterState: (s: RouterState) => void;
+}): void {
+	const isCurrent =
+		_navigate === owner.navigate || _path === owner.path || _routerState === owner.routerState;
+	if (_navigate === owner.navigate) _navigate = undefined;
+	if (_path === owner.path) _path = undefined;
+	if (_pathParams === owner.pathParams) _pathParams = undefined;
+	if (_searchParams === owner.searchParams) _searchParams = undefined;
+	if (_routerState === owner.routerState) _routerState = undefined;
+	if (_setRouterState === owner.setRouterState) _setRouterState = undefined;
+	if (!isCurrent) return;
+	// 只有清理的是“当前默认实例”时才重置模式与共享缓存（新实例会重新初始化）
+	_mode = 'hash';
+	_scrollPositions.clear();
+	_lazyCache.clear();
+	_keepAliveWrappers.clear();
+	_animContexts.clear();
+	_pendingLoads = 0;
+	_setIsLoading(false);
+}
+
 // ─── Public navigation helpers ─────────────────────────────────────────
 
 export function navigate(to: string, options?: NavigateOptions): void {

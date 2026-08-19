@@ -1,11 +1,11 @@
-import { signal, effect } from '@knno/jsx';
-import type { SignalGetter } from '@knno/jsx';
+import { signal, track, destroySubscription } from '@knno/jsx';
+import type { SignalGetter, Subscription } from '@knno/jsx';
 import type { RouterOptions, Router, RouterState, NavigateOptions } from './types';
 import { buildTrie, collectChain, runGuards } from './trie';
 import {
 	setModuleMode, setModulePath, setModulePathParams, setModuleSearchParams,
 	setModuleRouterState, setModuleRouterStateSetter,
-	_routerState,
+	_disposeModuleState,
 } from './signals';
 
 /** Saved original document.title for restoration when navigating away from title routes */
@@ -73,7 +73,16 @@ export function createRouter(options: RouterOptions) {
 		disposers.push(() => removeEventListener('hashchange', onHash));
 	}
 
-	effect(() => {
+	// 用 track(owner=null) 代替 effect：订阅挂在“调用方订阅树”下，
+	// Router 重建/卸载时随父订阅自动销毁，不产生僵尸 effect；
+	// dispose() 里也会显式销毁（兜底直接 createRouter 的场景）。
+	const ownedSubs: Subscription[] = [];
+	const ownEffect = (fn: () => void) => {
+		const [sub] = track(null as unknown as Element, () => fn());
+		ownedSubs.push(sub);
+	};
+
+	ownEffect(() => {
 		const r = rawHash(); const [, sq] = splitPath(r);
 		setSearchParams(parseQuery(sq));
 	});
@@ -117,7 +126,7 @@ export function createRouter(options: RouterOptions) {
 		runGuards(options.afterEach, to, from);
 	};
 
-	effect(() => {
+	ownEffect(() => {
 		const p = hash();
 		const segments = p.split('/').filter(Boolean);
 		const chain = collectChain(trie, segments);
@@ -151,10 +160,23 @@ export function createRouter(options: RouterOptions) {
 		_pathParams: pathParamsSignal,
 		_searchParams: searchParamsSignal,
 		_routerState: routerState,
-		/** 释放 window 监听（Router 卸载时调用；其余派生 effect 随闭包 GC） */
+		/**
+		 * 释放 window 监听 + 销毁本实例的派生 effect + 实例作用域清理模块状态。
+		 * 幂等：可被 REF_CLEANUP（重建/卸载确定性触发）与 disconnectedCallback 兜底重复调用。
+		 */
 		dispose: () => {
 			disposers.forEach((d) => d());
 			disposers.length = 0;
+			ownedSubs.forEach((s) => destroySubscription(s));
+			ownedSubs.length = 0;
+			_disposeModuleState({
+				navigate,
+				path: hash,
+				pathParams: pathParamsSignal,
+				searchParams: searchParamsSignal,
+				routerState,
+				setRouterState,
+			});
 		},
 	};
 }

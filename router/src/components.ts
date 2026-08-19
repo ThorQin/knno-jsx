@@ -3,7 +3,7 @@ import type { JSXNode, ChildType, RenderCtx, VNode } from '@knno/jsx';
 import type { RouteConfig, RouterOptions, GuardFn, RouterMode, RouteParams } from './types';
 import { createRouter } from './create-router';
 import { renderAnimated, renderBuffered, renderElement } from './render';
-import { OutletDepthCtx, _animContexts, _resetModuleState, _routerState, saveScroll, restoreScroll, setModuleNavigate, setModulePath, setModulePathParams, setModuleSearchParams, setModuleRouterState, navigate } from './signals';
+import { OutletDepthCtx, _animContexts, _routerState, saveScroll, restoreScroll, setModuleNavigate, setModulePath, setModulePathParams, setModuleSearchParams, setModuleRouterState, navigate } from './signals';
 
 function toRouteArray(children: unknown): RouteConfig[] {
 	if (!children) return [];
@@ -170,9 +170,15 @@ class RouterHostElement extends HTMLElement {
 
 	connectedCallback() {
 		ensureHostStyle();
-		// 真·重复实例（两个 Router 同时在 document）——保留警告；重挂场景旧元素已断开，activeHost 为空
-		if (activeHost && activeHost !== this) {
-			console.warn('[router] Only one <Router> is supported per app. Ignoring duplicate instance.');
+		// 原地替换（重建）时旧元素即将被移除，不算真·重复实例：
+		// 用微任务延后判断，重建流程结束后旧元素已不在 DOM → 不警告。
+		const prev = activeHost;
+		if (prev && prev !== this) {
+			queueMicrotask(() => {
+				if (prev.isConnected) {
+					console.warn('[router] Only one <Router> is supported per app. Ignoring duplicate instance.');
+				}
+			});
 		}
 		activeHost = this;
 	}
@@ -218,10 +224,12 @@ export function Router(props: {
 		RouterHost,
 		{
 			ref: (el: RouterHostElement) => {
-				el._cleanup = () => {
-					router.dispose();
-					_resetModuleState();
-				};
+				const cleanup = () => router.dispose();
+				// 兜底：非订阅路径的 DOM 移除（如 render() 的 innerHTML=''）仍走 disconnectedCallback
+				el._cleanup = cleanup;
+				// 关键：返回 cleanup → 框架存入 el[REF_CLEANUP]，
+				// 父订阅销毁时（重建/卸载）在 DOM 替换之前确定性调用，保证“先清旧的、再建新的”
+				return cleanup;
 			},
 		},
 		layoutContent,

@@ -8,7 +8,10 @@ export { Context, createContext, ProviderProps } from './signal/reactive-context
 export {
 	// Types
 	ChangeDescriptor,
+	cleanChildren,
 	derived,
+	destroySubscription,
+	destroySubscriptions,
 	effect,
 	GetterOptions,
 	getCurrentSub,

@@ -379,7 +379,7 @@ describe('Router component mount lifecycle', () => {
 		}
 	});
 
-	it('two routers mounted simultaneously warns', () => {
+	it('two routers mounted simultaneously warns', async () => {
 		const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
 		const h1 = document.createElement('div');
 		const h2 = document.createElement('div');
@@ -388,6 +388,7 @@ describe('Router component mount lifecycle', () => {
 		try {
 			render(() => h(Router, null, routes), h1);
 			render(() => h(Router, null, routes), h2); // 第二个与第一个同时在 document
+			await tick(); // 警告在微任务中判定（区分“重建”与“真·重复实例”）
 			expect(warn).toHaveBeenCalledWith(expect.stringContaining('Only one <Router>'));
 		} finally {
 			warn.mockRestore();
