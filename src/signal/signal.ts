@@ -5,6 +5,7 @@ import {
 	cleanChildren,
 	cleanupSubscription,
 	dedupQueue,
+	destroySubscription,
 	ensureMapSet,
 	ensureSet,
 	executionStack,
@@ -351,7 +352,7 @@ export function onError(handler: typeof _onError): void {
 
 // ─── effect ──────────────────────────────────────────────────────────────────
 
-export function effect<T>(fn: () => T | (() => void)): void {
+export function effect<T>(fn: () => T | (() => void)): () => void {
 	const sub = subscribe(null, () => {
 		if (sub.cleanup) {
 			sub.cleanup();
@@ -372,6 +373,7 @@ export function effect<T>(fn: () => T | (() => void)): void {
 	}
 
 	tryCollectRoot(sub);
+	return () => destroySubscription(sub);
 }
 
 // ─── Debug API ───────────────────────────────────────────────────────────────

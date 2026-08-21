@@ -138,6 +138,27 @@ effect(() => {
 });
 ```
 
+### Manually disposing an effect
+
+`effect()` returns a dispose function that destroys the effect and all its nested effects:
+
+```tsx
+const dispose = effect(() => {
+  console.log('Count:', count());
+  
+  // Nested effects are also destroyed when dispose is called
+  effect(() => {
+    console.log('Inner:', count());
+    return () => console.log('Inner cleanup');
+  });
+  
+  return () => console.log('Outer cleanup');
+});
+
+// Later: manually destroy everything
+dispose(); // calls cleanup functions, removes subscriptions, destroys nested effects
+```
+
 ### Cleanup lifecycle when a subscription is destroyed
 
 When a subscription is destroyed, the cleanup order is:

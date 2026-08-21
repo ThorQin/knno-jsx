@@ -235,6 +235,13 @@ effect(() => {
   console.log('Count:', count());
   return () => console.log('Cleanup previous effect'); // optional cleanup
 });
+
+// effect returns a dispose function for manual cleanup
+const dispose = effect(() => {
+  console.log('Count:', count());
+  return () => console.log('Cleanup'); // cleanup runs before re-execute or on dispose
+});
+dispose(); // manually destroy the effect and all its nested effects
 ```
 
 ### Components
@@ -358,7 +365,7 @@ The optimizer replaces runtime JSX dispatch with template cloning and precise DO
 | `signal(initial)` | Create `[getter, setter]` |
 | `arraySignal(initial)` | Create `[getter, setter, editor]` for arrays |
 | `each(getter, renderItem)` | Reactive list rendering |
-| `effect(fn)` | Side effect with auto-cleanup |
+| `effect(fn)` | Side effect with auto-cleanup, returns `dispose()` function |
 | `track(element, fn)` | Manual reactive subscription |
 | `render(fn, target?)` | Render to DOM, returns destroy function |
 | `cls(...args)` | CSS class helper (strings, arrays, objects, conditionals) |

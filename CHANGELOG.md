@@ -1,0 +1,102 @@
+# Changelog
+
+All notable changes to this project will be documented in this file.
+
+The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
+and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
+
+## [2.7.0] - 2026-08-21
+
+### Added
+- `effect()` now returns a `dispose()` function for manual cleanup, including nested effects
+
+## [2.6.11] - 2026-08-10
+
+### Added
+- `ProxySubscription` — avoid `linkParent` children transfer in `each()`
+- `popTracking` and `pushTracking` added to public exports
+
+### Fixed
+- Guard `REF_CLEANUP` with `typeof` check to prevent errors on non-function values
+- Event listener handling now uses DOM properties instead of `addEventListener`
+- Optimizer: use `addEventListener` for custom events; `KNOWN_EVENTS` whitelist for DOM property assignment
+- Only treat returned function as cleanup when `skipUpdateDOM` is true
+
+## [2.6.2] - 2026-07-09
+
+### Fixed
+- Prevent ref callbacks from creating unintended signal subscriptions
+
+## [2.6.1] - 2026-07-06
+
+### Fixed
+- Minor bug fixes and improvements
+
+## [2.6.0] - 2026-07-03
+
+### Changed
+- Improved DOM update logic with new `syncReplace` function for better node management
+- Refactored array-signal cleanup and row replacement logic
+
+### Fixed
+- DOM node replacement now correctly syncs parent subscription chains
+
+## [2.5.1] - 2026-06-28
+
+### Fixed
+- `setCSS` transition break
+- Reconciliation O(n²) performance issue
+- Style optimizer bug and split handling
+
+## [2.5.0] - 2026-06-27
+
+### Added
+- `createContext` for reactive context management
+- `prop:` prefix for direct DOM property binding (`prop:value`, `prop:checked`, `prop:innerHTML`)
+- Array signal editor `move()` functionality
+- Vite plugin for JSX optimization (`@knno/jsx-optimizer`)
+
+### Changed
+- Renamed `useContext` to `useWindowContext` for clarity
+- Improved array reconciliation logic
+
+## [2.1.0] - 2026-06-05
+
+### Changed
+- Refactored signal system and editor API
+- Updated array signal implementation
+
+## [2.0.1] - 2026-06-03
+
+### Fixed
+- Minor bug fixes
+
+## [2.0.0] - 2026-06-03
+
+### Added
+- Reactive signal system with fine-grained updates
+- Keyed subscriptions for O(1) list item selection
+- `arraySignal` with field-level subscriptions via `value(key, getter)`
+- `each()` for reactive list rendering with automatic DOM diffing
+- `effect()` for side effects with auto-cleanup
+- `track()` for manual reactive subscriptions bound to DOM elements
+- `derived()` for computed signal values
+- `keepAlive()` for subscriptions surviving parent re-renders
+- `render()` function returning destroy callback
+- Class components via `Component` base class
+- `cls()` utility for CSS class merging
+- `unsafe()` for raw HTML injection
+- SVG and MathML namespace support via `NS.svg()` and `NS.math()`
+- `onError()` global error handler for subscription errors
+- SSR support with `useWindowContext` and `useWindowContextAsync`
+- WebComponents lifecycle management
+
+### Changed
+- Migrated from DocumentFragment to children arrays for DOM operations
+- Refactored subscription management with lazy children initialization
+- Replaced `ListEditor` with `arrayEditor` API
+- Renamed `FieldHelper` to `FieldAccessor`
+
+---
+
+For versions prior to 2.0.0, see the git history.
