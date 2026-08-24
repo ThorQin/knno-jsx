@@ -20,8 +20,8 @@ export {
 	onError,
 	popTracking,
 	pushTracking,
-	// Symbol
-	REF_CLEANUP,
+	// Ref cleanup
+	registerRefCleanup,
 	RenderCtx,
 	Signal,
 	SignalGetter,

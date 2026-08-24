@@ -4,7 +4,6 @@ import { getWindowContext, noWindowFound } from '@context';
 import { Component } from './component.js';
 import {
 	destroySubscriptions,
-	REF_CLEANUP,
 	type RenderCtx,
 	startRootCollection,
 	stopRootCollection,
@@ -282,32 +281,18 @@ export function render(renderFunc: () => JSXNode, selectorOrElement?: string | H
 	const target = resolveTarget(selectorOrElement);
 	if (!target) return () => {};
 
-	const rootSubs = startRootCollection();
+	const rootCtx = startRootCollection();
 	target.innerHTML = '';
 	appendAll(target, renderFunc());
 	stopRootCollection();
 
 	const destroyFn = () => {
-		destroySubscriptions(rootSubs);
-		cleanupRefInSubtree(target);
+		destroySubscriptions(rootCtx.subs);
+		for (const fn of rootCtx.refCleanups) fn();
 		target.innerHTML = '';
 	};
 
 	return destroyFn;
-}
-
-/** Walk the subtree and call REF_CLEANUP on any remaining nodes (static content without subscriptions). */
-function cleanupRefInSubtree(root: Node): void {
-	const walker = root.ownerDocument?.createTreeWalker(root, NodeFilter.SHOW_ELEMENT);
-	if (!walker) return;
-	let node: Node | null;
-	while ((node = walker.nextNode())) {
-		const c = (node as any)[REF_CLEANUP];
-		if (typeof c === 'function') {
-			c();
-			(node as any)[REF_CLEANUP] = undefined;
-		}
-	}
 }
 
 export async function renderAsync(renderFunc: () => Promise<JSXNode>): Promise<() => void>;
@@ -326,15 +311,15 @@ export async function renderAsync(
 	const target = resolveTarget(selectorOrElement);
 	if (!target) return () => {};
 
-	const rootSubs = startRootCollection();
+	const rootCtx = startRootCollection();
 	target.innerHTML = '';
 	const result = await renderFunc();
 	appendAll(target, result);
 	stopRootCollection();
 
 	const destroyFn = () => {
-		destroySubscriptions(rootSubs);
-		cleanupRefInSubtree(target);
+		destroySubscriptions(rootCtx.subs);
+		for (const fn of rootCtx.refCleanups) fn();
 		target.innerHTML = '';
 	};
 

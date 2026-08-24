@@ -235,9 +235,11 @@ export function generateBinding(binding: Binding, helperImports: Set<string>, ty
 		}
 
 		case 'ref': {
-			helperImports.add('REF_CLEANUP');
+			helperImports.add('registerRefCleanup');
+			helperImports.add('pushTracking');
+			helperImports.add('popTracking');
 			const exprStr = exprToString(binding.expr);
-			return `${binding.nodeVar}[REF_CLEANUP] = (${exprStr})(${binding.nodeVar}) ?? undefined;`;
+			return `let _rc; pushTracking(null); try { _rc = (${exprStr})(${binding.nodeVar}); } finally { popTracking(); } if (typeof _rc === 'function') registerRefCleanup(_rc);`;
 		}
 
 		case 'child': {
@@ -301,16 +303,21 @@ export function generateOptimizedCode(
 	lines.push(...navLines);
 
 	// Group bindings:
-	//   - oneTime: event, ref, child(non-function), non-reactive style, non-function attr
+	//   - oneTime: event, child(non-function), non-reactive style, non-function attr
 	//   - byNode:  all reactive bindings grouped by nodeVar
+	//   - refBindings: ref bindings (emitted after track callbacks)
 	const oneTime: Binding[] = [];
 	const byNode = new Map<string, Binding[]>();
+	const refBindings: Binding[] = [];
 
 	for (const binding of result.bindings) {
 		switch (binding.type) {
 			case 'event':
-			case 'ref':
 				oneTime.push(binding);
+				break;
+			case 'ref':
+				// Ref bindings are emitted after track callbacks (not merged into track blocks)
+				refBindings.push(binding);
 				break;
 			case 'style':
 				if (binding.reactive) addToGroup(byNode, binding.nodeVar, binding);
@@ -402,6 +409,11 @@ export function generateOptimizedCode(
 				lines.push(generateBinding(binding, helperImports, typeMap));
 			}
 		}
+	}
+
+	// Emit ref bindings after track callbacks (outside reactive context)
+	for (const binding of refBindings) {
+		lines.push(generateBinding(binding, helperImports, typeMap));
 	}
 
 	lines.push('return _root;');

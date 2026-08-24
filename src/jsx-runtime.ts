@@ -1,7 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { getWindowContext, noWindowFound } from '@context';
 import { NS, ns } from './namespace.js';
-import { popTracking, pushTracking, REF_CLEANUP } from './signal/signal.js';
+import { popTracking, pushTracking, registerRefCleanup } from './signal/signal.js';
 
 import type { BaseElement, JSXClass, JSXFunction, JSXNode } from './types.js';
 import { isComponentClass, jsxGen } from './utils.js';
@@ -21,12 +21,14 @@ function jx(
 			const obj = new tag(props);
 			elm = obj.render();
 			if (typeof props.ref === 'function') {
+				let cleanup: unknown;
 				pushTracking(null);
 				try {
-					(obj as any)[REF_CLEANUP] = props.ref(obj) ?? undefined;
+					cleanup = props.ref(obj);
 				} finally {
 					popTracking();
 				}
+				if (typeof cleanup === 'function') registerRefCleanup(cleanup as () => void);
 			}
 		} else {
 			elm = tag(props);
@@ -63,12 +65,14 @@ function jx(
 		}
 		jsxGen(elm as BaseElement, props);
 		if (typeof props.ref === 'function') {
+			let cleanup: unknown;
 			pushTracking(null);
 			try {
-				(elm as any)[REF_CLEANUP] = props.ref(elm) ?? undefined;
+				cleanup = props.ref(elm);
 			} finally {
 				popTracking();
 			}
+			if (typeof cleanup === 'function') registerRefCleanup(cleanup as () => void);
 		}
 	}
 	return elm;
@@ -79,4 +83,3 @@ export { jx as jsxs, jx as jsx, jx as jsxDEV };
 export function Fragment(props: { children?: JSXNode }) {
 	return props.children ?? [];
 }
-

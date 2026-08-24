@@ -1,14 +1,6 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import type { ChangeDescriptor, KeyType, ProxySubscription, RenderCtx, SignalGetter, Subscription } from './types.js';
 
-// ─── Symbol ──────────────────────────────────────────────────────────────────
-
-/** Symbol used to store ref cleanup functions on DOM elements / component instances.
- * Cleanup is called when the element's owning subscription is destroyed. */
-/** 元素/组件实例上存储 ref 回调的返回值：若为函数，在所属订阅销毁时调用（cleanup）。
- * 非函数返回值会被忽略（typeof 防御，见 cleanupRefInSubtree / cleanupSubscription / destroyRow）。 */
-export const REF_CLEANUP = Symbol('refCleanup');
-
 // ─── Execution Stack ─────────────────────────────────────────────────────────
 
 /** Execution stack: the top is the currently executing/creating subscription */
@@ -22,10 +14,15 @@ export const keyedSubscriptionMap: WeakMap<
 	Map<KeyType, Set<Subscription>>
 > = new WeakMap();
 
-// ─── Root Subscription Collection ─────────────────────────────────────────────
+// ─── Root Render Context ─────────────────────────────────────────────────────
 
-const rootSubStack: (Set<Subscription> | null)[] = [];
-let rootSubCollector: Set<Subscription> | null = null;
+export type RootRenderContext = {
+	subs: Set<Subscription>;
+	refCleanups: (() => void)[];
+};
+
+const rootRenderCtxStack: (RootRenderContext | null)[] = [];
+let rootRenderCtx: RootRenderContext | null = null;
 
 // ─── Execution Queue ─────────────────────────────────────────────────────────
 
@@ -117,26 +114,51 @@ export function ensureMapSet<K1 extends object, K2, V>(
 
 // ─── Root Subscription Collection ─────────────────────────────────────────────
 
-export function startRootCollection(): Set<Subscription> {
-	const collector = new Set<Subscription>();
-	rootSubStack.push(rootSubCollector);
-	rootSubCollector = collector;
-	return collector;
+export function startRootCollection(): RootRenderContext {
+	const ctx: RootRenderContext = { subs: new Set<Subscription>(), refCleanups: [] };
+	rootRenderCtxStack.push(rootRenderCtx);
+	rootRenderCtx = ctx;
+	return ctx;
 }
 
 export function stopRootCollection(): void {
-	rootSubCollector = rootSubStack.pop() ?? null;
+	rootRenderCtx = rootRenderCtxStack.pop() ?? null;
 }
 
 export function tryCollectRoot(sub: Subscription): void {
-	if (sub.parent === null && rootSubCollector) {
-		rootSubCollector.add(sub);
+	if (sub.parent === null && rootRenderCtx) {
+		rootRenderCtx.subs.add(sub);
 	}
 }
 
 export function destroySubscriptions(rootSubs: Iterable<Subscription>): void {
 	for (const sub of rootSubs) {
 		destroySubscription(sub);
+	}
+}
+
+// ─── Ref Cleanup Registration ────────────────────────────────────────────────
+
+/** Register a ref cleanup function. Routes to the appropriate container based on execution stack top.
+ * Must be called AFTER popTracking() (outside pushTracking(null) wrapper). */
+export function registerRefCleanup(cleanup: () => void): void {
+	const top = executionStack[executionStack.length - 1];
+	if (top && isRealSub(top)) {
+		// Inside a subscription fn → attach to that subscription
+		(top.refCleanups ??= []).push(cleanup);
+	} else if (top && !isRealSub(top)) {
+		// ProxySubscription: each row rendering context
+		const proxy = top as ProxySubscription;
+		if (proxy.currentRow) {
+			(proxy.currentRow.refCleanups ??= []).push(cleanup);
+		} else {
+			if (proxy.realSub) {
+				(proxy.realSub.refCleanups ??= []).push(cleanup);
+			}
+		}
+	} else {
+		// Top-level render (no subscription) → current render context
+		rootRenderCtx?.refCleanups.push(cleanup);
 	}
 }
 
@@ -190,13 +212,8 @@ export function cleanupSubscription(sub: Subscription): void {
 		sub.signals.clear();
 	}
 
-	for (const node of sub._domNodes) {
-		const cleanup = (node as any)[REF_CLEANUP];
-		if (typeof cleanup === 'function') {
-			cleanup();
-			(node as any)[REF_CLEANUP] = undefined;
-		}
-	}
+	for (const fn of sub.refCleanups ?? []) fn();
+	sub.refCleanups = undefined;
 
 	sub.keys = undefined;
 	sub._keyedSignals = undefined;

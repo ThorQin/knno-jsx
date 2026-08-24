@@ -5,7 +5,6 @@ import {
 	executeSubscription,
 	executionStack,
 	getCurrentSub,
-	REF_CLEANUP,
 	type RenderCtx,
 	type SignalGetter,
 	type Subscription,
@@ -231,6 +230,8 @@ type RowRecord = {
 	index: number;
 	/** renderItem returned a function (reactive expression). Row needs full rebuild on data change. */
 	isReactive: boolean;
+	/** Ref cleanup functions registered during this row's rendering. Called when the row is destroyed. */
+	refCleanups: (() => void)[];
 };
 
 export function each<T>(
@@ -321,6 +322,7 @@ export function each<T>(
 			fieldSubs: new Map(),
 			index: insertIndex,
 			isReactive: false,
+			refCleanups: [],
 		};
 
 		const indexFn =
@@ -329,20 +331,21 @@ export function each<T>(
 		const eachSub = getCurrentSub();
 		proxySub.realSub = eachSub;
 		proxySub.children = row.subs;
+		proxySub.currentRow = row;
 		executionStack.push(proxySub);
 		let node: JSXNode;
 		try {
 			node = renderItem(item, createValueAccessor(row, eachSub), indexFn);
+			if (typeof node === 'function') {
+				row.isReactive = true;
+				if (!reactiveFlags.get(getter)) reactiveFlags.set(getter, true);
+				node = (node as () => Node)();
+			}
 		} finally {
 			executionStack.pop();
 			proxySub.realSub = undefined;
 			proxySub.children = null;
-		}
-
-		if (typeof node === 'function') {
-			row.isReactive = true;
-			if (!reactiveFlags.get(getter)) reactiveFlags.set(getter, true);
-			node = (node as () => Node)();
+			proxySub.currentRow = null;
 		}
 		row.node = node as Node;
 
@@ -354,11 +357,8 @@ export function each<T>(
 		for (const sub of row.subs) destroySubscription(sub);
 		row.subs.clear();
 		row.fieldSubs.clear();
-		const cleanup = (row.node as any)[REF_CLEANUP];
-		if (typeof cleanup === 'function') {
-			cleanup();
-			(row.node as any)[REF_CLEANUP] = undefined;
-		}
+		for (const fn of row.refCleanups) fn();
+		row.refCleanups = [];
 		(row.node as ChildNode).remove();
 	}
 
@@ -415,11 +415,8 @@ export function each<T>(
 					for (const sub of oldRow.subs) destroySubscription(sub);
 					oldRow.subs.clear();
 					oldRow.fieldSubs.clear();
-					const cleanup = (oldRow.node as any)[REF_CLEANUP];
-					if (typeof cleanup === 'function') {
-						cleanup();
-						(oldRow.node as any)[REF_CLEANUP] = undefined;
-					}
+					for (const fn of oldRow.refCleanups) fn();
+					oldRow.refCleanups = [];
 				}
 				const row = createRow(change.item, ctx, idx);
 				(oldRow?.node as ChildNode)?.replaceWith(row.node);
@@ -506,6 +503,7 @@ export function each<T>(
 				if (items.length === 0 && rows.length > 0) {
 					for (const row of rows) {
 						for (const sub of row.subs) destroySubscription(sub);
+						for (const fn of row.refCleanups) fn();
 					}
 					// 安全清除 DOM：确认 owner 里没有其他子节点再批量清除
 					if (owner.childNodes.length === rows.length) {
@@ -520,6 +518,7 @@ export function each<T>(
 				// 批量清理所有行订阅的 JS 状态
 				for (const row of rows) {
 					for (const sub of row.subs) destroySubscription(sub);
+					for (const fn of row.refCleanups) fn();
 				}
 
 				// 先删旧行

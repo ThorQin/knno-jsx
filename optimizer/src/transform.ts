@@ -169,7 +169,7 @@ export function transform(source: string, filename: string, options?: TransformO
 
 	// Phase 1: scan AST for helper identifiers used by convertChildJSX/convertToNodeCall
 	// (these run inside collectChildren and don't have access to helperImports)
-	const allKnownHelpers = ['jsx', 'Fragment', 'setAttr', 'appendAll', 'setCSS', 'track', 'ns', 'REF_CLEANUP', 'pushTracking', 'popTracking'];
+	const allKnownHelpers = ['jsx', 'Fragment', 'setAttr', 'appendAll', 'setCSS', 'track', 'ns', 'registerRefCleanup', 'pushTracking', 'popTracking'];
 	for (const name of INJECTED_NAMES) allKnownHelpers.push(name);
 
 	// Scan AST for known helper calls to determine what to import vs inject
@@ -617,7 +617,7 @@ function generateAttrStmt(elVar: string, name: string, attr: bTypes.JSXAttribute
 	if (name === 'ref') {
 		const exprStr = valueToExprStr(value);
 		if (exprStr === null) return null;
-		return `pushTracking(null);\ntry { ${elVar}[REF_CLEANUP] = (${exprStr})(${elVar}) ?? void 0; }\nfinally { popTracking(); }`;
+		return `let _rc; pushTracking(null); try { _rc = (${exprStr})(${elVar}); } finally { popTracking(); } if (typeof _rc === 'function') registerRefCleanup(_rc);`;
 	}
 
 	// className → class

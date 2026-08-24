@@ -227,8 +227,7 @@ export function Router(props: {
 				const cleanup = () => router.dispose();
 				// 兜底：非订阅路径的 DOM 移除（如 render() 的 innerHTML=''）仍走 disconnectedCallback
 				el._cleanup = cleanup;
-				// 关键：返回 cleanup → 框架存入 el[REF_CLEANUP]，
-				// 父订阅销毁时（重建/卸载）在 DOM 替换之前确定性调用，保证“先清旧的、再建新的”
+				// 关键：返回 cleanup → 框架注册到所属订阅，订阅销毁时（重建/卸载、DOM 替换前）确定性调用，保证“先清旧的、再建新的”
 				return cleanup;
 			},
 		},

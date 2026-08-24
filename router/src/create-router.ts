@@ -162,7 +162,7 @@ export function createRouter(options: RouterOptions) {
 		_routerState: routerState,
 		/**
 		 * 释放 window 监听 + 销毁本实例的派生 effect + 实例作用域清理模块状态。
-		 * 幂等：可被 REF_CLEANUP（重建/卸载确定性触发）与 disconnectedCallback 兜底重复调用。
+		 * 幂等：可被 ref cleanup（重建/卸载确定性触发）与 disconnectedCallback 兜底重复调用。
 		 */
 		dispose: () => {
 			disposers.forEach((d) => d());

@@ -5,7 +5,7 @@
  * injects them directly into the output bundle when needed.
  *
  * The injected functions reference these runtime exports as free variables:
- *   - pushTracking, popTracking, REF_CLEANUP  (from signal)
+ *   - pushTracking, popTracking, registerRefCleanup  (from signal)
  *
  * The optimizer adds imports for these when injecting.
  */
@@ -19,12 +19,11 @@ function jx_cls_comp(tag, props, key) {
   const obj = new tag(props);
   const elm = obj.render();
   if (typeof props.ref === "function") {
+    let _rc;
     pushTracking(null);
-    try {
-      obj[REF_CLEANUP] = props.ref(obj) ?? void 0;
-    } finally {
-      popTracking();
-    }
+    try { _rc = props.ref(obj); }
+    finally { popTracking(); }
+    if (typeof _rc === "function") registerRefCleanup(_rc);
   }
   return elm;
 }
@@ -42,7 +41,7 @@ export const INJECTED_NAMES = new Set(Object.keys(INJECTED));
 
 /** Free variables referenced by injected functions that must be imported from runtime. */
 export const INJECTED_DEPS: Record<string, string[]> = {
-	jx_cls_comp: ['pushTracking', 'popTracking', 'REF_CLEANUP'],
+	jx_cls_comp: ['pushTracking', 'popTracking', 'registerRefCleanup'],
 };
 
 /**

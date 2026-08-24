@@ -18,3 +18,4 @@ scripts/results
 /optimizer/src/*.d.ts
 /optimizer/tests/*.d.ts
 .mimocode
+/docs/development

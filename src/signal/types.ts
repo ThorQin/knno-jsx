@@ -72,6 +72,11 @@ export type ProxySubscription = {
 	realSub?: Subscription;
 	/** Children set that linkParent writes into (e.g. row.subs). */
 	children: Set<Subscription> | null;
+	/** Current row being rendered (each row rendering context).
+	 * Set by createRow before renderItem, cleared after.
+	 * Used by registerRefCleanup to route ref cleanups to row-level container.
+	 * Type uses minimal interface to avoid cross-layer dependency on array-signal's RowRecord. */
+	currentRow?: { refCleanups: (() => void)[] } | null;
 };
 
 export type Subscription = {
@@ -101,4 +106,6 @@ export type Subscription = {
 	_keyedSignals?: Set<SignalGetter>;
 	/** Internal: per-signal filter map. Each signal's filter is checked independently when that signal triggers. */
 	_signalFilters?: Map<SignalGetter, (changed: ChangeDescriptor | null) => boolean>;
+	/** Ref cleanup functions registered via registerRefCleanup(). Called when this subscription is destroyed. */
+	refCleanups?: (() => void)[];
 };

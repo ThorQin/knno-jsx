@@ -15,6 +15,7 @@ import {
 	pendingQueue,
 	popTracking,
 	pushTracking,
+	registerRefCleanup,
 	scheduled,
 	setOnError,
 	subscribe,
@@ -44,7 +45,7 @@ export {
 	isScheduled,
 	popTracking,
 	pushTracking,
-	REF_CLEANUP,
+	registerRefCleanup,
 	startRootCollection,
 	stopRootCollection,
 } from './state.js';
