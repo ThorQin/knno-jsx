@@ -27,6 +27,7 @@ export type ChildType =
 	| Iterable<ChildType>
 	| VNode
 	| Function
+	| null
 	| undefined;
 
 export type JSXNode = ChildType | ChildType[];

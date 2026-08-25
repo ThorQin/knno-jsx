@@ -242,6 +242,8 @@ import { cls, unsafe } from '@knno/jsx';
 
 cls('btn', isActive && 'active')                    // 'btn active'
 cls('btn', { active: isActive, disabled: isErr })    // 'btn active'
+styles({ color: 'red' }, { background: 'green' })    // { color: 'red', background: 'green' }
+styles(() => ({ color: theme() }), { bg: 'green' })  // reactive function (updates on signal change)
 unsafe('<strong>bold</strong>')                      // DocumentFragment
 <input prop:value={val} />                           // element.value = val (bypasses setAttribute)
 ```
@@ -262,6 +264,7 @@ unsafe('<strong>bold</strong>')                      // DocumentFragment
 | `createContext(v)` | `<T>(v: T) => Context<T>` | Returns `{ id, defaultValue, Provider, provide, use }` |
 | `useWindowContext(ctx, fn)` | `<R>(ctx: WindowContext, fn: () => R) => R` | Restores previous context on return (try/finally). Nested calls work. |
 | `cls(...args)` | `(...args: (string \| number \| boolean \| null \| undefined \| string[] \| Record<string, boolean \| null \| undefined>)[]) => string` | Does NOT support nested arrays. `cls(['a', ['b']])` flattens one level only. |
+| `styles(...args)` | `(...args: StyleArg[]) => CSSStyle \| (() => CSSStyle)` | Merges CSS style objects. Returns a function if any arg is a function (reactive). Supports property-level functions. |
 
 ## License
 

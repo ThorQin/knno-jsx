@@ -5,6 +5,31 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.2] - 2026-08-25
+
+### Added
+- `styles()` utility function for merging CSS style objects with reactive support
+
+### Changed
+- `ChildType` now supports `null` for conditional rendering patterns like `{condition ? <A /> : null}`
+
+## [2.7.1] - 2026-08-24
+
+### Added
+- `registerRefCleanup()` for registering ref cleanup callbacks via subscription registry
+
+### Changed
+- **BREAKING**: Removed `REF_CLEANUP` symbol export (introduced in 2.7.0)
+- Ref cleanup mechanism moved from element properties (`elm[REF_CLEANUP]`) to subscription registry (`subscription.refCleanups`)
+- Optimizer updated to use `registerRefCleanup` pattern
+- @knno/jsx-optimizer updated to 2.2.7
+- @knno/jsx-router updated to 1.2.5
+
+### Fixed
+- Nested element ref cleanup not triggering in conditional rendering
+- Component instance ref cleanup never triggering
+- Reactive row (renderItem returns function) child subscription leak on row disposal
+
 ## [2.7.0] - 2026-08-21
 
 ### Added

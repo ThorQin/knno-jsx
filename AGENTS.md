@@ -369,6 +369,7 @@ The optimizer replaces runtime JSX dispatch with template cloning and precise DO
 | `track(element, fn)` | Manual reactive subscription |
 | `render(fn, target?)` | Render to DOM, returns destroy function |
 | `cls(...args)` | CSS class helper (strings, arrays, objects, conditionals) |
+| `styles(...args)` | CSS style helper (objects, reactive functions, merges styles) |
 | `unsafe(html)` | Raw HTML → DocumentFragment (⚠️ XSS risk with user input) |
 | `NS.svg(fn)` | Render in SVG namespace |
 | `Component` | Base class for class components |
@@ -382,6 +383,12 @@ import { cls, unsafe } from '@knno/jsx';
 cls('btn', isActive && 'active')                    // 'btn active'
 cls('btn', { active: isActive, disabled: isErr })    // 'btn active'
 cls(['btn', 'btn-primary'], 'extra')                 // 'btn btn-primary extra'
+
+// styles — merge CSS styles
+styles({ color: 'red' }, { background: 'green' })    // { color: 'red', background: 'green' }
+styles({ color: 'red' }, { color: 'blue' })          // { color: 'blue' } (latter overrides)
+styles(null, undefined, { color: 'red' })            // { color: 'red' } (skips null/undefined)
+styles(() => ({ color: theme() }), { bg: 'green' })  // reactive function (updates on signal change)
 
 // unsafe — raw HTML injection
 <div>{unsafe('<strong>bold</strong>')}</div>

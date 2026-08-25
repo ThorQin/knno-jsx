@@ -36,7 +36,7 @@ export const navItems: NavItem[] = [
 
 export function DemoPage({ demoKey }: { demoKey: string }) {
 	const item = navItems.find((n) => n.key === demoKey);
-	if (!item) return null as unknown as Node;
+	if (!item) return null;
 	return (
 		<div style={{ border: '1px solid #ddd', borderRadius: '8px', padding: '20px', background: '#fff' }}>
 			<a href="#/" style={{ display: 'inline-block', padding: '6px 12px', marginBottom: '16px', border: '1px solid #ccc', borderRadius: '4px', cursor: 'pointer', background: '#f5f5f5', fontSize: '14px', textDecoration: 'none', color: '#333' }}>← Back to Home</a>

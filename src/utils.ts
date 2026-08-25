@@ -256,6 +256,29 @@ export function cls(...args: ClsArg[]): string | (() => string) {
 	return joinClasses(...args);
 }
 
+export type StyleArg =
+	| CSSStyle // 对象形式（含属性级函数）
+	| (() => CSSStyle | null | undefined) // 顶层函数，且只返回对象
+	| null
+	| undefined;
+
+function mergeResolved(list: StyleArg[]): CSSStyle {
+	const merged: CSSStyle = {};
+	for (const v of list) {
+		const resolved = typeof v === 'function' ? v() : v;
+		if (resolved == null) continue;
+		Object.assign(merged, resolved); // 属性级函数引用原样保留
+	}
+	return merged;
+}
+
+export function styles(...args: StyleArg[]): CSSStyle | (() => CSSStyle) {
+	if (args.some((a) => typeof a === 'function')) {
+		return () => mergeResolved(args);
+	}
+	return mergeResolved(args);
+}
+
 /**
  * Resolve the target element from a selector string, HTMLElement, or default to body.
  */

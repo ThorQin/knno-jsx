@@ -20,9 +20,9 @@ export {
 	onError,
 	popTracking,
 	pushTracking,
+	RenderCtx,
 	// Ref cleanup
 	registerRefCleanup,
-	RenderCtx,
 	Signal,
 	SignalGetter,
 	SignalSetter,
