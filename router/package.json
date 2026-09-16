@@ -1,6 +1,6 @@
 {
 	"name": "@knno/jsx-router",
-	"version": "1.2.5",
+	"version": "1.2.6",
 	"description": "Reactive router for @knno/jsx — hash & history modes, <Router>, <Route>, <Outlet>, navigation guards",
 	"private": false,
 	"type": "module",

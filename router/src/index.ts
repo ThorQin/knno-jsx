@@ -10,6 +10,7 @@ export {
 	pathParams, searchParams, path,
 	isLoading, reload, breadcrumbs, _resetModuleState,
 	routeMeta,
+	linkTo,
 } from './signals';
 
 // Components

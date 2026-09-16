@@ -192,3 +192,7 @@ export function waitForAnimation(el: Element): Promise<void> {
 		el.addEventListener('transitionend', () => resolve(), { once: true });
 	});
 }
+
+export function linkTo(path: string): string {
+	return _mode === 'hash' ? `#${path}` : path;
+}
