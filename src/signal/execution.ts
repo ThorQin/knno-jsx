@@ -73,8 +73,14 @@ export function updateDOM(sub: Subscription, value: unknown, domParent?: Node): 
 
 	const parent = domParent ?? sub.owner!;
 
+	// NOTE: `boolean` is deliberately NOT listed here (nor below): children that
+	// evaluate to a boolean render **nothing**, exactly like the static child path
+	// (`appendAll` skips booleans) and like React/Preact/Solid. Otherwise the very
+	// common `{cond && <X />}` idiom would print a literal "false" when `cond` is
+	// false — but only in reactive position (`valueToNodes` stringified it) ✗.
+	// Numbers are still rendered (`{count}` → "0"), also matching React.
 	if (
-		(typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') &&
+		(typeof value === 'string' || typeof value === 'number') &&
 		sub._domNodes.length === 1 &&
 		sub._domNodes[0].nodeType === Node.TEXT_NODE &&
 		sub._domNodes[0].parentNode
@@ -96,7 +102,7 @@ export function updateDOM(sub: Subscription, value: unknown, domParent?: Node): 
 		}
 	}
 
-	if (value === null || value === undefined) {
+	if (value === null || value === undefined || typeof value === 'boolean') {
 		const anchor = ctx.document.createComment('knno');
 		if (sub._domNodes.length > 0) {
 			syncReplace(sub, sub._domNodes[0] as ChildNode, anchor);
@@ -156,8 +162,13 @@ function syncReplace(sub: Subscription, oldNode: ChildNode, newNode: Node): void
 	}
 }
 
-function valueToNodes(value: unknown, ctx: ReturnType<typeof getWindowContext>, realOwner?: Element | null): Node[] {
-	if (value == null || value === undefined) return [];
+function valueToNodes(
+	value: unknown,
+	ctx: ReturnType<typeof getWindowContext>,
+	realOwner?: Element | null,
+): Node[] {
+	// null / undefined / boolean ⇒ nothing to render (boolean rationale: see updateDOM)
+	if (value == null || value === undefined || typeof value === 'boolean') return [];
 
 	if (isNode(value)) {
 		if (value.nodeType === 11) {
@@ -166,7 +177,7 @@ function valueToNodes(value: unknown, ctx: ReturnType<typeof getWindowContext>, 
 		return [value as Node];
 	}
 
-	if (typeof value === 'string' || typeof value === 'number' || typeof value === 'boolean') {
+	if (typeof value === 'string' || typeof value === 'number') {
 		return [ctx.document.createTextNode(String(value))];
 	}
 

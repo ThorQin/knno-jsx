@@ -23,7 +23,7 @@ describe('updateDOM 缺陷 1: 快速路径缺少 parentNode 检查', () => {
 		});
 	});
 
-	test('文本节点被外部移除后，数字和布尔值更新应正常刷新', () => {
+	test('文本节点被外部移除后，数字值更新应正常刷新；布尔值则不渲染', () => {
 		useWindowContext(dom.window as any, () => {
 			const parent = document.createElement('div');
 			const [sub] = track(parent, () => 42);
@@ -35,9 +35,11 @@ describe('updateDOM 缺陷 1: 快速路径缺少 parentNode 检查', () => {
 			updateDOM(sub, 100);
 			expect(parent.textContent).toBe('100');
 
+			// 布尔：新契约 = children 里的布尔**不渲染**（不再变成字面 "true"/"false"）
+			// 见 tests/boolean-children.spec.tsx —— 这里顺带钉住 updateDOM 这一层
 			sub._domNodes[0].parentNode?.removeChild(sub._domNodes[0]);
 			updateDOM(sub, true);
-			expect(parent.textContent).toBe('true');
+			expect(parent.textContent).toBe('');
 		});
 	});
 });

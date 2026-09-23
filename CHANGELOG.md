@@ -5,6 +5,16 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.3] - 2026-09-23
+
+### Fixed
+- **Children that evaluate to a boolean now render nothing** — in the reactive path too.
+  Previously `valueToNodes` / `updateDOM` stringified them, so the very common
+  `{cond && <X />}` idiom printed a literal `"false"` when `cond` was `false` (and only in
+  reactive position, since the static path `appendAll` already skipped booleans).
+  Behavior is now uniform and matches React/Preact/Solid. Numbers are unaffected
+  (`{0}` still renders `"0"`).
+
 ## [2.7.2] - 2026-08-25
 
 ### Added
