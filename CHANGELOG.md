@@ -5,6 +5,17 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.4] - 2026-09-30
+
+### Fixed
+- **`editor.update(SetFieldUpdate[])` (batch update with a different mutator per row) now works.**
+  The overload was declared in the public `ArrayEditor<T>` type and documented, but was unreachable
+  at runtime: `update` dispatched on `typeof value !== 'function'` before looking at the first
+  argument shape, and the `SetFieldUpdate[]` form never passes a second argument, so it fell into
+  the whole-row replacement branch and did `arr[<array>] = undefined` — a silent no-op. The
+  dispatch now recognises the shape first. `update([])` is also a proper no-op now instead of
+  mutating a stray string key.
+
 ## [2.7.3] - 2026-09-23
 
 ### Fixed

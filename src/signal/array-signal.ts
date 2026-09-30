@@ -170,6 +170,23 @@ export function arraySignal<T>(initialValue: T[], keyFn?: (item: T) => string | 
 			partialOrField?: boolean | string | string[],
 		) {
 			const arr = getter.value;
+
+			// 批量 + 每行不同 mutator：SetFieldUpdate[]。此形态第二个参数缺省，
+			// mutator 内嵌在补丁里，因此必须在 typeof value 判断之前分派。
+			if (Array.isArray(indexOrUpdates) && typeof value === 'undefined') {
+				if (indexOrUpdates.length === 0) return;
+				const patches = indexOrUpdates as SetFieldUpdate<T>[];
+				for (const p of patches) p.mutator(arr[p.index] as T);
+				setter(arr, {
+					changed: {
+						type: 'setField',
+						changes: patches.map((p) => ({ index: p.index, field: p.field })),
+					},
+					force: true,
+				});
+				return;
+			}
+
 			if (typeof value !== 'function') {
 				// 整行替换（indexOrUpdates 必须是 number，value 必须是 T）
 				const idx = indexOrUpdates as number;
@@ -180,33 +197,33 @@ export function arraySignal<T>(initialValue: T[], keyFn?: (item: T) => string | 
 						: { type: 'update', index: idx, item: value as T },
 					force: true,
 				});
-			} else {
-				// 局部修改：归一化为 patches 数组
-				const patches =
-					typeof indexOrUpdates === 'number'
-						? [
-								{
-									index: indexOrUpdates,
-									mutator: value as (row: T) => void,
-									field: partialOrField as string | string[],
-								},
-							]
-						: typeof (indexOrUpdates as number[])[0] === 'number'
-							? (indexOrUpdates as number[]).map((i) => ({
-									index: i,
-									mutator: value as (row: T) => void,
-									field: partialOrField as string | string[],
-								}))
-							: (indexOrUpdates as SetFieldUpdate<T>[]);
-				for (const p of patches) p.mutator(arr[p.index] as T);
-				setter(arr, {
-					changed: {
-						type: 'setField',
-						changes: patches.map((p) => ({ index: p.index, field: p.field })),
-					},
-					force: true,
-				});
+				return;
 			}
+
+			// 局部修改：归一化为 patches 数组（单条 / 下标数组 + 同一 mutator）
+			const patches =
+				typeof indexOrUpdates === 'number'
+					? [
+							{
+								index: indexOrUpdates,
+								mutator: value as (row: T) => void,
+								field: partialOrField as string | string[],
+							},
+						]
+					: (indexOrUpdates as number[]).map((i) => ({
+							index: i,
+							mutator: value as (row: T) => void,
+							field: partialOrField as string | string[],
+						}));
+			if (patches.length === 0) return;
+			for (const p of patches) p.mutator(arr[p.index] as T);
+			setter(arr, {
+				changed: {
+					type: 'setField',
+					changes: patches.map((p) => ({ index: p.index, field: p.field })),
+				},
+				force: true,
+			});
 		},
 	};
 

@@ -19,3 +19,4 @@ scripts/results
 /optimizer/tests/*.d.ts
 .mimocode
 /docs/development
+.pi/

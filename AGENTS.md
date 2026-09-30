@@ -210,7 +210,7 @@ editor.remove(index, count);                 // remove (count defaults to 1)
 editor.update(index, newItem);               // replace whole item
 editor.update(index, (row) => { row.name = 'x'; }, ['name']); // mutate specific fields
 editor.update(indices, mutator, ['field']);   // batch update (same mutator)
-editor.update([{ index, mutator, key }]);     // batch update (different mutators)
+editor.update([{ index, mutator, field }]);   // batch update (different mutators, each carries its own field)
 ```
 
 **`value` field keys**: Any `string | symbol` — it's a subscription label, not a property path. Use whatever key makes sense for your update logic, as long as `editor.update` uses the same key:
