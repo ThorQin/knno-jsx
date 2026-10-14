@@ -5,6 +5,20 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.5] - 2026-10-14
+
+### Fixed
+- **A subscription that would become its own parent (`parent === sub`) now throws instead of hanging the browser.**
+  When a component's element is created in a *parent* scope — most commonly by passing it as a prop value
+  (`<Head right={<CopyButton />} />`) or storing it in a variable — and that component reads a signal while
+  rendering, the subscription ended up linked to itself. Any later signal write then walked the parent chain
+  forever inside `hasAncestorInQueue` (`while (p = p.parent)`), which pinned the browser's main thread at
+  ~100% CPU with no logs, no breakpoints and no way to attach a debugger. `linkParent` now throws
+  `parent === sub: a component must consume signals in its own scope` at the moment such a link is about to
+  be created, so the mistake surfaces as a normal error with a stack instead. Fix the call site by consuming
+  the signal inside the component's own scope — e.g. have the component return a render function
+  (`return () => <button class={copied() ? 'is-copied' : ''} />`).
+
 ## [2.7.4] - 2026-09-30
 
 ### Fixed

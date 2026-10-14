@@ -1,5 +1,12 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
-import type { ChangeDescriptor, KeyType, ProxySubscription, RenderCtx, SignalGetter, Subscription } from './types.js';
+import type {
+	ChangeDescriptor,
+	KeyType,
+	ProxySubscription,
+	RenderCtx,
+	SignalGetter,
+	Subscription,
+} from './types.js';
 
 // ─── Execution Stack ─────────────────────────────────────────────────────────
 
@@ -64,11 +71,18 @@ export function ensureChildren(sub: Subscription | ProxySubscription): Set<Subsc
 
 /** Type guard: is this a real Subscription (not a ProxySubscription)? */
 export function isRealSub(sub: unknown): sub is Subscription {
-	return sub !== null && typeof sub === 'object' && 'owner' in sub && (sub as any).owner !== undefined;
+	return (
+		sub !== null && typeof sub === 'object' && 'owner' in sub && (sub as any).owner !== undefined
+	);
 }
 
 export function linkParent(sub: Subscription): void {
 	const parentSub = executionStack[executionStack.length - 2];
+	if (parentSub === sub) {
+		throw new Error(
+			'[knno/jsx] parent === sub: a component must consume signals in its own scope.',
+		);
+	}
 	if (parentSub && sub.parent === null) {
 		if (isRealSub(parentSub)) {
 			sub.parent = parentSub;
