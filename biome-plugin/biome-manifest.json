@@ -1,0 +1,40 @@
+{
+  "$schema": "./node_modules/@biomejs/biome/manifest_schema.json",
+  "version": 1,
+  "plugins": {
+    "rules": [
+      {
+        "noEagerSignalCall": "./rules/noEagerSignalCall.ts"
+      },
+      {
+        "noEmptySetterCall": "./rules/noEmptySetterCall.ts"
+      },
+      {
+        "noUnsafeDynamicHtml": "./rules/noUnsafeDynamicHtml.ts"
+      },
+      {
+        "noBareArrayGetter": "./rules/noBareArrayGetter.ts"
+      },
+      {
+        "usePropValueForInputs": "./rules/usePropValueForInputs.ts"
+      },
+      {
+        "noDerivedCleanup": "./rules/noDerivedCleanup.ts"
+      },
+      {
+        "useEachForArrays": "./rules/useEachForArrays.ts"
+      }
+    ],
+    "presets": {
+      "recommended": [
+        "noEagerSignalCall",
+        "noEmptySetterCall",
+        "noUnsafeDynamicHtml",
+        "noBareArrayGetter",
+        "usePropValueForInputs",
+        "noDerivedCleanup",
+        "useEachForArrays"
+      ]
+    }
+  }
+}

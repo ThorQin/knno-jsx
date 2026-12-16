@@ -1,6 +1,7 @@
 packages:
   - '.'
   - 'optimizer'
+  - 'biome-plugin'
   - 'router'
   - 'demo/*'
   - 'benchmark'

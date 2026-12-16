@@ -16,23 +16,41 @@ This file is for AI coding assistants. It covers the patterns and pitfalls most 
 
 ## Common Mistakes (Read First)
 
-### ❌ Don't wrap the getter call in JSX without a function
+### ❌ Never evaluate a signal getter while building the element tree
 
 ```tsx
-const [count, setCount] = signal(0);
+function Comp() {
+  const [count, setCount] = signal(0);
+  const [list, , editor] = arraySignal<Item[]>([]);
+  return (
+    <div>
+      <p>{count()}</p>                          {/* WRONG */}
+      <div class={count()} />                   {/* WRONG */}
+      <ul>{list().map(x => <li>{x}</li>)}</ul>   {/* WRONG — wrap the whole expression */}
 
-// WRONG — not reactive, evaluates once at render time
-<p>{count()}</p>
-<input value={count()} />
-
-// CORRECT — reactive, re-evaluates when signal changes
-<p>{count}</p>              // getter is already a function, pass directly
-<p>{() => count()}</p>      // also correct, equivalent
-<input value={count} />     // works for attributes too
-<input value={() => count()} />  // also correct
+      <p>{count}</p>                            {/* OK — getter passed directly */}
+      <p>{() => count()}</p>                    {/* OK */}
+      <div class={count} />                     {/* OK */}
+      <ul>{each(list, x => <li>{x}</li>)}</ul>   {/* OK — preferred for arrays */}
+      <input prop:value={count} />              {/* OK — `prop:` for form values */}
+    </div>
+  );
+}
 ```
 
-**Rule:** Signal getters (`count`, `name`, etc.) are functions. In JSX children/attributes that accept reactive expressions, pass the getter directly (`{count}`) or wrap in arrow function (`{() => count()}`). Never just call `count()` bare — it reads the value once and won't update.
+**Rule:** every signal read must happen inside a function that `track()` invokes — never in
+the expressions evaluated while the element tree is built. Imperative positions (event handlers, timers, `requestAnimationFrame`) read with `.value` and create no subscription. Pass the getter itself (`{count}`)
+or wrap the whole expression (`{() => expr}`); for arrays use `each()`.
+
+**Two failure modes, not one:**
+- empty stack (e.g. top-level `render()`) → no subscription is created at all, the value
+  silently freezes and later updates look like "reactivity randomly stopped working";
+- an ancestor `track()`/`effect()` is on the stack (component nested in any reactive
+  expression, an `each` row, ...) → the subscription attaches to *that* ancestor, so changing
+  this signal rebuilds the ancestor's subtree and recreates the local state inside it.
+
+Signals declared in a component body and consumed only there are fine — the prohibition is on
+the bare read, not on where `signal()` lives.
 
 ### ❌ Don't call the setter incorrectly
 
@@ -109,7 +127,7 @@ const [items, setItems] = signal<string[]>([]); // array
 ```tsx
 // Simple getter — pass directly (cleaner, preferred)
 <span>{count}</span>
-<input value={count} />
+<input prop:value={count} />
 <div class={activeClass} />
 
 // Complex expression — wrap in arrow function
@@ -262,6 +280,16 @@ class MyComp extends Component<MyProps> {
     return <span>{this.props.label}</span>;
   }
 }
+
+// Props are a snapshot — pass the getter through to keep it reactive
+function Parent() {
+  const [count] = signal(0);
+  return <Child count={count} />;
+}
+function Child({ count }: { count: SignalGetter<number> }) {
+  return <span>{count}</span>;   // getter — reactive; `{count()}` freezes it
+}
+
 ```
 
 ## Hybrid DOM + Reactive Pattern
@@ -321,8 +349,15 @@ const destroy = render(() => <App />, '#app');  // returns destroy function
 ## Conditional Rendering
 
 ```tsx
+// `show` must be a plain boolean here. If it is a signal getter, the function object is
+// always truthy — the branch can never turn off.
 {show && <div>visible</div>}
 {show ? <A /> : <B />}
+
+// Reactive condition — wrap the whole expression
+{() => show() && <div>visible</div>}
+{() => show() ? <A /> : <B />}
+
 ```
 
 When condition becomes false, element is removed and subscriptions are auto-cleaned. When true again, fresh subscriptions are created.
@@ -364,8 +399,11 @@ The optimizer replaces runtime JSX dispatch with template cloning and precise DO
 |--------|---------|
 | `signal(initial)` | Create `[getter, setter]` |
 | `arraySignal(initial)` | Create `[getter, setter, editor]` for arrays |
+| `derived(fn)` | Reusable reactive getter computed from signals (for non-JSX use) |
 | `each(getter, renderItem)` | Reactive list rendering |
 | `effect(fn)` | Side effect with auto-cleanup, returns `dispose()` function |
+| `keepAlive(key, fn)` | Render function surviving parent re-renders via keyed subscription cache |
+| `onError(handler)` | Global handler for subscription errors (else logged via `console.error`) |
 | `track(element, fn)` | Manual reactive subscription |
 | `render(fn, target?)` | Render to DOM, returns destroy function |
 | `cls(...args)` | CSS class helper (strings, arrays, objects, conditionals) |

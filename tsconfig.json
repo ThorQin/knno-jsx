@@ -8,6 +8,7 @@
 		"benchmark",
 		"tests",
 		"optimizer",
+		"biome-plugin",
 		"router"
 	],
 	"compilerOptions": {

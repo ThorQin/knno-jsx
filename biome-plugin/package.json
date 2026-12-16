@@ -1,0 +1,31 @@
+{
+  "name": "@knno/jsx-biome-plugin",
+  "version": "0.1.0",
+  "description": "Biome lint rules for @knno/jsx — catch signal subscription scope mistakes",
+  "type": "module",
+  "exports": {
+    "biome": "./biome-manifest.json"
+  },
+  "keywords": ["biome-plugin", "biome", "jsx", "knno", "signals", "lint"],
+  "files": [
+    "biome-manifest.json",
+    "rules",
+    "README.md"
+  ],
+  "scripts": {
+    "test": "node --test tests/*.test.mjs",
+    "check": "tsc --noEmit"
+  },
+  "devDependencies": {
+    "@biomejs/biome": "2.6.11",
+    "@biomejs/runtime": "2.6.11",
+    "typescript": "6.0.2"
+  },
+  "peerDependencies": {
+    "@biomejs/biome": "~2.6.0"
+  },
+  "peerDependenciesMeta": {
+    "@biomejs/biome": { "optional": true }
+  },
+  "license": "MIT"
+}

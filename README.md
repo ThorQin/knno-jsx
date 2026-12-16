@@ -40,11 +40,13 @@ render(() => <Counter />, '#app');
 | `@knno/jsx` | Core — signals, JSX runtime, effects, array editor, SSR |
 | `@knno/jsx-router` | Hash-based reactive router |
 | `@knno/jsx-optimizer` | Compile-time optimizer (Vite, Rollup, esbuild, tsup) |
+| `@knno/jsx-biome-plugin` | Biome lint rule for signal subscription scope mistakes |
 
 ```bash
 npm install @knno/jsx          # core
 npm install @knno/jsx-router    # optional, routing
 npm install -D @knno/jsx-optimizer  # optional, production optimization
+npm install -D @knno/jsx-biome-plugin  # optional, lint checks
 ```
 
 ## Setup
@@ -234,6 +236,19 @@ export default { plugins: [optimizer()] };
 ```
 
 Replaces runtime JSX dispatch with template cloning. ~15% perf boost. Supports Vite, Rollup, esbuild, tsup.
+
+## Biome Lint Plugin
+
+```bash
+npm install -D @knno/jsx-biome-plugin
+```
+
+```json
+// biome.json
+{ "plugins": ["@knno/jsx-biome-plugin/presets/recommended"] }
+```
+
+Seven rules catch common @knno/jsx mistakes: eager getter calls in JSX (`{count()}`), empty setter calls, dynamic `unsafe()` HTML, missing `prop:value` on inputs, cleanup returned from `derived()`, bare array getters and `.map()` instead of `each()`. Requires Biome >= 2.6. See the [plugin README](./biome-plugin/README.md) for details.
 
 ## Utility Functions
 

@@ -97,7 +97,7 @@
 		"LICENSE"
 	],
 	"scripts": {
-		"check": "concurrently -n jsx,router,browser-demo,server-demo,router-demo,benchmark,optimizer 'tsc -noEmit' 'cd router && tsc -noEmit' 'cd demo/browser && tsc -noEmit' 'cd demo/server && tsc -noEmit' 'cd demo/router && tsc -noEmit' 'cd benchmark && tsc -noEmit' 'cd optimizer && tsc -noEmit'",
+		"check": "concurrently -n jsx,router,browser-demo,server-demo,router-demo,benchmark,optimizer,biome-plugin 'tsc -noEmit' 'cd router && tsc -noEmit' 'cd demo/browser && tsc -noEmit' 'cd demo/server && tsc -noEmit' 'cd demo/router && tsc -noEmit' 'cd benchmark && tsc -noEmit' 'cd optimizer && tsc -noEmit' 'cd biome-plugin && tsc -noEmit'",
 		"clean": "shx rm -rf ./dist/*",
 		"build": "pnpm run clean && pnpm exec tsup",
 		"build:browser-demo": "pnpm --filter @knno/jsx-demo run build",
@@ -113,7 +113,7 @@
 		"prepublishOnly": "pnpm run build"
 	},
 	"devDependencies": {
-		"@biomejs/biome": "^2.3.10",
+		"@biomejs/biome": "^2.6.11",
 		"@types/node": "^25.6.0",
 		"concurrently": "^10.0.3",
 		"esbuild": "0.28.0",
