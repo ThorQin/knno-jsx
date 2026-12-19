@@ -127,6 +127,20 @@ export function arraySignal<T>(initialValue: T[], keyFn?: (item: T) => string | 
 				});
 				return;
 			}
+			// 新旧键集合无交集时跳过 reconcile（LIS + 逐项 remove/insert），
+			// 直接走 replace 快路径，与 setData([]) 同一分支。早停扫描，O(n) 最坏、常见 O(1)。
+			const newKeys = new Set(newValue.map(keyFn));
+			let disjoint = true;
+			for (let i = 0; i < oldValue.length; i++) {
+				if (newKeys.has(keyFn(oldValue[i]))) { disjoint = false; break; }
+			}
+			if (disjoint) {
+				setter(newValue, {
+					changed: options?.changed ?? { type: 'replace' },
+					force: options?.force ?? true,
+				});
+				return;
+			}
 			const isReactive = reactiveFlags.get(getter) ?? false;
 			reconcile(oldValue, newValue, editor, keyFn, getter, isReactive);
 		} else {
@@ -248,7 +262,7 @@ type RowRecord = {
 	/** renderItem returned a function (reactive expression). Row needs full rebuild on data change. */
 	isReactive: boolean;
 	/** Ref cleanup functions registered during this row's rendering. Called when the row is destroyed. */
-	refCleanups: (() => void)[];
+	refCleanups?: (() => void)[];
 };
 
 export function each<T>(
@@ -339,7 +353,6 @@ export function each<T>(
 			fieldSubs: new Map(),
 			index: insertIndex,
 			isReactive: false,
-			refCleanups: [],
 		};
 
 		const indexFn =
@@ -374,8 +387,8 @@ export function each<T>(
 		for (const sub of row.subs) destroySubscription(sub);
 		row.subs.clear();
 		row.fieldSubs.clear();
-		for (const fn of row.refCleanups) fn();
-		row.refCleanups = [];
+		for (const fn of row.refCleanups ?? []) fn();
+		row.refCleanups = undefined;
 		(row.node as ChildNode).remove();
 	}
 
@@ -432,8 +445,8 @@ export function each<T>(
 					for (const sub of oldRow.subs) destroySubscription(sub);
 					oldRow.subs.clear();
 					oldRow.fieldSubs.clear();
-					for (const fn of oldRow.refCleanups) fn();
-					oldRow.refCleanups = [];
+					for (const fn of oldRow.refCleanups ?? []) fn();
+					oldRow.refCleanups = undefined;
 				}
 				const row = createRow(change.item, ctx, idx);
 				(oldRow?.node as ChildNode)?.replaceWith(row.node);
@@ -520,10 +533,18 @@ export function each<T>(
 				if (items.length === 0 && rows.length > 0) {
 					for (const row of rows) {
 						for (const sub of row.subs) destroySubscription(sub);
-						for (const fn of row.refCleanups) fn();
+						for (const fn of row.refCleanups ?? []) fn();
 					}
-					// 安全清除 DOM：确认 owner 里没有其他子节点再批量清除
-					if (owner.childNodes.length === rows.length) {
+					// 安全清除 DOM：允许一个注释锚点（初次渲染 updateDOM 创建的空占位）。
+					// 原判断 childNodes.length === rows.length 因该锚点恒差 1，快路径从未生效。
+					const extra = owner.childNodes.length - rows.length;
+					let safe = extra === 0;
+					if (extra === 1) {
+						for (const n of owner.childNodes) {
+							if (n.nodeType === 8) { safe = true; break; } // COMMENT_NODE
+						}
+					}
+					if (safe) {
 						owner.replaceChildren();
 					} else {
 						for (const row of rows) (row.node as ChildNode).remove();
@@ -535,7 +556,7 @@ export function each<T>(
 				// 批量清理所有行订阅的 JS 状态
 				for (const row of rows) {
 					for (const sub of row.subs) destroySubscription(sub);
-					for (const fn of row.refCleanups) fn();
+					for (const fn of row.refCleanups ?? []) fn();
 				}
 
 				// 先删旧行

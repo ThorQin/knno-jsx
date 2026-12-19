@@ -76,7 +76,7 @@ export type ProxySubscription = {
 	 * Set by createRow before renderItem, cleared after.
 	 * Used by registerRefCleanup to route ref cleanups to row-level container.
 	 * Type uses minimal interface to avoid cross-layer dependency on array-signal's RowRecord. */
-	currentRow?: { refCleanups: (() => void)[] } | null;
+	currentRow?: { refCleanups?: (() => void)[] } | null;
 };
 
 export type Subscription = {

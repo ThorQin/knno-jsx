@@ -51,6 +51,8 @@ export function setOnError(
 
 // ─── Subscription ────────────────────────────────────────────────────────────
 
+export const EMPTY_NODES: Node[] = [];
+
 export function subscribe(owner: Element | null, fn: (ctx?: RenderCtx) => unknown): Subscription {
 	return {
 		owner,
@@ -58,7 +60,7 @@ export function subscribe(owner: Element | null, fn: (ctx?: RenderCtx) => unknow
 		signals: new Set(),
 		parent: null,
 		children: null,
-		_domNodes: [],
+		_domNodes: EMPTY_NODES,
 		cleanup: undefined,
 		level: executionStack.length,
 	};
