@@ -74,6 +74,27 @@ function escapeText(str: string): string {
 	return str.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 }
 
+/**
+ * Clean JSX text whitespace like Babel's cleanJSXElementLiteralChild:
+ * strip indentation and blank lines, keep a single space between non-empty lines.
+ */
+function cleanJSXText(value: string): string {
+	const lines = value.split(/\r\n|\n|\r/);
+	let lastNonEmpty = 0;
+	for (let i = 0; i < lines.length; i++) if (/[^ \t]/.test(lines[i])) lastNonEmpty = i;
+	let str = '';
+	for (let i = 0; i < lines.length; i++) {
+		const isFirst = i === 0;
+		const isLast = i === lines.length - 1;
+		const isLastNonEmpty = i === lastNonEmpty;
+		let line = lines[i].replace(/\t/g, ' ');
+		if (!isFirst) line = line.replace(/^ +/, '');
+		if (!isLast) line = line.replace(/ +$/, '');
+		if (line) str += line + (isLastNonEmpty ? '' : ' ');
+	}
+	return str;
+}
+
 function camelToKebab(str: string): string {
 	return str.replace(/[A-Z]/g, (letter) => `-${letter.toLowerCase()}`);
 }
@@ -374,7 +395,7 @@ function processChild(
 	elIdx: number = 0,
 ): string | null {
 	if (bt.isJSXText(child)) {
-		return escapeText(child.value);
+		return escapeText(cleanJSXText(child.value));
 	}
 
 	if (bt.isJSXElement(child)) {
