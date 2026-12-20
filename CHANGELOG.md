@@ -5,6 +5,18 @@ All notable changes to this project will be documented in this file.
 The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0.html).
 
+## [2.7.6] - 2026-12-20
+
+### Changed
+- `arraySignal` 新旧键集无交集时跳过逐项 reconcile，直接走 `replace` 快路径（与 `setData([])` 同分支），缩短全量替换耗时。
+- 优化器清理 JSXText 的缩进与空行，行为对齐 Babel/JSX 语义：行间保留单个空格、行首行尾缩进去除（`@knno/jsx-optimizer` 升至 2.2.8）。
+- 优化器新增「每行单订阅 + 值缓存分发」：模板内可证明返回标量的响应式绑定合并进一个 `track`，各绑定按值变化才写 DOM。keyed 与字段订阅共用同一订阅，细粒度语义不变。默认开启，可用 `KNNO_ROW_DISPATCH=0` 关闭。20 万行 create 实测 script 耗时约 -12%、堆内存省约 50MB。
+
+### Fixed
+- 修复 `each()` 清空时批量清除 DOM 的守卫：允许一个注释锚点，此前 `childNodes.length === rows.length` 的判断恒差 1，导致快路径从未生效。
+- `refCleanups` 改为可选并延迟初始化，避免为每一行重复分配空数组。
+- 订阅的 `signals` 集合改为首次读取信号时懒分配（不读信号的订阅不再分配空 Set）；keyed getter 单 key 走快路径，省去临时数组与 `keys[]` 分配。
+
 ## [2.7.5] - 2026-10-14
 
 ### Fixed

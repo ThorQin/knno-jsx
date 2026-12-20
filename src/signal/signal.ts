@@ -131,13 +131,19 @@ export function signal<T, C = ChangeDescriptor>(initialValue: T): Signal<T, C> {
 			if (!currentSub.signals) currentSub.signals = new Set();
 			currentSub.signals.add(getter);
 			if (options && 'key' in options) {
-				const newKeys = Array.isArray(options.key) ? options.key : [options.key];
-				if (!currentSub.keys) currentSub.keys = [];
-				for (const k of newKeys) {
-					if (!currentSub.keys.includes(k)) {
-						currentSub.keys.push(k);
+				// Fast path: single key avoids allocating a temporary array and a keys[]
+				// array per subscription (hot on keyed each() rows).
+				const rawKey = options.key;
+				if (Array.isArray(rawKey)) {
+					if (!currentSub.keys) currentSub.keys = [];
+					for (const k of rawKey) {
+						if (!currentSub.keys.includes(k)) currentSub.keys.push(k);
+						ensureMapSet(keyedSubscriptionMap, getter, k, currentSub);
 					}
-					ensureMapSet(keyedSubscriptionMap, getter, k, currentSub);
+				} else {
+					if (!currentSub.keys) currentSub.keys = [rawKey];
+					else if (!currentSub.keys.includes(rawKey)) currentSub.keys.push(rawKey);
+					ensureMapSet(keyedSubscriptionMap, getter, rawKey, currentSub);
 				}
 				if (!currentSub._keyedSignals) currentSub._keyedSignals = new Set();
 				currentSub._keyedSignals.add(getter);

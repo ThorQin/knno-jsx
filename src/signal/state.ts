@@ -57,7 +57,9 @@ export function subscribe(owner: Element | null, fn: (ctx?: RenderCtx) => unknow
 	return {
 		owner,
 		fn,
-		signals: new Set(),
+		// Lazy: allocated on first signal read (getter at signal.ts). Subscriptions
+		// that never read a signal (e.g. each() value-accessor labels) skip this Set.
+		signals: null,
 		parent: null,
 		children: null,
 		_domNodes: EMPTY_NODES,
