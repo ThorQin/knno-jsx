@@ -265,14 +265,33 @@ describe('transform', () => {
 
 	// ─── Whitespace handling ──────────────────────────────────────────
 
-	it('should preserve whitespace text between elements', () => {
+	it('should strip indentation whitespace between elements', () => {
 		const result = transform(
 			'<div>\n  <span>a</span>\n  <span>b</span>\n</div>',
 			'test.tsx',
 		);
 		expect(result).not.toBeNull();
-		// Whitespace should be in template
-		expect(result!.code).toContain('\\n');
+		// JSX text indentation is cleaned like Babel's JSX transform
+		expect(result!.code).toContain('<div><span>a</span><span>b</span></div>');
+		expect(result!.code).not.toContain('\\n');
+	});
+
+	it('should keep inline space between elements', () => {
+		const result = transform('<p><span>a</span> <span>b</span></p>', 'test.tsx');
+		expect(result).not.toBeNull();
+		expect(result!.code).toContain('<p><span>a</span> <span>b</span></p>');
+	});
+
+	it('should collapse multiline text to a single space', () => {
+		const result = transform('<p>\n  hello\n  world\n</p>', 'test.tsx');
+		expect(result).not.toBeNull();
+		expect(result!.code).toContain('<p>hello world</p>');
+	});
+
+	it('should keep trailing space before a dynamic child', () => {
+		const result = transform('<span>hello {name}</span>', 'test.tsx');
+		expect(result).not.toBeNull();
+		expect(result!.code).toContain('"<span>hello </span>"');
 	});
 
 	it('should handle self-closing img with dynamic src', () => {
